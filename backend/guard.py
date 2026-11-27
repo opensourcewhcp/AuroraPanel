@@ -4,6 +4,10 @@
                             fail2ban (written to its ignoreip)
   bans     (ban4/ban6)      manual bans: single IPs or ranges (CIDR), optional
                             expiry, with a reason
+  countries (geo4/geo6)     whole countries (every range registered there, from
+                            geoban.py). These stop new connections coming in
+                            only, so this server can still reach services hosted
+                            there (updates, mail, Slack)
   fail2ban (f2b4/f2b6)      filled by fail2ban's "aurora-guard" action, with
                             per-ban timeouts
 
@@ -47,15 +51,15 @@ def _nft() -> str:
     return n
 
 
-def _run(args: list[str], check=True, input=None) -> subprocess.CompletedProcess:
-    r = subprocess.run(args, capture_output=True, text=True, timeout=30, input=input)
+def _run(args: list[str], check=True, input=None, timeout=30) -> subprocess.CompletedProcess:
+    r = subprocess.run(args, capture_output=True, text=True, timeout=timeout, input=input)
     if check and r.returncode != 0:
         raise GuardError((r.stderr or r.stdout).strip()[-400:] or "nft failed")
     return r
 
 
 def _state() -> dict:
-    s = load_json(STATE, {"bans": [], "trusted": []})
+    s = load_json(STATE, {"bans": [], "trusted": [], "countries": []})
     now = time.time()
     s["bans"] = [b for b in s["bans"] if not b.get("expires") or b["expires"] > now]
     return s
@@ -110,6 +114,14 @@ def _table_text(s: dict) -> str:
     t6 = [t for t in s["trusted"] if ipaddress.ip_network(t["cidr"]).version == 6]
     b4 = [b for b in s["bans"] if ipaddress.ip_network(b["cidr"]).version == 4]
     b6 = [b for b in s["bans"] if ipaddress.ip_network(b["cidr"]).version == 6]
+    geo = _geo_elems(s)
+
+    def geoset(fam):
+        body = f"    type ipv{fam}_addr; flags interval; auto-merge;"
+        if geo[fam]:
+            body += "\n    elements = { " + ",\n      ".join(geo[fam]) + " }"
+        return f"  set geo{fam} {{\n{body}\n  }}"
+
     return "\n".join([
         "# Managed by AuroraPanel — bans & trusted addresses.",
         f"table {TABLE}", f"delete table {TABLE}", f"table {TABLE} {{",
@@ -117,6 +129,7 @@ def _table_text(s: dict) -> str:
         setdef("ban4", "ipv4_addr", "interval, timeout", b4, True), setdef("ban6", "ipv6_addr", "interval, timeout", b6, True),
         "  set f2b4 {\n    type ipv4_addr; flags timeout; counter;\n  }",
         "  set f2b6 {\n    type ipv6_addr; flags timeout; counter;\n  }",
+        geoset("4"), geoset("6"),
         "  chain guard_input {",
         "    type filter hook input priority -20; policy accept;",
         '    iifname "lo" return',
@@ -130,8 +143,50 @@ def _table_text(s: dict) -> str:
         "    ip saddr @f2b4 drop",
         f'    ip6 saddr @f2b6 limit rate 10/second log prefix "{LOG_PREFIX}" level info',
         "    ip6 saddr @f2b6 drop",
+        *("    " + r for r in _geo_rules()),
         "  }",
         "}", ""])
+
+
+def _geo_rules() -> list[str]:
+    """Banned countries: only connections they start are dropped (ct state new), never the answers to
+    connections this server made, so updates, outgoing mail and Slack keep working."""
+    out = []
+    for fam, ip in (("4", "ip"), ("6", "ip6")):
+        out.append(f'ct state new,invalid {ip} saddr @geo{fam} limit rate 10/second log prefix "{LOG_PREFIX}" level info')
+        out.append(f"ct state new,invalid {ip} saddr @geo{fam} counter drop")
+    return out
+
+
+def _geo_elems(s: dict) -> dict[str, list[str]]:
+    """The address ranges of every banned country, from the lists on disk (no download here)."""
+    out: dict[str, list[str]] = {"4": [], "6": []}
+    for c in s.get("countries") or []:
+        try:
+            from . import geoban
+            v4, v6 = geoban.zones(c["cc"], fetch=False)
+        except Exception as quiet_exc:
+            problems.quiet(quiet_exc)
+            continue
+        out["4"] += v4
+        out["6"] += v6
+    return out
+
+
+def _apply_geo(s: dict) -> None:
+    """Load the banned countries into the live table: one transaction, so it is all or nothing.
+    Also adds the sets and rules to a table made before country bans existed."""
+    nft = _nft()
+    geo = _geo_elems(s)
+    lines = []
+    for fam in ("4", "6"):
+        lines.append(f"add set {TABLE} geo{fam} {{ type ipv{fam}_addr; flags interval; auto-merge; }}")
+        lines.append(f"flush set {TABLE} geo{fam}")
+        if geo[fam]:
+            lines.append(f"add element {TABLE} geo{fam} {{ " + ",\n  ".join(geo[fam]) + " }")
+    if "@geo4" not in _run([nft, "list", "chain", "inet", "aurora_guard", "guard_input"], check=False).stdout:
+        lines += [f"add rule {TABLE} guard_input {r}" for r in _geo_rules()]
+    _run([nft, "-f", "-"], input="\n".join(lines) + "\n", timeout=180)
 
 
 def _write_boot_file(s: dict):
@@ -167,6 +222,15 @@ WantedBy=multi-user.target
         _run(["systemctl", "enable", "aurora-guard.service"])
     if not _table_exists():
         _run([nft, "-f", str(NFT_FILE)])
+    elif s["countries"]:
+        try:  # the country lists are refreshed now and then: load the newer ranges
+            from . import geoban
+            if geoban.stamp() > s.get("geo_stamp", 0):
+                _apply_geo(s)
+                s["geo_stamp"] = geoban.stamp()
+                save_json(STATE, s)
+        except Exception as quiet_exc:
+            problems.quiet(quiet_exc)
     _write_helper(nft)
 
 
@@ -249,8 +313,19 @@ def listing() -> dict:
             for ip, v in f2b.items()]
     trusted = [{**t, "packets": tl.get(_elem(ipaddress.ip_network(t["cidr"])), {}).get("packets", 0)} for t in s["trusted"]]
     return {"enabled": _table_exists(), "bans": sorted(bans, key=lambda b: -b["created"]),
-            "fail2ban": sorted(auto, key=lambda a: a["ip"]), "trusted": trusted,
+            "fail2ban": sorted(auto, key=lambda a: a["ip"]), "trusted": trusted, "countries": countries(s),
             "protected": _protected_desc()}
+
+
+def countries(s: dict | None = None) -> list[dict]:
+    """Banned countries, newest first, with a name and how much they cover."""
+    from . import geoban
+    out = []
+    for c in (s or _state())["countries"]:
+        i = geoban.info(c["cc"])
+        out.append({**c, "target": f"country:{c['cc']}", "name": geoban.name(c["cc"]), "flag": geoban.flag(c["cc"]),
+                    "ranges": i.get("n4", 0) + i.get("n6", 0), "addresses": i.get("addrs", 0)})
+    return sorted(out, key=lambda c: -c["created"])
 
 
 # ---------------------------------------------------------------- checks
@@ -281,7 +356,69 @@ def _covers(a, b) -> bool:
 
 
 # ---------------------------------------------------------------- actions
+def _country(target) -> str:
+    """Turns "country:RU" into "RU"; gives "" for an address or a range."""
+    m = re.fullmatch(r"\s*country:\s*([A-Za-z]{2})\s*", str(target or ""))
+    return m.group(1).upper() if m else ""
+
+
+def _country_of(ip: str) -> str:
+    try:
+        from . import geoban
+        return geoban.country_of(ip, fetch=False)
+    except Exception as quiet_exc:
+        problems.quiet(quiet_exc)
+        return ""
+
+
+def ban_country(cc: str, reason: str = "", client_ip: str | None = None, source: str = "") -> dict:
+    """Ban every address registered in a country. Trusted addresses stay allowed (they are checked first)."""
+    from . import geoban
+    try:
+        cc = geoban.code(cc)
+        ensure()
+        v4, v6 = geoban.zones(cc)
+    except geoban.GeoError as exc:
+        raise GuardError(str(exc))
+    label = f"{geoban.name(cc)} ({cc})"
+    if not v4 and not v6:
+        raise GuardError(f"No address ranges are known for {cc}. Check the two-letter country code.")
+    if client_ip and _country_of(client_ip) == cc and not is_trusted(client_ip):
+        raise GuardError(f"Refusing to ban {label}: you are there yourself. Trust your own address first.")
+    s = _state()
+    if any(c["cc"] == cc for c in s["countries"]):
+        raise GuardError(f"{label} is already banned")
+    entry = {"cc": cc, "reason": (reason or "").strip()[:120], "created": int(time.time()),
+             "source": re.sub(r"[^\w &·/().,-]", "", source or "")[:60] or "IP Blocker"}
+    s["countries"].append(entry)
+    _apply_geo(s)
+    s["geo_stamp"] = geoban.stamp()
+    _save(s)
+    return {"ok": True, "ban": {**entry, "cidr": label}, "replaced": []}
+
+
+def unban_country(cc: str) -> dict:
+    from . import geoban
+    try:
+        cc = geoban.code(cc)
+    except geoban.GeoError as exc:
+        raise GuardError(str(exc))
+    s = _state()
+    before = len(s["countries"])
+    s["countries"] = [c for c in s["countries"] if c["cc"] != cc]
+    if len(s["countries"]) != before:
+        if _table_exists():
+            _apply_geo(s)
+        _save(s)
+    return {"ok": True}
+
+
 def ban(target: str, reason: str = "", duration: int | None = None, client_ip: str | None = None, source: str = "") -> dict:
+    """target: an address, a range (CIDR), or a whole country as "country:RU"."""
+    if _country(target):
+        if duration:
+            raise GuardError("A country ban has no end date: choose Permanent, and unban it when you are done")
+        return ban_country(_country(target), reason, client_ip, source)
     ensure()
     n = _net(target)
     for p, why in _protected_nets(client_ip):
@@ -334,6 +471,8 @@ def _unban_f2b(ip: str):
 
 def unban(target: str, include_fail2ban: bool = True) -> dict:
     """include_fail2ban=False lifts only this list's own entry."""
+    if _country(target):
+        return unban_country(_country(target))
     n = _net(target)
     s = _state()
     before = len(s["bans"])
@@ -407,6 +546,7 @@ def status_of(ips: list[str]) -> dict[str, str]:
     tr = [ipaddress.ip_network(t["cidr"]) for t in s["trusted"]]
     bn = [ipaddress.ip_network(b["cidr"]) for b in s["bans"]]
     f2b = set({**_set_elements("f2b4"), **_set_elements("f2b6")}) if _table_exists() else set()
+    geo = {c["cc"] for c in s["countries"]}
     out = {}
     for ip in ips:
         try:
@@ -415,9 +555,28 @@ def status_of(ips: list[str]) -> dict[str, str]:
             continue
         if any(a in n for n in tr):
             out[ip] = "trusted"
-        elif ip in f2b or any(a in n for n in bn):
+        elif ip in f2b or any(a in n for n in bn) or (geo and _country_of(ip) in geo):
             out[ip] = "banned"
     return out
+
+
+def ban_range(ip: str) -> str:
+    """The banned range (CIDR) this address falls in, or "country:RU" when its whole country is banned;
+    "" when it is banned on its own or not at all."""
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return ""
+    s = _state()
+    for b in s["bans"]:
+        n = ipaddress.ip_network(b["cidr"])
+        if n.num_addresses > 1 and a in n:
+            return str(n)
+    if s["countries"]:
+        cc = _country_of(ip)
+        if cc in {c["cc"] for c in s["countries"]}:
+            return f"country:{cc}"
+    return ""
 
 
 def ban_times(ips: list[str]) -> dict[str, int]:

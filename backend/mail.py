@@ -1508,8 +1508,8 @@ def dovecot_ok() -> tuple[bool, str]:
     else:
         m = re.search(r"Candidate:\s*(?:\d+:)?(\d+)\.(\d+)", _run(["apt-cache", "policy", "dovecot-core"]).stdout)
     if m and (int(m.group(1)), int(m.group(2))) < (2, 4):
-        return False, (f"This system offers Dovecot {m.group(0)}; the panel's mail server needs Dovecot 2.4 or newer "
-                       "(Debian 13 / Raspberry Pi OS trixie, Ubuntu 25.04 or newer, Fedora, or the Red Hat family on x86_64).")
+        return False, (f"This system offers Dovecot {m.group(1)}.{m.group(2)}; the panel's mail server needs Dovecot 2.4 or newer "
+                       "(Debian 13 / Raspberry Pi OS trixie, Ubuntu 25.04 or newer, Fedora, or the Red Hat family and Amazon Linux 2023 on x86_64).")
     return True, ""
 
 

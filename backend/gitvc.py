@@ -251,6 +251,8 @@ def set_deploy(name: str, deploy_path: str, deploy_cmd: str) -> dict:
 
 def deploy(name: str) -> jobs.Job:
     r = _repo(name)
+    if not r.get("deploy_path") and not r.get("deploy_cmd"):
+        raise GitError("Nothing to deploy yet: open Manage and set a deploy folder and/or a deploy command first")
 
     def fn(log):
         if Path(r["path"], ".git").exists() and "origin" in _git(r, "remote").split():
@@ -267,12 +269,22 @@ def deploy(name: str) -> jobs.Job:
                 Path(dest).mkdir(parents=True)
                 shutil.chown(dest, pw.pw_uid, pw.pw_gid)
             if shutil.which("rsync"):
-                res = _as(r["owner"], ["rsync", "-a", "--exclude", ".git", f"{r['path']}/", f"{dest}/"], {"PATH": "/usr/bin:/bin"}, 900)
+                res = _as(r["owner"], ["rsync", "-a", "--out-format=%n", "--exclude", ".git", f"{r['path']}/", f"{dest}/"], {"PATH": "/usr/bin:/bin"}, 900)
+                changed = [l for l in (res.stdout or "").splitlines() if l.strip() and not l.endswith("/")]
             else:
                 res = _as(r["owner"], ["cp", "-a", f"{r['path']}/.", dest], {"PATH": "/usr/bin:/bin"}, 900)
                 subprocess.run(["rm", "-rf", f"{dest}/.git"], capture_output=True)
+                changed = None
             if res.returncode != 0:
                 raise GitError("Copy failed: " + (res.stderr or "").strip()[-300:] + " (does the owner have write access to the deploy folder?)")
+            if changed is not None:
+                log(f"  {len(changed)} file(s) updated" if changed else "  No files changed, the folder already matches the repository")
+                for line in changed[:15]:
+                    log("    " + line)
+                if len(changed) > 15:
+                    log(f"    … and {len(changed) - 15} more")
+            if not r.get("deploy_cmd"):
+                log("• No deploy command is set, so nothing was built or restarted (Manage → Deployment)")
         if r.get("deploy_cmd"):
             log(f"• Running: {r['deploy_cmd']}")
             res = _as(r["owner"], ["bash", "-lc", r["deploy_cmd"]], _env(r), 1800, cwd=r["path"])

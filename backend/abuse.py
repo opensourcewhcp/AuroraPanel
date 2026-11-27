@@ -74,14 +74,14 @@ def _walk(entities: list, found: dict) -> None:
 _cache: dict[str, tuple[float, dict]] = {}
 
 
-def lookup(ip: str) -> dict:
+def lookup(ip: str, timeout: float = 15) -> dict:
     ip = _public_ip(ip)
     hit = _cache.get(ip)
     if hit and time.time() - hit[0] < 86400:
         return hit[1]
     req = urllib.request.Request(RDAP.format(ip=ip), headers={"Accept": "application/rdap+json", "User-Agent": "AuroraPanel"})
     try:
-        data = json.loads(urllib.request.urlopen(req, timeout=15).read().decode("utf-8", "replace"))
+        data = json.loads(urllib.request.urlopen(req, timeout=timeout).read().decode("utf-8", "replace"))
     except Exception as e:
         raise AbuseError(f"Couldn't look up who runs {ip} ({e})")
     found = {"abuse": [], "other": []}
@@ -102,6 +102,7 @@ def lookup(ip: str) -> dict:
             suggestions.append(role)
     out = {"ip": ip, "network": data.get("name") or "", "country": data.get("country") or "",
            "range": f"{data.get('startAddress', '')} – {data.get('endAddress', '')}".strip(" –"),
+           "start": data.get("startAddress") or "", "end": data.get("endAddress") or "",
            "contacts": contacts, "suggestions": suggestions, "abuse_role": bool(found["abuse"]),
            "source": data.get("port43") or "RDAP",
            # A human-readable WHOIS/registry page, so the owner can check the abuse address

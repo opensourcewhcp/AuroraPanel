@@ -18,6 +18,8 @@ def slack(tmp_path, monkeypatch):
     monkeypatch.setattr(slackbot, "_audit", lambda *a, **k: None)
     state = {}  # ip -> banned/trusted, standing in for the firewall
     monkeypatch.setattr(slackbot, "_ip_state", lambda ip: state.get(ip, ""))
+    monkeypatch.setattr(slackbot, "_ban_range", lambda ip: state.get("range:" + ip, ""))
+    monkeypatch.setattr(slackbot, "_netinfo", lambda ip: {})  # no registry or country lookups here (see test_geoban.py)
     s = slackbot._default()
     s.update(enabled=True, bot_token="xoxb-" + "1" * 30, channel="#alerts")
     slackbot._save(s)
@@ -87,6 +89,37 @@ def test_buttons_flip_and_history_grows(slack, monkeypatch):
     assert [h["text"].split(" —")[0] for h in hist] == ["ban 203.0.113.7", "unban 203.0.113.7"]
 
 
+def test_range_ban_and_its_reverse(slack, monkeypatch):
+    from backend import guard
+    calls = []
+    monkeypatch.setattr(guard, "ban", lambda t, *a, **k: calls.append(("ban", t)))
+    monkeypatch.setattr(guard, "unban", lambda t, *a, **k: calls.append(("unban", t)))
+    s = slackbot.load()
+    btn = lambda ip: {e["action_id"]: e for e in slackbot.ip_actions(ip, None, s)["elements"]}
+    b = btn("91.235.87.93")["banrange"]
+    assert "91.235.87.0/24" in b["text"]["text"] and "confirm" in b  # a whole network: asks first
+    assert slackbot._do("banrange", json.loads(b["value"]), "ann") == "🚫 Banned range 91.235.87.0/24"
+    slack["state"].update({"91.235.87.93": "banned", "range:91.235.87.93": "91.235.87.0/24"})
+    after = btn("91.235.87.93")
+    assert "banrange" not in after and "91.235.87.0/24" in after["unban"]["text"]["text"]
+    assert "range 91.235.87.0/24" in slackbot._state_line("91.235.87.93")
+    slackbot._do("unban", json.loads(after["unban"]["value"]), "ann")
+    assert calls == [("ban", "91.235.87.0/24"), ("unban", "91.235.87.0/24")]
+    assert "banrange" not in btn("192.168.1.5")  # never offered for your own network
+    with pytest.raises(slackbot.SlackError):  # a range that doesn't hold the address isn't ours
+        slackbot._do("banrange", {"ip": "91.235.87.93", "net": "8.8.8.0/24"}, "ann")
+    with pytest.raises(slackbot.SlackError):
+        slackbot._do("banrange", {"ip": "91.235.87.93"}, "ann")
+
+
+def test_report_says_where_the_attack_was():
+    from backend import waf
+    assert waf.matched('REQUEST_HEADERS:sec-ch-ua=\\"Chromium\\";v=\\"156\\"') == ("header sec-ch-ua", '"Chromium";v="156"')
+    assert waf.matched("Matched Data: union select found within ARGS:q: 1 union select 2") == ("parameter q", "union select")
+    assert waf.matched("") == ("", "")
+    assert "HTTP rules" in waf.explain("920274") and waf.explain("999999") == ""
+
+
 def test_bad_ip_in_button_is_refused(slack):
     with pytest.raises(ValueError):
         slackbot._do("ban", {"ip": "1.2.3.4; rm -rf /"}, "x")
@@ -115,4 +148,5 @@ def test_attack_reported_once(slack, monkeypatch):
     assert slackbot.security_scan() == ["waf:45.155.205.10"]
     text = json.dumps(slack["posted"][-1][1])
     assert "&lt;script&gt;" in text and "<script>" not in text and "allowrule" in text
+    assert "6 requests" in text and "script code" in text  # plain words, not just a rule number
     assert slackbot.security_scan() == []  # once a day per address

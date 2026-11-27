@@ -626,6 +626,9 @@
 "*/5 * * * * curl -fsS \"{0}\" >/dev/null": [
 "frontend/js/extras.js"
 ],
+"*/aurora* `status` · `alerts` · `ip 1.2.3.4` · `ban 1.2.3.4` · `unban 1.2.3.4` · `trust 1.2.3.4` · `untrust 1.2.3.4`\nA range works too: `ban 203.0.113.0/24`. So does a country, by its two letters: `ban country RU`, `unban country RU`": [
+"backend/slackbot.py"
+],
 "+ Add Record": [
 "frontend/js/app.js"
 ],
@@ -1048,6 +1051,12 @@
 "A copy, {0}, is in the File Manager's Recycle Bin; restoring it puts it in the backup folder.": [
 "frontend/js/ops.js"
 ],
+"A country ban has no end date: choose Permanent, and unban it when you are done": [
+"backend/guard.py"
+],
+"A country is two letters, like RU or CN": [
+"backend/geoban.py"
+],
 "A database named {0} already exists": [
 "backend/databases.py"
 ],
@@ -1192,7 +1201,7 @@
 "A simple web file manager to share and upload files from any browser.": [
 "backend/dockerapps.py"
 ],
-"A single IP, or CIDR like 203.0.113.0/24.": [
+"A single IP, or CIDR like 203.0.113.0/24. A whole country works too: country:RU (two letters, set to Permanent).": [
 "frontend/js/app.js"
 ],
 "A site of its own on an IP address": [
@@ -4061,6 +4070,9 @@
 "Couldn't download WP-CLI: {0}": [
 "backend/wptoolkit.py"
 ],
+"Couldn't download the country address lists ({0})": [
+"backend/geoban.py"
+],
 "Couldn't download the image — check its name and tag (and that it has a build for this processor)": [
 "backend/dockerapps.py"
 ],
@@ -4183,6 +4195,9 @@
 ],
 "Counting…": [
 "frontend/js/mail.js"
+],
+"Countries are counted together, not one by one": [
+"frontend/js/app.js"
 ],
 "Country": [
 "frontend/js/extras.js"
@@ -5402,6 +5417,9 @@
 ],
 "Dynu": [
 "backend/ddns.py"
+],
+"EPEL (spam filter connector only)": [
+"backend/fedora_compat.py"
 ],
 "Each FTP account's own access level (below / FTP Accounts) overrides the upload/download defaults.": [
 "backend/ftp.py"
@@ -6990,6 +7008,9 @@
 ],
 "Give it only what it needs, for example AmazonEC2FullAccess and AmazonS3FullAccess, or ReadOnlyAccess to look without changing anything.": [
 "frontend/js/cloud.js"
+],
+"Give one address, like /aurora ip 1.2.3.4": [
+"backend/slackbot.py"
 ],
 "Give other people their own login instead of sharing yours.": [
 "frontend/js/app.js"
@@ -9909,6 +9930,9 @@
 "No accounts yet, create e.g. admin@{0} in Email Accounts.": [
 "frontend/js/mail.js"
 ],
+"No address ranges are known for {0}. Check the two-letter country code.": [
+"backend/guard.py"
+],
 "No anonymous TLS for mail": [
 "backend/secreport.py",
 "frontend/js/ops.js"
@@ -10801,6 +10825,9 @@
 ],
 "Nothing to copy yet": [
 "frontend/js/app.js"
+],
+"Nothing to deploy yet: open Manage and set a deploy folder and/or a deploy command first": [
+"backend/gitvc.py"
 ],
 "Nothing to do yet: the server keeps retrying for up to 5 days. Mail Queue shows what's waiting.": [
 "frontend/js/mail.js"
@@ -12970,6 +12997,9 @@
 ],
 "Refusing to ban {0}: it's {1}": [
 "backend/fail2ban.py"
+],
+"Refusing to ban {0}: you are there yourself. Trust your own address first.": [
+"backend/guard.py"
 ],
 "Refusing to block {0} — it covers {1} and you'd lock yourself out": [
 "backend/ipblocker.py"
@@ -16017,6 +16047,9 @@
 "The copy's wp-config.php isn't a plain file, so it can't be locked": [
 "backend/wptoolkit.py"
 ],
+"The country lists could not be downloaded a moment ago. Try again later.": [
+"backend/geoban.py"
+],
 "The current password is wrong": [
 "backend/panelusers.py"
 ],
@@ -17278,6 +17311,9 @@
 "Unknown container": [
 "backend/dockerapps.py"
 ],
+"Unknown country": [
+"backend/slackbot.py"
+],
 "Unknown destination": [
 "backend/mail.py",
 "backend/schedules.py"
@@ -17349,6 +17385,9 @@
 ],
 "Unknown queue action": [
 "backend/mail.py"
+],
+"Unknown range": [
+"backend/slackbot.py"
 ],
 "Unknown restart policy": [
 "backend/dockerapps.py"
@@ -21048,6 +21087,9 @@
 "that receive mail here": [
 "frontend/js/mail.js"
 ],
+"the list came back incomplete": [
+"backend/geoban.py"
+],
 "the network": [
 "frontend/js/app.js"
 ],
@@ -21304,6 +21346,12 @@
 ],
 "whois is not installed (apt install whois)": [
 "backend/netdiag.py"
+],
+"whole country": [
+"frontend/js/app.js"
+],
+"whole country, {0} ranges": [
+"frontend/js/app.js"
 ],
 "whole site: {0}": [
 "frontend/js/app.js"
@@ -21723,6 +21771,9 @@
 ],
 "{0} is already a site here. Delete it first or pick another name.": [
 "backend/proxysites.py"
+],
+"{0} is already banned": [
+"backend/guard.py"
 ],
 "{0} is already in use": [
 "backend/mail.py"

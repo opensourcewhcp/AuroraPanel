@@ -472,6 +472,55 @@ _CATS = [("941", "XSS (cross-site scripting)"), ("942", "SQL injection"), ("930"
          ("952", "Source code leak"), ("953", "PHP leak"), ("954", "Server error leak"), ("100", IB_CATEGORY)]
 
 
+_DATA = re.compile(r'\[data "((?:[^"\\]|\\.)*)"\]')
+_WHERE = {"REQUEST_HEADERS": "header", "REQUEST_HEADERS_NAMES": "header name", "REQUEST_COOKIES": "cookie",
+          "REQUEST_COOKIES_NAMES": "cookie name", "ARGS": "parameter", "ARGS_GET": "parameter", "ARGS_POST": "form field",
+          "ARGS_NAMES": "parameter name", "ARGS_GET_NAMES": "parameter name", "ARGS_POST_NAMES": "form field name",
+          "REQUEST_URI": "URL", "REQUEST_URI_RAW": "URL", "REQUEST_FILENAME": "path", "REQUEST_BASENAME": "file name",
+          "REQUEST_LINE": "request line", "REQUEST_BODY": "request body", "REQUEST_METHOD": "method", "REQUEST_PROTOCOL": "protocol",
+          "QUERY_STRING": "query string", "FILES": "uploaded file", "FILES_NAMES": "upload field", "XML": "XML body"}
+
+
+def matched(data: str) -> tuple[str, str]:
+    """ModSecurity's [data] in words: (where, what), like ("header User-Agent", "sqlmap/1.7").
+    The request line alone often looks harmless (GET /) because the attack sat in a header or a cookie."""
+    data = (data or "").replace('\\"', '"').strip()
+    if not data:
+        return "", ""
+    m = re.match(r"Matched Data: (.*?) found within ([A-Z_]+)(?::([^:\s]+))?", data, re.S)
+    if m:
+        what, var, name = m.groups()
+    else:
+        m = re.match(r"([A-Z_]+)(?::([^=\s]+))?=(.*)", data, re.S)
+        if not m:
+            return "", data[:200]
+        var, name, what = m.groups()
+    where = _WHERE.get(var, var.lower().replace("_", " "))
+    return (f"{where} {name}" if name else where), what.strip()[:200]
+
+
+_WHY = {"941": "It tried to slip script code into a page (to steal visitors' sessions).",
+        "942": "It tried to put database commands into a request (to read or change your data).",
+        "930": "It tried to read files outside the site, like passwords or configuration.",
+        "931": "It tried to make the site load code from another server.",
+        "932": "It tried to run system commands on the server.",
+        "933": "It tried to run its own PHP code on the server.",
+        "934": "It tried to run its own code on the server.",
+        "944": "It tried a known attack on Java applications.",
+        "943": "It tried to force a session ID of its own onto a visitor.",
+        "920": "The request broke the HTTP rules in a way browsers normally don't. Usually a bot or scanner; "
+               "if it is a real visitor, this is a false alarm.",
+        "921": "It tried to hide a second request inside the first.",
+        "913": "It identified itself as a known scanning tool.",
+        "911": "It used a request method the sites don't accept.",
+        "100": "It matched a pattern on your InstaBan list."}
+
+
+def explain(rule_id: str) -> str:
+    """One plain sentence on what a rule's family catches ("" when there is nothing useful to add)."""
+    return _WHY.get(str(rule_id)[:3], "")
+
+
 def _category(rule_id: str) -> str:
     for p, name in _CATS:
         if rule_id.startswith(p):
@@ -510,7 +559,9 @@ def events(hours: int = 24, limit: int = 300, ip: str = "") -> list[dict]:
         for m in ad.get("messages") or []:
             mm = _MSG.search(m)
             if mm and mm.group(1) not in _SUMMARY and mm.group(1) not in _NOISE:
-                rules.append({"id": mm.group(1), "msg": mm.group(2), "severity": mm.group(3) or "", "category": _category(mm.group(1))})
+                dm = _DATA.search(m)
+                rules.append({"id": mm.group(1), "msg": mm.group(2), "severity": mm.group(3) or "", "category": _category(mm.group(1)),
+                              "data": dm.group(1)[:400] if dm else ""})
         if not rules:
             continue
         hdr = {k.lower(): v for k, v in (rq.get("headers") or {}).items()}

@@ -9,7 +9,8 @@ What it sends:
   • every alert (disk, services, certificates, backups, updates…) with Snooze, and Restart for a stopped
     service;
   • an attack report per address — WAF blocks, failed panel logins, fail2ban bans — with
-    Ban / Trust / Allow this WAF rule. Every button flips (Ban ⇄ Unban, Trust ⇄ Untrust, Allow ⇄ Undo),
+    Ban / Ban range / Ban network / Ban country / Trust / Allow this WAF rule.
+    Every button flips (Ban ⇄ Unban, Trust ⇄ Untrust, Allow ⇄ Undo),
     so a click is always reversible, and the message keeps a line per action: who, what, when.
 
 Only the Slack members listed as allowed can press buttons or use /aurora (the first one is added by
@@ -180,7 +181,7 @@ def _btn(text: str, action: str, value: dict, style: str | None = None, confirm:
     if style:
         b["style"] = style
     if confirm:
-        b["confirm"] = {"title": {"type": "plain_text", "text": "Are you sure?"}, "text": {"type": "mrkdwn", "text": confirm},
+        b["confirm"] = {"title": {"type": "plain_text", "text": "Are you sure?"}, "text": {"type": "mrkdwn", "text": confirm[:300]},
                         "confirm": {"type": "plain_text", "text": "Yes"}, "deny": {"type": "plain_text", "text": "Cancel"}}
     return b
 
@@ -200,6 +201,72 @@ def _ip_state(ip: str) -> str:
         return ""
 
 
+def _ban_range(ip: str) -> str:
+    try:
+        from . import guard
+        return guard.ban_range(ip)
+    except Exception as quiet_exc:
+        problems.quiet(quiet_exc)
+        return ""
+
+
+def _range_of(ip: str) -> str:
+    """The network a "Ban range" click blocks: the /24 around an IPv4 address, the /64 around an IPv6 one.
+    None for private addresses: that range would hold this server or your own devices."""
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return ""
+    if a.is_private or a.is_loopback or a.is_link_local:
+        return ""
+    return str(ipaddress.ip_network(f"{a}/{24 if a.version == 4 else 64}", strict=False))
+
+
+_NET_MAX = {4: 16, 6: 32}  # the widest network offered as one click: a /16 (65,536 addresses), an IPv6 /32
+_info_cache: dict[str, tuple[float, dict]] = {}
+
+
+def _netinfo(ip: str) -> dict:
+    """What can be banned around an address besides itself: {"net", "name"} for the network it was
+    allocated in (from the registry, RDAP) and {"cc"} for its country. Empty for private addresses,
+    and each part is simply left out when it can't be found."""
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return {}
+    if not a.is_global:
+        return {}
+    hit = _info_cache.get(ip)
+    if hit and time.time() - hit[0] < 3600:
+        return hit[1]
+    out: dict = {}
+    try:
+        from . import geoban
+        cc = geoban.country_of(ip)
+        if cc:
+            out["cc"] = cc
+    except Exception as quiet_exc:
+        problems.quiet(quiet_exc)
+    try:
+        from . import abuse
+        who = abuse.lookup(ip, timeout=6)
+        nets = ipaddress.summarize_address_range(ipaddress.ip_address(who["start"]), ipaddress.ip_address(who["end"]))
+        n = next(x for x in nets if a in x)
+        if n.num_addresses > 1 and n.prefixlen >= _NET_MAX[n.version]:
+            out.update(net=str(n), name=re.sub(r"[^\w .-]", "", who.get("network") or "")[:40])
+    except Exception as quiet_exc:
+        problems.quiet(quiet_exc)
+    if len(_info_cache) > 500:
+        _info_cache.clear()
+    _info_cache[ip] = (time.time(), out)
+    return out
+
+
+def _country_label(cc: str) -> str:
+    from . import geoban
+    return f"{geoban.flag(cc)} {geoban.name(cc)}".strip()
+
+
 def _rule_allowed(rule: str) -> bool:
     try:
         from . import waf
@@ -209,14 +276,48 @@ def _rule_allowed(rule: str) -> bool:
         return False
 
 
-def ip_actions(ip: str, rule: dict | None = None, s: dict | None = None) -> dict:
-    """The buttons for one address, showing what a click would do *now* (so they flip)."""
+def ip_actions(ip: str, rule: dict | None = None, s: dict | None = None, info: dict | None = None) -> dict:
+    """The buttons for one address, showing what a click would do *now* (so they flip).
+    Next to Ban come the wider bans: its /24, the network it was allocated in, its whole country.
+    info: what _netinfo found, when the caller already has it (it rides in the first button)."""
     s = s or load()
     st = _ip_state(ip)
-    els = [_btn("Unban" if st == "banned" else "🚫 Ban", "unban" if st == "banned" else "ban", {"ip": ip}, None if st == "banned" else "danger"),
-           _btn("Untrust" if st == "trusted" else "✓ Trust", "untrust" if st == "trusted" else "trust", {"ip": ip},
-                None if st == "trusted" else "primary",
-                None if st == "trusted" else f"Trust *{esc(ip)}*? It will never be blocked by the WAF, fail2ban or bans.")]
+    rng = _ban_range(ip) if st == "banned" else ""
+    info = _netinfo(ip) if info is None else info
+    keep = {"inf": info} if info else {}
+    if rng.startswith("country:"):  # banned with its whole country: the reverse is lifting that
+        els = [_btn(f"Unban country {_country_label(rng[8:])}", "unban", {"ip": ip, "cc": rng[8:], **keep})]
+    elif rng:  # banned as part of a range: the reverse is lifting that range
+        els = [_btn(f"Unban range {rng}", "unban", {"ip": ip, "net": rng, **keep})]
+    else:
+        els = [_btn("Unban" if st == "banned" else "🚫 Ban", "unban" if st == "banned" else "ban", {"ip": ip, **keep}, None if st == "banned" else "danger")]
+    if st != "trusted" and not rng.startswith("country:"):
+        cur = ipaddress.ip_network(rng) if rng else None
+        offered = set()
+        for word, action, net in (("range", "banrange", _range_of(ip)), ("network", "bannet", info.get("net", ""))):
+            try:
+                n = ipaddress.ip_network(net) if net else None
+            except ValueError:
+                n = None
+            # only what is wider than the ban already in place
+            if not n or net in offered or (cur and (cur.version != n.version or cur == n or not cur.subnet_of(n))):
+                continue
+            offered.add(net)
+            owner = f" ({esc(info['name'])})" if action == "bannet" and info.get("name") else ""
+            els.append(_btn(f"🚫 Ban {word} {net}", action, {"ip": ip, "net": net}, None,
+                            f"Ban the whole {word} *{esc(net)}*{owner}, {n.num_addresses:,} addresses? "
+                            f"Everyone on it is blocked, not only {esc(ip)}."
+                            if n.version == 4 else
+                            f"Ban the whole {word} *{esc(net)}*{owner}? Everyone on it is blocked, not only {esc(ip)}."))
+        if info.get("cc"):
+            label = _country_label(info["cc"])
+            els.append(_btn(f"🚫 Ban country {label}", "bancountry", {"ip": ip, "cc": info["cc"]}, None,
+                            f"Ban *{esc(label)}*, every address registered there? Nobody there can connect to this server "
+                            f"any more: websites, mail, SSH, this panel. That includes you when you are there, unless "
+                            f"your address is Trusted."))
+    els.append(_btn("Untrust" if st == "trusted" else "✓ Trust", "untrust" if st == "trusted" else "trust", {"ip": ip},
+                    None if st == "trusted" else "primary",
+                    None if st == "trusted" else f"Trust *{esc(ip)}*? It will never be blocked by the WAF, fail2ban or bans."))
     if rule and rule.get("id"):
         on = _rule_allowed(rule["id"])
         els.append(_btn(f"Undo allow rule {rule['id']}" if on else f"Allow rule {rule['id']} (false alarm)", "restorerule" if on else "allowrule",
@@ -230,7 +331,12 @@ def ip_actions(ip: str, rule: dict | None = None, s: dict | None = None) -> dict
 
 def _state_line(ip: str) -> str:
     st = _ip_state(ip)
-    return {"banned": "🚫 *Banned now*", "trusted": "✓ *Trusted now*"}.get(st, "Not banned")
+    if st == "banned":
+        rng = _ban_range(ip)
+        if rng.startswith("country:"):
+            return f"🚫 *Banned now* (country {_country_label(rng[8:])})"
+        return "🚫 *Banned now*" + (f" (range {rng})" if rng else "")
+    return "✓ *Trusted now*" if st == "trusted" else "Not banned"
 
 
 def attack_blocks(ip: str, headline: str, lines: list[str], rule: dict | None = None, s: dict | None = None) -> list:
@@ -327,10 +433,19 @@ def security_scan() -> list[str]:
                     r = e["rules"][0]
                     rules.setdefault(r["id"], {**r, "n": 0})["n"] += 1
                 top = sorted(rules.values(), key=lambda r: -r["n"])
-                lines = [f"The WAF blocked *{len(evs)}* requests in 10 minutes."]
-                lines += [f"• {esc(r['category'])}: _{esc(r['msg'])}_ (rule {esc(r['id'])}) ×{r['n']}" for r in top[:3]]
+                times = lambda n: "1 request" if n == 1 else f"{n} requests"
+                lines = [f"The WAF blocked *{times(len(evs))}* in 10 minutes."]
+                for r in top[:3]:
+                    why = waf.explain(r["id"])
+                    lines.append(f"• *{esc(r['category'])}*, {times(r['n'])}: {esc(why) + ' ' if why else ''}"
+                                 f"The WAF's own words: _{esc(r['msg'])}_ (its rule number {esc(r['id'])})")
                 ex = evs[0]
                 lines.append(f"Example: `{esc(ex['request'][:180])}` on {esc(ex['host'] or 'this server')}")
+                # The request line is often an innocent GET /: say where the attack actually sat.
+                where, what = next((m for m in (waf.matched(r.get("data", "")) for r in ex["rules"]) if m[1]), ("", ""))
+                if what:
+                    lines.append(f"What tripped it, in the {esc(where)}: `{esc(what[:160].replace('`', chr(39)))}`" if where
+                                 else f"What tripped it: `{esc(what[:160].replace('`', chr(39)))}`")
                 if ex.get("ua"):
                     lines.append(f"Client: {esc(ex['ua'][:120])}")
                 post(f"Attack from {ip}", attack_blocks(ip, f"Someone at {ip} is attacking your sites", lines, top[0], s), s)
@@ -396,20 +511,41 @@ def _audit(name: str, action: str, ok: bool = True, detail=None) -> None:
 def _do(action: str, v: dict, name: str) -> str:
     """Run one button's action; returns the line added to the message."""
     from . import guard
-    ip = v.get("ip", "")
+    ip = target = v.get("ip", "")
     if ip:
-        ipaddress.ip_address(ip)  # only what we put in the button
-    if action == "ban":
-        guard.ban(ip, f"Slack: {name}", None, None, "Slack")
+        a = ipaddress.ip_address(ip)  # only what we put in the button
+        if v.get("net"):
+            n = ipaddress.ip_network(str(v["net"]))
+            if a not in n:
+                raise SlackError("Unknown range")
+            if n.num_addresses > 1:
+                ip, target = f"range {n}", str(n)
+    if v.get("cc") and action in ("bancountry", "unban"):
+        from . import geoban
+        cc = geoban.code(v["cc"])
+        if ip and action == "bancountry" and geoban.country_of(ip) != cc:
+            raise SlackError("Unknown country")  # only the country we put in the button
+        label = f"{geoban.name(cc)} ({cc})"
+        if action == "bancountry":
+            guard.ban_country(cc, f"Slack: {name}", None, "Slack")
+            return f"🚫 Banned country {label}"
+        guard.unban_country(cc)
+        return f"↩ Unbanned country {label}"
+    if action == "bancountry":
+        raise SlackError("Unknown country")
+    if action in ("banrange", "bannet") and not ip.startswith("range "):
+        raise SlackError("Unknown range")
+    if action in ("ban", "banrange", "bannet"):
+        guard.ban(target, f"Slack: {name}", None, None, "Slack")
         return f"🚫 Banned {ip}"
     if action == "unban":
-        guard.unban(ip)
+        guard.unban(target)
         return f"↩ Unbanned {ip}"
     if action == "trust":
-        guard.trust(ip, f"Slack: {name}")
+        guard.trust(target, f"Slack: {name}")
         return f"✓ Trusted {ip}"
     if action == "untrust":
-        guard.untrust(ip)
+        guard.untrust(target)
         return f"↩ No longer trusted: {ip}"
     if action in ("allowrule", "restorerule"):
         from . import waf
@@ -443,15 +579,17 @@ def _rebuild(blocks: list, line: str, s: dict) -> list:
         bid = b.get("block_id", "")
         if b.get("type") == "actions" and bid.startswith("ip:"):
             ip = bid[3:]
-            rule = None
+            rule = info = None
             for el in b.get("elements", []):
+                try:
+                    v = json.loads(el.get("value") or "{}")
+                except ValueError:
+                    continue
                 if el.get("action_id") in ("allowrule", "restorerule"):
-                    try:
-                        v = json.loads(el.get("value") or "{}")
-                        rule = {"id": v.get("rule"), "msg": v.get("msg", "")}
-                    except ValueError:
-                        pass
-            out.append(ip_actions(ip, rule, s))
+                    rule = {"id": v.get("rule"), "msg": v.get("msg", "")}
+                if isinstance(v.get("inf"), dict):  # network and country, found when the message was made
+                    info = {k: str(x) for k, x in v["inf"].items() if k in ("net", "name", "cc")}
+            out.append(ip_actions(ip, rule, s, info))
         elif b.get("type") == "actions" and bid == "alert":
             els = []
             for el in b.get("elements", []):
@@ -470,7 +608,7 @@ def _rebuild(blocks: list, line: str, s: dict) -> list:
             txt = b["text"]["text"]
             ip = bid[4:] if bid.startswith("ipl:") else (re.search(r"`([0-9a-fA-F:.]+)`", txt) or [None, None])[1]
             if ip:
-                txt = re.sub(r"(Not banned|🚫 \*Banned now\*|✓ \*Trusted now\*)$", _state_line(ip), txt, flags=re.M)
+                txt = re.sub(r"(Not banned|🚫 \*Banned now\*(?: \((?:range|country) [^)\n]+\))?|✓ \*Trusted now\*)$", _state_line(ip), txt, flags=re.M)
             out.append({**b, "text": {**b["text"], "text": txt}})
         elif bid == "hist":
             hist = b
@@ -532,13 +670,23 @@ def handle_command(payload: dict) -> None:
     args = (payload.get("text") or "").split()
     cmd = (args[0].lower() if args else "status")
     try:
-        if cmd in ("ban", "unban", "trust", "untrust", "ip", "who") and len(args) == 2:
-            ip = str(ipaddress.ip_address(args[1]))
+        if cmd in ("ban", "unban") and len(args) == 3 and args[1].lower() == "country":
+            did = _do("bancountry" if cmd == "ban" else "unban", {"cc": args[2]}, name)
+            _audit(name, f"Slack /aurora: {did}")
+            _respond(url, {"response_type": "ephemeral", "text": f"{esc(did)} — <@{uid}> · {datetime.now():%H:%M}"})
+        elif cmd in ("ban", "unban", "trust", "untrust", "ip", "who") and len(args) == 2:
+            net = ipaddress.ip_network(args[1], strict=False)  # one address, or a range like 203.0.113.0/24
+            ip = str(net.network_address)
             line = ""
+            if net.num_addresses > 1 and cmd in ("ip", "who"):
+                raise SlackError("Give one address, like /aurora ip 1.2.3.4")
             if cmd not in ("ip", "who"):
-                did = _do(cmd, {"ip": ip}, name)
+                did = _do(cmd, {"ip": ip, "net": str(net)}, name)
                 _audit(name, f"Slack /aurora: {did}")
                 line = f"{esc(did)} — <@{uid}> · {datetime.now():%H:%M}"
+            if net.num_addresses > 1:
+                _respond(url, {"response_type": "ephemeral", "text": line})
+                return
             blocks = attack_blocks(ip, f"Address {ip}", _ip_summary(ip), None, s)
             if line:
                 blocks.append({"type": "context", "block_id": "hist", "elements": [{"type": "mrkdwn", "text": line}]})
@@ -551,7 +699,7 @@ def handle_command(payload: dict) -> None:
         elif cmd == "status":
             _respond(url, {"response_type": "ephemeral", "text": _status_text()})
         else:
-            _respond(url, {"response_type": "ephemeral", "text": "*/aurora* `status` · `alerts` · `ip 1.2.3.4` · `ban 1.2.3.4` · `unban 1.2.3.4` · `trust 1.2.3.4` · `untrust 1.2.3.4`"})
+            _respond(url, {"response_type": "ephemeral", "text": "*/aurora* `status` · `alerts` · `ip 1.2.3.4` · `ban 1.2.3.4` · `unban 1.2.3.4` · `trust 1.2.3.4` · `untrust 1.2.3.4`\nA range works too: `ban 203.0.113.0/24`. So does a country, by its two letters: `ban country RU`, `unban country RU`"})
     except Exception as e:
         _respond(url, {"response_type": "ephemeral", "text": f"⚠️ {esc(str(e)[:300])}"})
 

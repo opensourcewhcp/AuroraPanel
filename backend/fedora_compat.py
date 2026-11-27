@@ -106,12 +106,76 @@ def el_major():
     return None
 
 
+def amzn_el():
+    """The Red Hat release whose packages fit this Amazon Linux: 2023 has the same C library as EL 9. Else None."""
+    info = os_release()
+    return 9 if info.get("ID") == "amzn" and info.get("VERSION_ID") == "2023" else None
+
+
+MILTER_RPMS = {"spamass-milter", "spamass-milter-postfix"}
+# Dovecot's packages name OpenLDAP 2.6 for LDAP plugins the panel never loads, and Amazon Linux has 2.4.
+LDAP_STUB = "aurora-dovecot-ldap-stub"
+LDAP_STUB_SPEC = f"""Name: {LDAP_STUB}
+Version: 1
+Release: 1
+Summary: Lets Dovecot 2.4 install without OpenLDAP 2.6
+License: MIT
+BuildArch: noarch
+Provides: libldap.so.2()(64bit)
+Provides: libldap.so.2(OPENLDAP_2.200)(64bit)
+Provides: liblber.so.2()(64bit)
+Provides: liblber.so.2(OPENLDAP_2.200)(64bit)
+%description
+Dovecot's own packages ask for OpenLDAP 2.6 because of their LDAP plugins. This system has
+OpenLDAP 2.4 and the panel's mail server does not use LDAP, so this empty package answers for it.
+Dovecot's LDAP plugins do not work while it is in place.
+%files
+"""
+
+
+def install_ldap_stub():
+    """True when Dovecot 2.4 can be installed here: the stand-in package is there, or was just built."""
+    if run("rpm", "-q", LDAP_STUB).returncode == 0:
+        return True
+    had_rpmbuild = shutil.which("rpmbuild", path=REAL_PATH) is not None
+    if not had_rpmbuild and dnf("-y", "install", "rpm-build") != 0:
+        return False
+    top = Path("/var/cache/aurora/ldap-stub")
+    shutil.rmtree(top, ignore_errors=True)
+    top.mkdir(parents=True)
+    try:
+        (top / "stub.spec").write_text(LDAP_STUB_SPEC)
+        built = run("rpmbuild", "-bb", "--define", f"_topdir {top}", str(top / "stub.spec"))
+        rpms = glob.glob(str(top / "RPMS" / "*" / "*.rpm"))
+        if built.returncode != 0 or not rpms:
+            print(f"Could not build {LDAP_STUB}: {built.stderr.strip()[-400:]}", file=sys.stderr)
+            return False
+        return dnf("-y", "install", *rpms) == 0
+    finally:
+        shutil.rmtree(top, ignore_errors=True)
+        if not had_rpmbuild:
+            dnf("-y", "remove", "rpm-build")
+
+
 def external_repo(rpm):
-    """The vendor repository that carries this rpm on the Red Hat family, or None."""
-    major = el_major()
-    if not major or not rpm:
+    """The vendor repository that carries this rpm on the Red Hat family and Amazon Linux, or None."""
+    if not rpm:
         return None
     arch = os.uname().machine
+    if amzn_el():
+        # Amazon Linux ships Dovecot 2.3 and no spamass-milter. Each comes from where the Red Hat family gets it,
+        # and the EPEL entry is limited to those two packages so nothing else on the system is ever taken from it.
+        if rpm.startswith("dovecot") and arch == "x86_64":
+            return {"id": "dovecot-2.4", "name": "Dovecot 2.4", "version": "2.4", "baseurl": f"https://repo.dovecot.org/ce-2.4-latest/rhel/{amzn_el()}/RPMS/{arch}",
+                    "gpgkey": "https://repo.dovecot.org/DOVECOT-REPO-GPG-2.4"}
+        if rpm in MILTER_RPMS and arch in ("x86_64", "aarch64"):
+            return {"id": "epel-milter", "name": "EPEL (spam filter connector only)", "version": "0.4",
+                    "metalink": f"https://mirrors.fedoraproject.org/metalink?repo=epel-{amzn_el()}&arch={arch}",
+                    "gpgkey": f"https://dl.fedoraproject.org/pub/epel/RPM-GPG-KEY-EPEL-{amzn_el()}", "includepkgs": " ".join(sorted(MILTER_RPMS))}
+        return None
+    major = el_major()
+    if not major:
+        return None
     if rpm in DOCKER_RPMS and arch in ("x86_64", "aarch64"):
         vendor_os = "rhel" if os_release().get("ID") == "rhel" else "centos"
         return {"id": "docker-ce", "name": "Docker CE", "version": "latest", "baseurl": f"https://download.docker.com/linux/{vendor_os}/{major}/{arch}/stable",
@@ -129,7 +193,9 @@ def add_repos(rpms):
         repo = external_repo(rpm)
         path = Path(f"/etc/yum.repos.d/aurora-{repo['id']}.repo") if repo else None
         if path and not path.exists():
-            path.write_text(f"[aurora-{repo['id']}]\nname={repo['name']}\nbaseurl={repo['baseurl']}\nenabled=1\ngpgcheck=1\ngpgkey={repo['gpgkey']}\n")
+            where = f"metalink={repo['metalink']}" if "metalink" in repo else f"baseurl={repo['baseurl']}"
+            only = f"includepkgs={repo['includepkgs']}\n" if "includepkgs" in repo else ""
+            path.write_text(f"[aurora-{repo['id']}]\nname={repo['name']}\n{where}\nenabled=1\ngpgcheck=1\ngpgkey={repo['gpgkey']}\n{only}")
 
 
 def setup_el_repos():
@@ -217,8 +283,8 @@ def rpms_for(pkg):
             return ["postfix", "postfix-lmdb"]
         if pkg in EL_PACKAGES:
             return EL_PACKAGES[pkg]
-        if pkg in EL_DOVECOT and external_repo("dovecot"):
-            return EL_DOVECOT[pkg]
+    if pkg in EL_DOVECOT and external_repo("dovecot"):
+        return EL_DOVECOT[pkg]
     return PACKAGES.get(pkg, [pkg])
 
 
@@ -267,6 +333,9 @@ def apt_get(args):
             add_repos(rpms)
         except OSError as e:
             print(f"Could not add a package repository: {e}", file=sys.stderr)
+            return 100
+        if amzn_el() and any(r.startswith("dovecot") and external_repo(r) for r in rpms) and not install_ldap_stub():
+            print("Could not prepare this system for Dovecot 2.4", file=sys.stderr)
             return 100
         rc = dnf("-y", "install", *rpms) if rpms else 0
         if rc == 0 and bundled_crs:

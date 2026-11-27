@@ -1247,6 +1247,10 @@ def ip_info(ip: str, days: int = 7) -> dict:
             if a in ipaddress.ip_network(b["cidr"]):
                 state.update(kind="manual", cidr=b["cidr"], reason=b.get("reason", ""), expires=b.get("expires"), created=b.get("created"),
                              source=b.get("source", ""))
+        for c in g.get("countries", []):
+            if "kind" not in state and guard.ban_range(ip) == c["target"]:
+                state.update(kind="manual", cidr=c["target"], reason=c.get("reason", ""), expires=None, created=c.get("created"),
+                             source=c.get("source", ""))
         for f in g["fail2ban"]:
             if f["ip"] == ip:
                 state.update(kind="fail2ban", jails=f["jails"], expires_in=f["expires_in"])

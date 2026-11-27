@@ -5696,7 +5696,7 @@
       } catch (e) { toast(e.message, "bad"); go.disabled = false; }
     }, "btn-danger");
     openModal("Ban an address", el("div", {}, [
-      scope, field("Address or range", target, "A single IP, or CIDR like 203.0.113.0/24."), el("div", { class: "net-form" }, [field("For how long", dur), field("Reason (optional)", reason)]),
+      scope, field("Address or range", target, "A single IP, or CIDR like 203.0.113.0/24. A whole country works too: country:RU (two letters, set to Permanent)."), el("div", { class: "net-form" }, [field("For how long", dur), field("Reason (optional)", reason)]),
       el("p", { class: "dm-hint", text: "Banned addresses can't reach anything on this Pi. Your own address, this Pi, your router and trusted addresses can't be banned." }),
     ]), [go]);
   }
@@ -5765,9 +5765,18 @@
       const addr = (ip, cidr, st) => el("div", { class: "ipb-addr" }, [el("code", { class: `net-mono ${ipCls(st || "banned", reported[ip])}`, text: cidr || ip }), repPill(ip)].filter(Boolean));
       const reps = Object.entries(reported).sort((x, y) => y[1].ts - x[1].ts);
       const soon = d.bans.filter((b) => b.expires && b.expires - now < 3600).length;
-      const perm = d.bans.filter((b) => !b.expires).length;
+      const lands = d.countries || [];   // whole countries, banned from Slack or as country:RU
+      const perm = d.bans.filter((b) => !b.expires).length + lands.length;
+      const banCount = d.bans.length + lands.length;
+      const landRows = lands.map((c) => row(
+        el("div", { class: "ipb-addr" }, [el("code", { class: "net-mono ip-banned", text: `${c.flag || ""} ${c.name} (${c.cc})`.trim() }),
+          el("small", { class: "muted", text: c.ranges ? `whole country, ${Number(c.ranges).toLocaleString()} ranges` : "whole country" })]),
+        stamp(c.created), el("span", { class: "pill dim", text: c.source || "IP Blocker" }), c.reason || "-",
+        el("span", { class: "pill bad", title: "Stays banned until you unban it", text: "permanent" }),
+        el("span", { class: "ipb-num muted", title: "Countries are counted together, not one by one", text: "-" }),
+        el("div", { class: "net-actions" }, [btn("Unban", async () => { try { await API.guardUnban(c.target); toast(`${c.name} unbanned`, "good"); load(); } catch (e) { toast(e.message, "bad"); } })])));
       const LISTS = {
-        bans: { ico: "ban", tone: "bad", label: "Banned", count: d.bans.length, sub: d.bans.length ? `${perm} permanent${soon ? `, ${soon} lifting within the hour` : ""}` : "nobody is shut out",
+        bans: { ico: "ban", tone: "bad", label: "Banned", count: banCount, sub: banCount ? `${perm} permanent${soon ? `, ${soon} lifting within the hour` : ""}` : "nobody is shut out",
           hint: "Bans made by InstaWAFF's Auto-ban, the IP card, Network Monitor, Visitors or here." },
         f2b: { ico: "trap", tone: "warn", label: "Banned by fail2ban", count: d.fail2ban.length, sub: d.fail2ban.length ? "after repeated failed logins" : "nothing right now",
           hint: "Lifted automatically. fail2ban does not record when a ban started." },
@@ -5784,14 +5793,14 @@
         el("span", { class: "ipb-tab-txt" }, [el("span", { class: "ipb-tab-l", text: x.label }), el("small", { class: "muted", text: x.sub })]),
         el("b", { class: "ipb-tab-n", text: String(x.count) })])));
       let content;
-      if (tab === "bans") content = d.bans.length ? simpleTable(["Address / range", "Blocked at", "Banned from", "Reason", "Lifts at", "Blocked packets", ""], d.bans.map((b) => row(
+      if (tab === "bans") content = banCount ? simpleTable(["Address / range", "Blocked at", "Banned from", "Reason", "Lifts at", "Blocked packets", ""], landRows.concat(d.bans.map((b) => row(
         addr(bare(b.cidr), b.cidr), stamp(b.created), el("span", { class: "pill dim", text: b.source || "IP Blocker" }), b.reason || "-",
         b.expires ? until(b.expires) : el("span", { class: "pill bad", title: "Stays banned until you unban it", text: "permanent" }),
         el("span", { class: "ipb-num", text: Number(b.packets || 0).toLocaleString() }), el("div", { class: "net-actions" }, [
           single(b.cidr) ? btn("Lookup", () => lookup(bare(b.cidr)), "btn-ghost") : null,
           single(b.cidr) && !reported[bare(b.cidr)] ? btn("Report", () => reportIp(bare(b.cidr), load), "btn-ghost") : null,
           unban(b.cidr)].filter(Boolean)),
-      ))) : nothing("ban", "Nobody is banned", "Ban an address yourself, or let InstaWAFF's Auto-ban shut attackers out as they show up.",
+      )))) : nothing("ban", "Nobody is banned", "Ban an address yourself, or let InstaWAFF's Auto-ban shut attackers out as they show up.",
         el("div", { class: "ipb-empty-act" }, [btn("Ban an address…", () => banDialog("", load), "btn-danger"), btn("Open InstaWAFF", () => navigate("instawaff"), "btn-ghost")]));
       else if (tab === "f2b") content = d.fail2ban.length ? simpleTable(["Address", "Caught by", "Lifts at", "Blocked packets", ""], d.fail2ban.map((a) => row(
         addr(a.ip), el("span", { class: "pill warn", text: `fail2ban · ${a.jails.join(", ") || "jail"}` }),
