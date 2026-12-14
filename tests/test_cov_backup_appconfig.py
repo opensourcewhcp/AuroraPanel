@@ -405,7 +405,13 @@ def test_nginx_save_rolls_back_when_nginx_t_fails(tmp_path, etc, run):
 
 
 # ---------------------------------------------------------------- Lighttpd
-def test_lighttpd_settings_and_save(tmp_path, etc, run):
+def test_lighttpd_settings_and_save(tmp_path, etc, run, monkeypatch):
+    from backend import firewall, webports
+    monkeypatch.setattr(firewall, "open_ports", lambda *p: [])
+    monkeypatch.setattr(firewall, "available", lambda: False)
+    monkeypatch.setattr(webports, "free", lambda port: True)
+    monkeypatch.setattr(webports, "_active", lambda unit: False)
+    monkeypatch.setattr(webports, "_check_cmd", lambda app: None)
     _write(appconfig.LIGHTTPD_CONF, 'server.port = 8080\n#server.tag = "x"\nserver.document-root = "/srv/www"\n')
     v = appconfig.lighttpd_settings()["values"]
     assert v["server.port"] == "8080" and v["server.document-root"] == "/srv/www" and v["dir-listing.activate"] == "disable"
@@ -645,12 +651,12 @@ def test_registry_lookup_and_info(tmp_path, etc, run):
     conf = _write(etc("/etc/caddy/Caddyfile"), "localhost\n")
     i = appconfig.info("caddy")
     assert conf.exists()
-    assert i == {"id": "caddy", "has_settings": False, "has_modules": False, "files": ["/etc/caddy/Caddyfile"], "logs": [],
+    assert i == {"id": "caddy", "has_settings": True, "has_modules": False, "files": ["/etc/caddy/Caddyfile"], "logs": [],
                  "unit": "caddy", "ftp_accounts": False}
-    with pytest.raises(appconfig.AppConfigError, match="Files tab"):
-        appconfig.settings("caddy")
-    with pytest.raises(appconfig.AppConfigError, match="No settings form"):
-        appconfig.save("caddy", {})
+    v = appconfig.settings("caddy")["values"]       # Caddy has a form too: its ports and automatic HTTPS
+    assert v["http_port"] == "80" and v["https_port"] == "443" and v["auto_https"] == "on" and v["admin_off"] == "Off"
+    with pytest.raises(appconfig.AppConfigError, match="doesn't look like an address"):
+        appconfig.save("caddy", {"email": "nope"})
     with pytest.raises(appconfig.AppConfigError, match="No modules"):
         appconfig.modules("nginx")
     with pytest.raises(appconfig.AppConfigError, match="No modules"):

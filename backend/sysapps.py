@@ -104,9 +104,10 @@ class SysAppError(RuntimeError):
 class ConflictError(SysAppError):
     """Another web server already owns port 80; the client must confirm a switch."""
 
-    def __init__(self, msg: str, other: str):
+    def __init__(self, msg: str, other: str, info: dict | None = None):
         super().__init__(msg)
         self.other = other
+        self.info = info or {}
 
 
 def _app(app_id: str) -> dict:
@@ -308,6 +309,7 @@ def status() -> dict:
             "broken": is_broken,
             "active": bool(svc and active.get(svc)), "ram_mb": ram.get(k),
             "docroot": _docroot(k) if installed else None,
+            "port": _http_port(k) if installed and v["group"] == "web" else None,
         })
     from . import jobs as _jobs, requires
     units = [u for v in SERVER_APPS.values() for u in v["units"]]
@@ -388,36 +390,114 @@ def web_root() -> str | None:
     return root
 
 
-def _running_web_server(exclude: str) -> str | None:
+def _http_port(app_id: str) -> int:
+    from . import webports
+    try:
+        return webports.http_port(app_id)
+    except Exception as quiet_exc:
+        from . import problems
+        problems.quiet(quiet_exc)
+        return 80
+
+
+def _running_web_server(exclude: str, port: int | None = None) -> str | None:
+    """Another web server that is running on the same http port (two on different ports don't collide)."""
+    mine = _http_port(exclude) if port is None else port
     others = [k for k in WEB_SERVERS if k != exclude]
     active = _active([CATALOG[k]["service"] for k in others])
     for k in others:
-        if active.get(CATALOG[k]["service"]):
+        if active.get(CATALOG[k]["service"]) and _http_port(k) == mine:
             return k
     return None
 
 
-def _check_port80(app_id: str, switch: bool):
-    """Raise ConflictError, or (when switching) stop+disable the running web server."""
+def _set_port(app_id: str, port) -> None:
+    """Move a web server to another http port before it starts (https follows when 443 is taken too)."""
+    from . import apacheport, webports
+    try:
+        if app_id == "apache":
+            apacheport.set_port(port, restart=False)
+        else:
+            webports.set_ports(app_id, http=port, https="auto", restart=False)
+    except (webports.PortError, apacheport.PortError) as exc:
+        raise SysAppError(str(exc))
+
+
+def _check_port80(app_id: str, switch: bool, port: int | None = None):
+    """Raise ConflictError, or (when switching) stop+disable the web server that has the same port."""
     if CATALOG[app_id]["group"] != "web":
         return
+    if port is not None:
+        _set_port(app_id, port)
+    mine = _http_port(app_id)
     other = _running_web_server(app_id)
     if not other:
         return
+    name, other_name = CATALOG[app_id]["name"], CATALOG[other]["name"]
     if external(other):
-        raise SysAppError(f"{CATALOG[other]['name']} is running on port 80 and was installed outside this panel, so the panel won't stop it. "
-                          f"Stop it yourself first if you want {CATALOG[app_id]['name']} here instead.")
+        raise SysAppError(f"{other_name} is running on port {mine} and was installed outside this panel, so the panel won't stop it. "
+                          f"Stop it yourself first if you want {name} here instead.")
     if not switch:
-        msg = f"{CATALOG[other]['name']} is running on port 80. Stop it and switch to {CATALOG[app_id]['name']}?"
+        from . import webports
+        msg = f"{other_name} is running on port {mine}. Stop it and switch to {name}?"
         if other == "apache":
-            msg += (f"\n\nThe websites in this panel run on Apache, and {CATALOG[app_id]['name']} won't serve them, or the InstaWAFF firewall."
+            msg += (f"\n\nThe websites in this panel run on Apache, and {name} won't serve them, or the InstaWAFF firewall."
                     " They stay safe, and come back when you switch to Apache again.")
-        raise ConflictError(msg, other)
+        raise ConflictError(msg, other, {"app": app_id, "app_name": name, "other": other, "other_name": other_name, "port": mine,
+                                         "suggested": webports.suggest("http", skip=app_id)})
     svc = CATALOG[other]["service"]
     subprocess.run(["systemctl", "disable", "--now", svc], capture_output=True, text=True, timeout=60)
 
 
-def install(app_id: str, switch: bool = False) -> jobs.Job:
+def _install_beside(app_id: str, port) -> jobs.Job:
+    """Install a web server next to the one that is running: keep the package from starting on the busy
+    port, move it to its own port, then start it."""
+    from . import webports
+    v = CATALOG[app_id]
+    try:
+        port = webports._validate(port, "HTTP port")
+    except webports.PortError as exc:
+        raise SysAppError(str(exc))
+    claimed = webports._claimed(app_id)
+    if port in claimed:
+        raise SysAppError(f"Port {port} belongs to {claimed[port].capitalize()}. Pick another one.")
+    if not webports.free(port):
+        raise SysAppError(f"Port {port} is already in use on this server")
+    hold = Path("/usr/sbin/policy-rc.d")
+
+    def fn(log):
+        made = False
+        if not distro.is_dnf() and not hold.exists():
+            hold.write_text("#!/bin/sh\n# AuroraPanel: keeps a new web server from starting on a busy port during its install\nexit 101\n", encoding="utf-8")
+            hold.chmod(0o755)
+            made = True
+        try:
+            log(f"• Installing {v['name']}, it stays stopped until it has its own port")
+            rc = log.apt(["-o", "DPkg::Lock::Timeout=600", "install", v["pkg"]], span=(0, 85))
+        finally:
+            if made:
+                hold.unlink(missing_ok=True)
+        if rc != 0:
+            raise SysAppError(f"Installing {v['name']} failed, see the lines above")
+        log.progress(88, "Setting the port")
+        try:
+            r = webports.set_ports(app_id, http=port, https="auto", restart=False)
+        except webports.PortError as exc:
+            raise SysAppError(str(exc))
+        log(f"• {v['name']} set to port {r['http']}" + (f", https on {r['https']}" if r["https"] != 443 else ""))
+        log.progress(94, "Starting")
+        out = subprocess.run(["systemctl", "enable", "--now", v["service"]], capture_output=True, text=True, timeout=120)
+        subprocess.run(["systemctl", "restart", v["service"]], capture_output=True, text=True, timeout=120)
+        if not _active([v["service"]]).get(v["service"]):
+            raise SysAppError(f"{v['name']} is installed but didn't start: " + (out.stderr or out.stdout).strip()[-300:])
+        log.progress(100, "Done")
+        log(f"✓ {v['name']} runs on port {r['http']}, next to the other web server")
+        return {"ok": True, "port": r["http"]}
+
+    return jobs.launch_fn(f"install {v['name']} on port {port}", fn, meta={"app": app_id})
+
+
+def install(app_id: str, switch: bool = False, port: int | None = None) -> jobs.Job:
     _require_linux()
     if app_id in SERVER_APPS:
         from . import requires
@@ -427,9 +507,11 @@ def install(app_id: str, switch: bool = False) -> jobs.Job:
             raise SysAppError(str(e))
     v = _app(app_id)
     _refuse_external(app_id)
-    _check_port80(app_id, switch)
     global _web_cache
     _web_cache = (0.0, None)
+    if port is not None and v["group"] == "web" and _dpkg_status([v["pkg"]]).get(v["pkg"]) is None:
+        return _install_beside(app_id, port)
+    _check_port80(app_id, switch, port if v["group"] == "web" else None)
     if v["pkg"] in _dpkg_broken([v["pkg"]]):
         # A previous install stopped part-way: finish configuring it, then let apt fix up the rest.
         script = f"dpkg --force-confold --configure -a; {' '.join(_APT)} -f install && {' '.join(_APT)} install {v['pkg']}"
@@ -455,7 +537,7 @@ def uninstall(app_id: str) -> jobs.Job:
     return jobs.launch(f"uninstall {v['name']}", [*_APT, "remove", *pkgs], env=_APT_ENV, meta={"app": app_id})
 
 
-def control(app_id: str, action: str, switch: bool = False) -> dict:
+def control(app_id: str, action: str, switch: bool = False, port: int | None = None) -> dict:
     _require_linux()
     if action not in _ACTIONS:
         raise SysAppError("Invalid action")
@@ -478,14 +560,14 @@ def control(app_id: str, action: str, switch: bool = False) -> dict:
     if not svc:
         raise SysAppError("This application has no service (is it installed?)")
     if action in ("start", "restart"):
-        _check_port80(app_id, switch)
+        _check_port80(app_id, switch, port)
     cmds = [["systemctl", action, svc]]
     if action == "start":
         cmds.append(["systemctl", "enable", svc])  # a switched-to server should survive a reboot
         if CATALOG[app_id]["group"] == "web":
-            # Only one can have port 80. Left enabled, another would race this one for it at every boot.
+            # Only one can have a port. Left enabled, another on the same port would race this one for it at every boot.
             for other in WEB_SERVERS:
-                if other != app_id and _dpkg_status([CATALOG[other]["pkg"]]).get(CATALOG[other]["pkg"]):
+                if other != app_id and _http_port(other) == _http_port(app_id) and _dpkg_status([CATALOG[other]["pkg"]]).get(CATALOG[other]["pkg"]):
                     subprocess.run(["systemctl", "disable", CATALOG[other]["service"]], capture_output=True, text=True, timeout=60)
     for cmd in cmds:
         out = subprocess.run(cmd, capture_output=True, text=True, timeout=60)

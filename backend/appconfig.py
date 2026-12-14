@@ -340,7 +340,50 @@ NGINX_FIELDS = [  # key, context, label, type, extra
     ("gzip", "http", "Gzip compression", "bool", {}),
     ("gzip_comp_level", "http", "Gzip level (1–9)", "int", {"min": 1, "max": 9}),
     ("sendfile", "http", "sendfile (fast static files)", "bool", {}),
+    ("tcp_nopush", "http", "Send headers and file start together", "bool", {"help": "tcp_nopush. Fewer packets for static files, works with sendfile."}),
+    ("multi_accept", "events", "Accept many connections at once", "bool", {"help": "Helps under bursts of traffic."}),
+    ("client_header_timeout", "http", "Request header timeout (s)", "int", {"min": 1, "max": 3600}),
+    ("send_timeout", "http", "Response send timeout (s)", "int", {"min": 1, "max": 3600}),
+    ("proxy_read_timeout", "http", "Proxy answer timeout (s)", "int", {"min": 1, "max": 86400, "help": "How long a proxied app may take to answer. Raise for slow apps."}),
+    ("fastcgi_read_timeout", "http", "PHP answer timeout (s)", "int", {"min": 1, "max": 86400, "help": "How long a PHP script may take to answer."}),
+    ("server_names_hash_bucket_size", "http", "Server names hash bucket", "int", {"min": 32, "max": 1024, "help": "Raise to 128 if Nginx complains about long domain names."}),
 ]
+NGINX_GROUPS = [
+    ("Performance", ["worker_processes", "worker_connections", "multi_accept", "sendfile", "tcp_nopush", "keepalive_timeout"]),
+    ("Limits & timeouts", ["client_max_body_size", "client_body_timeout", "client_header_timeout", "send_timeout", "proxy_read_timeout", "fastcgi_read_timeout", "server_names_hash_bucket_size"]),
+    ("Compression & privacy", ["gzip", "gzip_comp_level", "server_tokens"]),
+]
+
+
+def _webports():
+    """webports, reading the same Lighttpd and Caddy files as this module."""
+    from . import webports
+    webports.LIGHTTPD_CONF, webports.CADDYFILE = LIGHTTPD_CONF, CADDYFILE
+    return webports
+
+
+def _port_fields(app: str, https: bool = True) -> dict:
+    """The "Ports" block every web server's settings start with."""
+    webports = _webports()
+    p = webports.ports(app)
+    fields = [{"key": "http_port", "label": "HTTP port", "type": "port",
+               "help": "80 is the normal web port. Use another one, for example 8081, to run this server next to a different web server; its address then needs the port, like http://server:8081/."}]
+    if https:
+        fields.append({"key": "https_port", "label": "HTTPS port", "type": "port", "help": "443 is the normal HTTPS port. Free certificates from Let's Encrypt need this server on ports 80 and 443."})
+    return {"group": {"title": "Ports", "fields": fields}, "values": {"http_port": str(p["http"]), **({"https_port": str(p["https"])} if https else {})}}
+
+
+def _save_ports(app: str, changes: dict) -> dict:
+    """Take the port keys out of a settings change and apply them. Returns what is left."""
+    rest = dict(changes or {})
+    http, https = rest.pop("http_port", None), rest.pop("https_port", None)
+    if http is not None or https is not None:
+        webports = _webports()
+        try:
+            webports.set_ports(app, http=http, https=https)
+        except webports.PortError as exc:
+            raise AppConfigError(str(exc))
+    return rest
 
 
 def _nginx_blocks(text: str):
@@ -368,18 +411,25 @@ def nginx_settings() -> dict:
             if m and ctx == c:
                 vals[key] = m.group(1).strip()
     defaults = {"worker_processes": "1", "worker_connections": "512", "client_max_body_size": "1m", "keepalive_timeout": "75",
-                "client_body_timeout": "60", "server_tokens": "on", "gzip": "off", "gzip_comp_level": "1", "sendfile": "off"}
+                "client_body_timeout": "60", "server_tokens": "on", "gzip": "off", "gzip_comp_level": "1", "sendfile": "off",
+                "tcp_nopush": "off", "multi_accept": "off", "client_header_timeout": "60", "send_timeout": "60",
+                "proxy_read_timeout": "60", "fastcgi_read_timeout": "60", "server_names_hash_bucket_size": "64"}
     values = {k: vals.get(k, defaults[k]) for k, *_ in NGINX_FIELDS}
     values["keepalive_timeout"] = values["keepalive_timeout"].split()[0].rstrip("s")
-    values["client_body_timeout"] = values["client_body_timeout"].rstrip("s")
-    schema = [{"title": "Performance & limits", "fields": [
-        {"key": k, "label": l, "type": t, **e} for k, c, l, t, e in NGINX_FIELDS]}]
-    return {"schema": schema, "values": values, "bool_values": ["on", "off"]}
+    for k in ("client_body_timeout", "client_header_timeout", "send_timeout", "proxy_read_timeout", "fastcgi_read_timeout"):
+        values[k] = values[k].rstrip("s")
+    by_key = {k: {"key": k, "label": l, "type": t, **e} for k, c, l, t, e in NGINX_FIELDS}
+    ports = _port_fields("nginx")
+    schema = [ports["group"], *[{"title": title, "fields": [by_key[k] for k in keys]} for title, keys in NGINX_GROUPS]]
+    return {"schema": schema, "values": {**ports["values"], **values}, "bool_values": ["on", "off"]}
 
 
 def nginx_save(changes: dict) -> dict:
     fields = {k: (c, l, t, e) for k, c, l, t, e in NGINX_FIELDS}
     clean = {}
+    changes = _save_ports("nginx", changes)
+    if not changes:
+        return {"ok": True, **nginx_settings()}
     for k, v in (changes or {}).items():
         if k not in fields:
             raise AppConfigError(f"Unknown setting {k}")
@@ -430,6 +480,9 @@ LIGHTTPD_FIELDS = [
     ("server.max-request-size", "Max request size (KB)", "int", {"min": 0, "max": 104857600, "help": "0 = unlimited."}),
     ("server.tag", "Server header", "text", {"help": "Empty hides the lighttpd version."}),
     ("server.max-keep-alive-requests", "Keep-alive requests", "int", {"min": 0, "max": 100000}),
+    ("server.max-keep-alive-idle", "Keep-alive idle time (s)", "int", {"min": 0, "max": 3600}),
+    ("server.max-read-idle", "Slow request timeout (s)", "int", {"min": 1, "max": 3600}),
+    ("server.max-write-idle", "Slow download timeout (s)", "int", {"min": 1, "max": 86400}),
     ("dir-listing.activate", "Directory listings", "bool", {}),
 ]
 
@@ -442,7 +495,8 @@ def lighttpd_settings() -> dict:
         if m:
             vals[k] = m.group(1)
     defaults = {"server.port": "80", "server.document-root": "/var/www/html", "server.max-request-size": "0",
-                "server.tag": "lighttpd", "server.max-keep-alive-requests": "100", "dir-listing.activate": "disable"}
+                "server.tag": "lighttpd", "server.max-keep-alive-requests": "100", "dir-listing.activate": "disable",
+                "server.max-keep-alive-idle": "5", "server.max-read-idle": "60", "server.max-write-idle": "360"}
     values = {k: vals.get(k, defaults[k]) for k, *_ in LIGHTTPD_FIELDS}
     schema = [{"title": "Server", "fields": [{"key": k, "label": l, "type": t, **e} for k, l, t, e in LIGHTTPD_FIELDS]}]
     return {"schema": schema, "values": values, "bool_values": ["enable", "disable"]}
@@ -450,6 +504,9 @@ def lighttpd_settings() -> dict:
 
 def lighttpd_save(changes: dict) -> dict:
     fields = {k: (l, t, e) for k, l, t, e in LIGHTTPD_FIELDS}
+    changes = dict(changes or {})
+    if "server.port" in changes:  # through the port check: free, not another server's, firewall opened
+        _save_ports("lighttpd", {"http_port": changes.pop("server.port")})
     text = _read(LIGHTTPD_CONF)
     for k, v in (changes or {}).items():
         if k not in fields:
@@ -490,6 +547,171 @@ def lighttpd_module(name: str, on: bool) -> dict:
     if _active("lighttpd"):
         _run(["systemctl", "restart", "lighttpd"])
     return {"ok": True}
+
+
+# ================================================================ Caddy
+CADDYFILE = Path("/etc/caddy/Caddyfile")
+_EMAIL = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$")
+CADDY_HTTPS = [["on", "On: certificates and http to https redirects"], ["disable_redirects", "Certificates, but no automatic redirects"],
+               ["disable_certs", "Redirects, but no automatic certificates"], ["off", "Off"]]
+
+
+def caddy_settings() -> dict:
+    webports = _webports()
+    g = webports.caddy_global(_read(CADDYFILE))
+    ports = _port_fields("caddy")
+    schema = [ports["group"], {"title": "Automatic HTTPS", "fields": [
+        {"key": "auto_https", "label": "Automatic HTTPS", "type": "select", "options": CADDY_HTTPS,
+         "help": "Caddy gets and renews certificates on its own for public domains that point to this server."},
+        {"key": "email", "label": "Certificate contact e-mail", "type": "text", "placeholder": "you@example.com",
+         "help": "Let's Encrypt writes here when a certificate is about to expire. Optional."},
+        {"key": "admin_off", "label": "Switch off the admin API", "type": "bool",
+         "help": "Caddy's local control port (2019). With it off, changes need a restart instead of a reload."}]}]
+    values = {**ports["values"], "auto_https": g.get("auto_https", "on"), "email": g.get("email", ""), "admin_off": "On" if g.get("admin") == "off" else "Off"}
+    return {"schema": schema, "values": values}
+
+
+def caddy_save(changes: dict) -> dict:
+    webports = _webports()
+    rest = _save_ports("caddy", changes)
+    opts: dict[str, str | None] = {}
+    for k, v in rest.items():
+        if k == "auto_https":
+            if v not in [o[0] for o in CADDY_HTTPS]:
+                raise AppConfigError("Automatic HTTPS: pick one of the listed choices")
+            opts["auto_https"] = None if v == "on" else v
+        elif k == "email":
+            v = str(v or "").strip()
+            if v and not _EMAIL.match(v):
+                raise AppConfigError("Certificate contact e-mail: that doesn't look like an address")
+            opts["email"] = v or None
+        elif k == "admin_off":
+            opts["admin"] = "off" if str(v).lower() in ("on", "yes", "true", "1") else None
+        else:
+            raise AppConfigError(f"Unknown setting {k}")
+    if opts:
+        text = _read(CADDYFILE)
+        action = "restart" if "admin" in opts or webports.caddy_global(text).get("admin") == "off" else "reload"
+        _apply({CADDYFILE: webports.caddy_set_global(text, opts)}, ["caddy", "validate", "--adapter", "caddyfile", "--config", str(CADDYFILE)], "caddy", action)
+    return {"ok": True, **caddy_settings()}
+
+
+# ================================================================ Redis and Memcached
+REDIS_CONFS = (Path("/etc/redis/redis.conf"), Path("/etc/redis.conf"), Path("/etc/valkey/valkey.conf"))
+MEMCACHED_CONF = Path("/etc/memcached.conf")
+_REDIS_SIZE = re.compile(r"^\d+(kb|mb|gb|k|m|g)?$", re.I)
+REDIS_POLICIES = [["noeviction", "Refuse new data when full (default)"], ["allkeys-lru", "Drop the least recently used keys (best for a cache)"],
+                  ["allkeys-lfu", "Drop the least often used keys"], ["volatile-lru", "Drop least recently used keys that have an expiry"],
+                  ["volatile-lfu", "Drop least often used keys that have an expiry"], ["volatile-ttl", "Drop the keys that expire soonest"],
+                  ["allkeys-random", "Drop random keys"], ["volatile-random", "Drop random keys that have an expiry"]]
+REDIS_SCHEMA = [
+    {"title": "Memory", "fields": [
+        {"key": "maxmemory", "label": "Memory limit", "type": "size", "help": "For example 256mb. 0 means no limit: Redis grows until the server runs out of memory."},
+        {"key": "maxmemory-policy", "label": "When the limit is reached", "type": "select", "options": REDIS_POLICIES}]},
+    {"title": "Keeping data", "fields": [
+        {"key": "appendonly", "label": "Write every change to disk", "type": "bool", "help": "Safer for sessions and queues, a little slower. A plain cache doesn't need it."},
+        {"key": "databases", "label": "Number of databases", "type": "int", "min": 1, "max": 256}]},
+    {"title": "Connections & logging", "fields": [
+        {"key": "timeout", "label": "Close idle clients after (s)", "type": "int", "min": 0, "max": 86400, "help": "0 = never."},
+        {"key": "tcp-keepalive", "label": "TCP keep-alive (s)", "type": "int", "min": 0, "max": 3600},
+        {"key": "loglevel", "label": "Log detail", "type": "select", "options": [["warning", "Warnings only"], ["notice", "Normal"], ["verbose", "Verbose"], ["debug", "Debug"]]}]},
+]
+_REDIS_DEFAULTS = {"maxmemory": "0", "maxmemory-policy": "noeviction", "appendonly": "no", "databases": "16", "timeout": "0", "tcp-keepalive": "300", "loglevel": "notice"}
+MEMCACHED_SCHEMA = [{"title": "Cache", "fields": [
+    {"key": "-m", "label": "Memory for the cache (MB)", "type": "int", "min": 16, "max": 65536, "help": "Oldest entries are dropped when it is full."},
+    {"key": "-c", "label": "Max connections", "type": "int", "min": 10, "max": 100000},
+    {"key": "-I", "label": "Largest item", "type": "size", "help": "For example 1m. Raise it when an app stores bigger objects."},
+    {"key": "-t", "label": "Threads", "type": "int", "min": 1, "max": 64}]}]
+_MEMCACHED_DEFAULTS = {"-m": "64", "-c": "1024", "-I": "1m", "-t": "4"}
+
+
+def _redis_conf() -> Path:
+    return next((p for p in REDIS_CONFS if p.exists()), REDIS_CONFS[0])
+
+
+def _redis_unit() -> str:
+    from . import sysapps
+    return sysapps._service("redis") or "redis-server"
+
+
+def _flag_lines(text: str, keys, sep: str = r"\s+") -> dict:
+    """The last uncommented `key value` line for each key."""
+    out = {}
+    for k in keys:
+        found = re.findall(rf"(?m)^[ \t]*{re.escape(k)}{sep}(\S.*?)[ \t]*$", text)
+        if found:
+            out[k] = found[-1].strip().strip('"')
+    return out
+
+
+def _set_flag_lines(text: str, values: dict) -> str:
+    for k, v in values.items():
+        line, pat = f"{k} {v}", re.compile(rf"(?m)^[ \t]*{re.escape(k)}\s+\S.*$")
+        hits = list(pat.finditer(text))
+        if hits:  # the last one is the one in force: change it, leave the rest
+            m = hits[-1]
+            text = text[:m.start()] + line + text[m.end():]
+        else:
+            text = text.rstrip("\n") + f"\n{line}\n"
+    return text
+
+
+def redis_settings() -> dict:
+    conf = _redis_conf()
+    if not conf.exists():
+        raise AppConfigError("Redis isn't installed, or its config file isn't where the panel looks for it")
+    vals = _flag_lines(_read(conf), _REDIS_DEFAULTS)
+    return {"schema": REDIS_SCHEMA, "values": {k: vals.get(k, d) for k, d in _REDIS_DEFAULTS.items()}, "bool_values": ["yes", "no"]}
+
+
+def redis_save(changes: dict) -> dict:
+    fields = {f["key"]: f for g in REDIS_SCHEMA for f in g["fields"]}
+    clean = {}
+    for k, v in (changes or {}).items():
+        if k not in fields:
+            raise AppConfigError(f"Unknown setting {k}")
+        f = fields[k]
+        if f["type"] == "bool":
+            v = "yes" if str(v).lower() in ("yes", "on", "true", "1") else "no"
+        elif f["type"] == "int":
+            v = _num(v, f["label"], f["min"], f["max"])
+        elif f["type"] == "size":
+            v = str(v).strip().lower()
+            if not _REDIS_SIZE.match(v):
+                raise AppConfigError(f"{f['label']}: for example 256mb or 1gb, 0 for no limit")
+        elif v not in [o[0] for o in f["options"]]:
+            raise AppConfigError(f"{f['label']}: pick one of the listed choices")
+        clean[k] = v
+    if clean:
+        conf = _redis_conf()
+        _apply({conf: _set_flag_lines(_read(conf), clean)}, None, _redis_unit(), "restart")
+    return {"ok": True, **redis_settings()}
+
+
+def memcached_settings() -> dict:
+    if not MEMCACHED_CONF.exists():
+        raise AppConfigError("Memcached isn't installed, or its config file isn't where the panel looks for it")
+    vals = _flag_lines(_read(MEMCACHED_CONF), _MEMCACHED_DEFAULTS)
+    return {"schema": MEMCACHED_SCHEMA, "values": {k: vals.get(k, d) for k, d in _MEMCACHED_DEFAULTS.items()}}
+
+
+def memcached_save(changes: dict) -> dict:
+    fields = {f["key"]: f for f in MEMCACHED_SCHEMA[0]["fields"]}
+    clean = {}
+    for k, v in (changes or {}).items():
+        if k not in fields:
+            raise AppConfigError(f"Unknown setting {k}")
+        f = fields[k]
+        if f["type"] == "int":
+            v = _num(v, f["label"], f["min"], f["max"])
+        else:
+            v = str(v).strip().lower()
+            if not re.match(r"^\d+[km]?$", v):
+                raise AppConfigError(f"{f['label']}: for example 1m or 512k")
+        clean[k] = v
+    if clean:
+        _apply({MEMCACHED_CONF: _set_flag_lines(_read(MEMCACHED_CONF), clean)}, None, "memcached", "restart")
+    return {"ok": True, **memcached_settings()}
 
 
 # ================================================================ MariaDB
@@ -949,9 +1171,13 @@ APPS = {
                  "files": lambda: ["/etc/lighttpd/lighttpd.conf"],
                  "validate": lambda: ["lighttpd", "-tt", "-f", "/etc/lighttpd/lighttpd.conf"], "unit": lambda: "lighttpd", "action": "restart",
                  "logs": ["/var/log/lighttpd/error.log"]},
-    "caddy": {"files": lambda: ["/etc/caddy/Caddyfile"],
+    "caddy": {"settings": caddy_settings, "save": caddy_save, "files": lambda: ["/etc/caddy/Caddyfile"],
               "validate": lambda: ["caddy", "validate", "--adapter", "caddyfile", "--config", "/etc/caddy/Caddyfile"],
               "unit": lambda: "caddy", "action": "reload", "logs": []},
+    "redis": {"settings": redis_settings, "save": redis_save, "files": lambda: [str(_redis_conf())],
+              "validate": lambda: None, "unit": _redis_unit, "action": "restart", "logs": ["/var/log/redis/redis-server.log"]},
+    "memcached": {"settings": memcached_settings, "save": memcached_save, "files": lambda: [str(MEMCACHED_CONF)],
+                  "validate": lambda: None, "unit": lambda: "memcached", "action": "restart", "logs": []},
     "mariadb": {"settings": mariadb_settings, "save": mariadb_save,
                 "files": lambda: ["/etc/mysql/mariadb.conf.d/50-server.cnf"] + ([str(MARIADB_OVERRIDE)] if MARIADB_OVERRIDE.exists() else []),
                 "validate": lambda: None, "unit": lambda: "mariadb", "action": "restart", "logs": []},

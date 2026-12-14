@@ -154,6 +154,7 @@ ROUTES = [
     R("POST", "/api/shadow/snapshot", "shadow", "snapshot_all", body={"id": "*"}, err=None, wrap="sites"),
     R("POST", "/api/shadow/restore", "shadow", "restore", ("s1", "a/b", 0), body={"id": "s1", "path": "a/b"}),
     R("POST", "/api/shadow/forget", "shadow", "forget", ("s1", "a/b", 5), body={"id": "s1", "path": "a/b", "ts": 5}),
+    R("POST", "/api/shadow/purge", "shadow", "purge", ("s1",), body={"id": "s1"}),
     # ---- security report
     R("GET", "/api/secreport", "secreport", "overview", err=None),
     R("POST", "/api/secreport/run", "secreport", "start", (None, False), body={"targets": []}),
@@ -374,9 +375,9 @@ ROUTES = [
     R("GET", "/api/requires", "requires", "status", (["php", "mariadb"],), params={"ids": "php,mariadb"}, err=None),
     R("POST", "/api/requires/install", "requires", "install", ("php",), body={"id": "php"}, wrap="job"),
     R("GET", "/api/sysapps", "sysapps", "status", err=None),
-    R("POST", "/api/sysapps/install", "sysapps", "install", ("nginx", True), body={"id": "nginx", "switch": True}, wrap="job"),
+    R("POST", "/api/sysapps/install", "sysapps", "install", ("nginx", True, None), body={"id": "nginx", "switch": True}, wrap="job"),
     R("POST", "/api/sysapps/uninstall", "sysapps", "uninstall", ("nginx",), body={"id": "nginx"}, wrap="job"),
-    R("POST", "/api/sysapps/control", "sysapps", "control", ("nginx", "restart", False), body={"id": "nginx", "action": "restart"}),
+    R("POST", "/api/sysapps/control", "sysapps", "control", ("nginx", "restart", False, None), body={"id": "nginx", "action": "restart"}),
     # ---- vpn, ddns, port check, network monitor
     R("POST", "/api/vpn/settings", "vpncommon", "save_settings", ("vpn.a.com", "1.1.1.1"), body={"endpoint": "vpn.a.com", "dns": "1.1.1.1"}),
     R("GET", "/api/vpn/wireguard", "wireguard", "status"),

@@ -31,92 +31,169 @@ window.AuroraCloud = (ui) => {
   //  Two-pane copier: this server on the left, the cloud or Google on the right
   // ======================================================================
   function transferPane(opts) {
-    // opts: { remoteName, list(path) -> {path, entries}, push(local, remote), pull(local, remote), jp, startPath, pushTarget(path) -> remote|Error }
-    let lpath = LS.get("cl.local", ""), rpath = opts.startPath || "", lsel = null, rsel = null, lres = null, rres = null;
-    const lbox = el("div", { class: "cl-list" }), rbox = el("div", { class: "cl-list" });
-    const lcrumb = el("div", { class: "cl-crumb" }), rcrumb = el("div", { class: "cl-crumb" });
-    const pushB = el("button", { class: "btn btn-primary cl-go", disabled: "", onclick: () => go("push") }, [el("span", { text: "Push" }), icon("chevron", 14)]);
-    const pullB = el("button", { class: "btn btn-primary cl-go", disabled: "", onclick: () => go("pull") }, [el("span", { class: "cl-flip" }, icon("chevron", 14)), el("span", { text: "Pull" })]);
-    const hint = el("p", { class: "dm-hint cl-hint", text: "Pick a file or folder on one side, open the folder it should go to on the other, then Push or Pull. Nothing is ever deleted." });
+    // opts: { remoteName, list(path) -> {path, entries}, push(local, remote), pull(local, remote), mkdir(path, name), jp, startPath, pushTarget(path) -> remote|Error }
+    let lpath = LS.get("cl.local", ""), rpath = opts.startPath || "", lres = null, rres = null, busy = false;
+    const pushN = el("span", { class: "cl-n" }), pullN = el("span", { class: "cl-n" });
+    const pushB = el("button", { class: "btn btn-primary cl-go", disabled: "", onclick: () => go("push") }, [el("span", { text: "Push" }), pushN, icon("chevron", 14)]);
+    const pullB = el("button", { class: "btn btn-primary cl-go", disabled: "", onclick: () => go("pull") }, [el("span", { class: "cl-flip" }, icon("chevron", 14)), el("span", { text: "Pull" }), pullN]);
+    const hint = el("p", { class: "dm-hint cl-hint", text: "Tick the files and folders to copy on one side, open the folder they should go to on the other, then Push or Pull. Shift-click ticks a whole range, double-click opens a folder. Nothing is ever deleted." });
     const extra = el("div", { class: "cl-extra" });
+    const lcrumb = el("div", { class: "cl-crumb" }), rcrumb = el("div", { class: "cl-crumb" });
 
-    function row(e, selected, onpick, onopen) {
-      const r = el("button", { type: "button", class: `cl-row${selected ? " on" : ""}`, title: e.detail || e.name,
-        onclick: () => onpick(e), ondblclick: () => e.dir && onopen(e) }, [
-        el("span", { class: "cl-ico" }, icon(e.dir ? "folder" : "listing", 15)),
-        el("span", { class: "cl-name", text: e.name }),
-        el("span", { class: "cl-meta muted", text: e.dir ? (e.detail || "") : e.size != null ? fmtBytes(e.size) : "" }),
-        e.dir ? el("span", { class: "cl-open", title: "Open", onclick: (ev) => { ev.stopPropagation(); onopen(e); } }, icon("chevron", 13)) : null,
-      ]);
-      return r;
+    // One side of the copier: its list, what is ticked, and the bar above it (select all, filter, count).
+    function side(o) {
+      const s = { sel: new Map(), ents: [], q: "", anchor: -1, rows: [], note: null };
+      s.box = el("div", { class: "cl-list" });
+      s.shown = () => (s.q ? s.ents.filter((e) => e.name.toLowerCase().includes(s.q)) : s.ents);
+      s.all = el("button", { type: "button", class: "cl-check cl-all", title: "Select all", onclick: () => {
+        const v = s.shown(), every = v.length && v.every((e) => s.sel.has(e.key));
+        v.forEach((e) => (every ? s.sel.delete(e.key) : s.sel.set(e.key, e)));
+        s.paint();
+      } });
+      s.find = el("input", { type: "search", class: "cl-find", placeholder: "Filter this folder…", autocomplete: "off", spellcheck: "false",
+        oninput: () => { s.q = s.find.value.trim().toLowerCase(); s.anchor = -1; s.draw(); } });
+      s.count = el("span", { class: "cl-count muted" });
+      s.clear = el("button", { type: "button", class: "cl-cr", text: "Clear", hidden: "", onclick: () => { s.sel.clear(); s.paint(); } });
+      s.bar = el("div", { class: "cl-bar" }, [s.all, s.find, s.count, s.clear]);
+      s.set = (ents, note) => { s.ents = ents; s.note = note || null; s.sel.clear(); s.anchor = -1; s.q = ""; s.find.value = ""; s.draw(); };
+      s.wait = () => { s.box.innerHTML = ""; s.box.append(loading()); };
+      s.draw = () => {
+        const v = s.shown();
+        s.box.innerHTML = ""; s.rows = [];
+        if (!v.length) s.box.append(el("p", { class: "empty", text: s.q ? "Nothing matches the filter" : o.emptyText() }));
+        v.forEach((e, i) => {
+          const n = el("button", { type: "button", class: "cl-row", title: e.detail || e.name,
+            onclick: (ev) => {
+              const cur = s.shown();
+              if (ev.shiftKey && s.anchor >= 0 && s.anchor < cur.length) {
+                const a = Math.min(i, s.anchor), b = Math.max(i, s.anchor);
+                for (let k = a; k <= b; k++) s.sel.set(cur[k].key, cur[k]);
+              } else { if (s.sel.has(e.key)) s.sel.delete(e.key); else s.sel.set(e.key, e); s.anchor = i; }
+              s.paint();
+            },
+            ondblclick: () => e.dir && o.open(e) }, [
+            el("span", { class: "cl-check" }),
+            el("span", { class: "cl-ico" }, icon(e.dir ? "folder" : "listing", 15)),
+            el("span", { class: "cl-name", text: e.name }),
+            el("span", { class: "cl-meta muted", text: e.dir ? (e.detail || "") : e.size != null ? fmtBytes(e.size) : "" }),
+            e.dir ? el("span", { class: "cl-open", title: "Open", onclick: (ev) => { ev.stopPropagation(); o.open(e); } }, icon("chevron", 13)) : null,
+          ]);
+          s.rows.push([e.key, n]); s.box.append(n);
+        });
+        if (s.note) s.box.append(el("p", { class: "dm-hint", text: s.note }));
+        s.paint();
+      };
+      // Ticks change in place, so the list keeps its scroll position.
+      s.paint = () => {
+        s.rows.forEach(([k, n]) => n.classList.toggle("on", s.sel.has(k)));
+        const v = s.shown(), picked = v.filter((e) => s.sel.has(e.key)).length, n = s.sel.size;
+        s.all.classList.toggle("on", !!v.length && picked === v.length);
+        s.all.classList.toggle("some", picked > 0 && picked < v.length);
+        s.all.disabled = !v.length;
+        const bytes = [...s.sel.values()].reduce((t, e) => t + (e.dir || e.size == null ? 0 : e.size), 0);
+        s.count.textContent = n ? `${n} selected${bytes ? ` · ${fmtBytes(bytes)}` : ""}` : `${v.length} item${v.length === 1 ? "" : "s"}`;
+        s.clear.hidden = !n;
+        buttons();
+      };
+      return s;
     }
-    function crumbs(box, parts, onjump, rootLabel) {
-      box.innerHTML = "";
-      box.append(el("button", { type: "button", class: "cl-cr", text: rootLabel, onclick: () => onjump("") }));
-      let acc = "";
-      parts.forEach((p) => { acc = acc ? `${acc}/${p}` : p; const to = acc; box.append(el("span", { class: "muted", text: "/" }), el("button", { type: "button", class: "cl-cr", text: p, onclick: () => onjump(to) })); });
-    }
+    const L = side({ emptyText: () => "This folder is empty", open: (e) => loadLocal(e.key) });
+    const R = side({ emptyText: () => (rpath ? "This folder is empty" : "Nothing here yet"), open: (e) => loadRemote(e.key) });
+
     async function loadLocal(path) {
-      lbox.innerHTML = ""; lbox.append(loading());
-      try { lres = await API.filesList(path); } catch (e) { if (path) return loadLocal(""); return fail(lbox, e); }
-      lpath = lres.cwd; LS.set("cl.local", lpath); lsel = null; drawLocal();
-    }
-    function drawLocal() {
+      L.wait();
+      let res;
+      try { res = await API.filesList(path); }
+      catch (e) {
+        if (lres) { toast(e.message, "bad"); L.draw(); return; }
+        if (path) return loadLocal("");
+        return fail(L.box, e);
+      }
+      lres = res; lpath = res.cwd; LS.set("cl.local", lpath);
       lcrumb.innerHTML = "";
-      lcrumb.append(el("span", { class: "cl-cr-path", text: lres.cwd }));
-      if (lres.parent) lcrumb.prepend(el("button", { type: "button", class: "cl-cr", title: "Up one folder", onclick: () => loadLocal(lres.parent) }, el("span", { class: "cl-upi" }, icon("chevron", 13))));
-      lbox.innerHTML = "";
-      const ents = lres.entries.filter((e) => !e.is_hidden).map((e) => ({ name: e.name, dir: e.is_dir, size: e.size, path: e.path }));
-      if (!ents.length) lbox.append(el("p", { class: "empty", text: "This folder is empty" }));
-      ents.forEach((e) => lbox.append(row(e, lsel && lsel.path === e.path, (x) => { lsel = lsel && lsel.path === x.path ? null : x; drawLocal(); buttons(); }, (x) => loadLocal(x.path))));
-      buttons();
+      if (res.parent) lcrumb.append(el("button", { type: "button", class: "cl-cr", title: "Up one folder", onclick: () => loadLocal(res.parent) }, el("span", { class: "cl-upi" }, icon("chevron", 13))));
+      lcrumb.append(el("span", { class: "cl-cr-path", text: res.cwd }));
+      L.set(res.entries.filter((e) => !e.is_hidden).map((e) => ({ name: e.name, dir: e.is_dir, size: e.size, key: e.path })));
     }
     async function loadRemote(path) {
-      rbox.innerHTML = ""; rbox.append(loading());
-      try { rres = await opts.list(path); } catch (e) { return fail(rbox, e); }
-      rpath = rres.path || ""; rsel = null; drawRemote();
-    }
-    function drawRemote() {
-      crumbs(rcrumb, rpath ? rpath.split("/") : [], loadRemote, opts.remoteName);
-      rbox.innerHTML = "";
-      if (!rres.entries.length) rbox.append(el("p", { class: "empty", text: rpath ? "This folder is empty" : "Nothing here yet" }));
-      rres.entries.forEach((e) => {
-        const full = rpath ? `${rpath}/${e.name}` : e.name;
-        rbox.append(row(e, rsel && rsel.full === full, (x) => { rsel = rsel && rsel.full === full ? null : { ...x, full }; drawRemote(); }, () => loadRemote(full)));
-      });
-      if (rres.more) rbox.append(el("p", { class: "dm-hint", text: "Showing the first 5,000 items." }));
+      R.wait();
+      let res;
+      try { res = await opts.list(path); }
+      catch (e) {
+        if (rres) { toast(e.message, "bad"); R.draw(); return; }
+        return fail(R.box, e);
+      }
+      rres = res; rpath = res.path || "";
+      const parts = rpath ? rpath.split("/") : [];
+      rcrumb.innerHTML = "";
+      if (parts.length) rcrumb.append(el("button", { type: "button", class: "cl-cr", title: "Up one folder", onclick: () => loadRemote(parts.slice(0, -1).join("/")) }, el("span", { class: "cl-upi" }, icon("chevron", 13))));
+      rcrumb.append(el("button", { type: "button", class: "cl-cr", text: opts.remoteName, onclick: () => loadRemote("") }));
+      let acc = "";
+      parts.forEach((p) => { acc = acc ? `${acc}/${p}` : p; const to = acc; rcrumb.append(el("span", { class: "muted", text: "/" }), el("button", { type: "button", class: "cl-cr", text: p, onclick: () => loadRemote(to) })); });
       extra.innerHTML = "";
       if (opts.extra) { const x = opts.extra(rpath, buttons); if (x) extra.append(x); }
-      buttons();
+      R.set(res.entries.map((e) => ({ ...e, key: rpath ? `${rpath}/${e.name}` : e.name })), res.more ? "Showing the first 5,000 items." : null);
     }
     function buttons() {
       const t = opts.pushTarget ? opts.pushTarget(rpath) : rpath;
-      pushB.disabled = !(lsel && rpath !== undefined && !(t instanceof Error) && (rpath || opts.pushAtRoot));
-      pushB.title = t instanceof Error ? t.message : !lsel ? "Pick a file or folder on this server" : !rpath && !opts.pushAtRoot ? `Open a folder in ${opts.remoteName} first` : `Copy ${lsel.name} into ${opts.remoteName}/${t}`;
-      pullB.disabled = !(rsel && opts.pull);
-      pullB.title = rsel ? `Copy ${rsel.name} into ${lpath}` : `Pick a file or folder in ${opts.remoteName}`;
+      const ln = L.sel.size, rn = R.sel.size;
+      const names = (m) => { const a = [...m.values()].map((e) => e.name); return a.length > 3 ? `${a.slice(0, 3).join(", ")}…` : a.join(", "); };
+      pushB.disabled = busy || !(ln && rres && !(t instanceof Error) && (rpath || opts.pushAtRoot));
+      pushB.title = busy ? "A copy is running" : t instanceof Error ? t.message : !ln ? "Tick files or folders on this server" : !rpath && !opts.pushAtRoot ? `Open a folder in ${opts.remoteName} first` : `Copy ${names(L.sel)} into ${opts.remoteName}/${t}`;
+      pullB.disabled = busy || !(rn && lres && opts.pull);
+      pullB.title = busy ? "A copy is running" : rn ? `Copy ${names(R.sel)} into ${lpath}` : `Tick files or folders in ${opts.remoteName}`;
+      pushN.textContent = ln > 1 ? String(ln) : ""; pullN.textContent = rn > 1 ? String(rn) : "";
     }
+    // Everything ticked goes one after another, each as its own job; what fails stays ticked.
     async function go(dir) {
-      let r;
-      try {
-        if (dir === "push") {
-          const t = opts.pushTarget ? opts.pushTarget(rpath) : rpath;
-          if (t instanceof Error) throw t;
-          r = await opts.push(lsel.path, t);
-        } else {
-          r = await opts.pull(lpath, rsel.dir ? `${rsel.full}/` : rsel.full);
-        }
-      } catch (e) { toast(e.message, "bad"); return; }
-      opts.jp.run(r.job, dir === "push" ? `Pushing ${lsel.name}` : `Pulling ${rsel.name}`);
-      const j = await waitJob(r.job);
-      if (j && j.status === "done") toast(dir === "push" ? "Pushed" : "Pulled", "good");
+      if (busy) return;
+      const from = dir === "push" ? L : R, items = [...from.sel.values()];
+      if (!items.length) return;
+      let t = rpath;
+      if (dir === "push") { t = opts.pushTarget ? opts.pushTarget(rpath) : rpath; if (t instanceof Error) { toast(t.message, "bad"); return; } }
+      const dest = lpath;
+      busy = true; buttons();
+      const failed = [];
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        let label = dir === "push" ? `Pushing ${it.name}` : `Pulling ${it.name}`;
+        if (items.length > 1) label += ` · ${i + 1}/${items.length}`;
+        try {
+          const r = dir === "push" ? await opts.push(it.key, t) : await opts.pull(dest, it.dir ? `${it.key}/` : it.key);
+          opts.jp.run(r.job, label);
+          const j = await waitJob(r.job);
+          if (!j || j.status !== "done") failed.push(it);
+        } catch (e) { failed.push(it); toast(`${it.name}: ${e.message}`, "bad"); }
+      }
+      busy = false;
+      const ok = items.length - failed.length;
+      if (ok) toast(dir === "push" ? `Pushed ${ok} of ${items.length}` : `Pulled ${ok} of ${items.length}`, failed.length ? "warn" : "good");
+      from.sel.clear(); failed.forEach((e) => from.sel.set(e.key, e)); from.paint();
       if (dir === "push") loadRemote(rpath); else loadLocal(lpath);
     }
+    function newFolder(where) {
+      const n = input({ placeholder: "Folder name", maxlength: 200 });
+      const at = where === "local" ? lpath : `${opts.remoteName}${rpath ? `/${rpath}` : ""}`;
+      const save = el("button", { class: "btn btn-primary", text: "Create folder", onclick: async () => {
+        const name = n.value.trim();
+        if (!name) { n.focus(); return; }
+        save.disabled = true;
+        try {
+          if (where === "local") { await API.filesMkdir(lpath, name); closeModal(); loadLocal(lpath); }
+          else { await opts.mkdir(rpath, name); closeModal(); loadRemote(rpath); }
+          toast("Folder created", "good");
+        } catch (e) { toast(e.message, "bad"); save.disabled = false; }
+      } });
+      n.onkeydown = (ev) => { if (ev.key === "Enter") save.click(); };
+      openModal("New folder", field("Name", n, `Created in ${at}`), [save]);
+      n.focus();
+    }
     const node = el("div", { class: "cl-xfer" }, [
-      el("div", { class: "card cl-pane" }, [el("div", { class: "cl-pane-h" }, [icon("disk", 15), el("b", { text: "This server" })]), lcrumb, lbox]),
+      el("div", { class: "card cl-pane" }, [el("div", { class: "cl-pane-h" }, [icon("disk", 15), el("b", { text: "This server" }), el("span", { class: "grow" }),
+        btn("New folder", () => newFolder("local"), "btn-ghost"), btn("Refresh", () => loadLocal(lpath), "btn-ghost")]), lcrumb, L.bar, L.box]),
       el("div", { class: "cl-mid" }, [pushB, pullB]),
       el("div", { class: "card cl-pane" }, [el("div", { class: "cl-pane-h" }, [icon("t_cloud", 15), el("b", { text: opts.remoteName }), el("span", { class: "grow" }),
-        btn("Refresh", () => loadRemote(rpath), "btn-ghost")]), rcrumb, extra, rbox]),
+        opts.mkdir ? btn("New folder", () => newFolder("remote"), "btn-ghost") : null, btn("Refresh", () => loadRemote(rpath), "btn-ghost")]), rcrumb, extra, R.bar, R.box]),
     ]);
     loadLocal(lpath); loadRemote(rpath);
     return el("div", {}, [node, hint]);
@@ -240,14 +317,14 @@ window.AuroraCloud = (ui) => {
         body.innerHTML = "";
         if (!p.installed) {
           const host = el("div");
-          body.append(host, freeCard(p));
+          body.append(el("div", { class: "cl-setup" }, [host, freeCard(p)]));
           try {
             const st = await API.requires([p.component]);
             host.append(requireCard([st.components[p.component]], p.name, false, load));
           } catch (e) { fail(host, e); }
           return;
         }
-        if (!p.connected) { body.append(connectForm(p, load), freeCard(p)); return; }
+        if (!p.connected) { body.append(el("div", { class: "cl-setup" }, [connectForm(p, load), freeCard(p)])); return; }
         const a = p.account;
         const facts = [["Account", a.identity], a.account_id ? ["Account ID", a.account_id] : null, a.region ? ["Region", a.region] : null, a.project ? ["Project", a.project] : null,
           a.subscription_name ? ["Subscription", `${a.subscription_name} (${a.subscription})`] : null, ["Connected", ago(a.connected)], p.version ? ["Tool", p.version] : null].filter(Boolean);
@@ -394,6 +471,7 @@ window.AuroraCloud = (ui) => {
         ])]));
         body.append(transferPane({ remoteName: svc.name, jp, pushAtRoot: true,
           list: (path) => API.connectBrowse(acct.id, path),
+          mkdir: (path, name) => API.connectMkdir(acct.id, path, name),
           push: (local, remote) => API.connectTransfer(acct.id, "push", local, remote),
           pull: (local, remote) => API.connectTransfer(acct.id, "pull", local, remote) }));
       }

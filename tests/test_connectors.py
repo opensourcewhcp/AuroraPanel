@@ -287,6 +287,20 @@ def test_browse_drive(conn):
         connectors.browse(d["id"], "a/../b")
 
 
+def test_mkdir_in_drive(conn):
+    d = _account(conn)
+    conn["on"]("mkdir", out="")
+    assert connectors.mkdir(d["id"], "/Work/", " 2026 ") == {"ok": True, "path": "Work/2026"}
+    assert conn["calls"][-1][-1] == f"c_{d['id']}:Work/2026"
+    assert connectors.mkdir(d["id"], "", "Top")["path"] == "Top"
+    for bad in ("", "a/b", "..", "x\ny"):
+        with pytest.raises(connectors.ConnectError, match="folder name"):
+            connectors.mkdir(d["id"], "Work", bad)
+    conn["on"]("mkdir", rc=1, err="ERROR : couldn't make directory: 403")
+    with pytest.raises(connectors.ConnectError, match="403"):
+        connectors.mkdir(d["id"], "Work", "x")
+
+
 @pytest.fixture
 def run_jobs(monkeypatch):
     done = []

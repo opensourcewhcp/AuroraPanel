@@ -432,6 +432,20 @@ def browse(acct_id: str, path: str = "") -> dict:
     return {"path": p, "entries": ents[:5000], "more": len(ents) > 5000}
 
 
+def mkdir(acct_id: str, path: str, name: str) -> dict:
+    """Make a new folder inside `path` in the account."""
+    _account(acct_id)
+    p = _clean_remote_path(path)
+    n = (name or "").strip()
+    if not n or len(n) > 200 or n in (".", "..") or re.search(r"[\x00-\x1f/\\]", n):
+        raise ConnectError("Enter a folder name without slashes")
+    dst = "/".join(x for x in (p, n) if x)
+    r = _rclone(["mkdir", f"{_remote(acct_id)}:{dst}"], 60)
+    if r.returncode != 0:
+        raise ConnectError(_err(r))
+    return {"ok": True, "path": dst}
+
+
 def _local(path: str) -> Path:
     from . import files
     try:

@@ -96,6 +96,18 @@ def test_drop_and_forget(site, monkeypatch):
     assert not shadow._store("folder:t").exists() and "folder:t" not in shadow._load()["sites"]
 
 
+def test_purge_removes_every_version_and_leaves_the_site(site, monkeypatch):
+    _enable(monkeypatch)
+    shadow.snapshot("folder:t")
+    (site / "css" / "a.css").unlink()  # a deleted file's copies go as well
+    r = shadow.purge("folder:t")
+    assert r["versions"] == 2 and r["files"] == 2 and r["freed"] == 5
+    assert shadow.files("folder:t")["files"] == []
+    assert (site / "index.html").read_text(encoding="utf-8") == "v1"  # the live file stays
+    assert shadow.purge("folder:t")["versions"] == 0  # nothing left, still fine
+    assert shadow.snapshot("folder:t")["changes"] == 1  # a new history starts from what is there now
+
+
 def test_wanted_skips_junk():
     assert shadow._wanted(("css", "a.css"), "a.css", 10, 1000)
     assert not shadow._wanted(("node_modules", "x.js"), "x.js", 10, 1000)

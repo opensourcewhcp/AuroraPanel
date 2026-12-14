@@ -483,6 +483,19 @@ def forget(sid: str, rel: str = "", ts: int | None = None) -> dict:
     return {"ok": True}
 
 
+def purge(sid: str) -> dict:
+    """Delete every saved version of a site. The site's own files are not touched: only what is on the
+    site now stays. With Shadow on, the next snapshot starts a new history from those files."""
+    _target(sid)
+    store = _store(sid)
+    with _lock:
+        u = usage(store) if (store / "v").exists() else {"files": 0, "versions": 0, "bytes": 0}
+        shutil.rmtree(store / "v", ignore_errors=True)
+        if store.exists():
+            _save_manifest(store, {})
+    return {"ok": True, "versions": u["versions"], "files": u["files"], "freed": u["bytes"]}
+
+
 def drop(sid: str) -> None:
     """A site was deleted: its shadow copies go too."""
     shutil.rmtree(_store(sid), ignore_errors=True)

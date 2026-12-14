@@ -857,18 +857,23 @@ window.AuroraOps = (ui) => {
       ]))], "", [el("span", { class: "muted mx-small", text: ov && ov.disk && ov.disk.Images ? `${ov.disk.Images.reclaimable} reclaimable` : "" }), btn("Pull an image", () => pullDlg(), "btn-ghost")]));
       if (catalogData) {
         const cats = ["All", ...new Set(catalogData.catalog.map((x) => x.cat))];
-        const grid = el("div", { class: "op-cat" });
+        const grid = el("div", { class: "ax-grid dk-catalog" });
+        let cq = "";
+        const find = el("input", { type: "search", class: "ax-search", placeholder: "Search the catalog…", oninput: () => { cq = find.value.trim().toLowerCase(); drawGrid(); } });
+        // Same cards as the App Installer: coloured tile, name with its tags, three lines of text, the actions.
         const drawGrid = () => {
           grid.innerHTML = "";
-          catalogData.catalog.filter((x) => cat === "All" || x.cat === cat).forEach((x) => grid.append(el("div", { class: "op-capp" }, [
-            el("div", { class: "op-dapp-h" }, [el("span", { class: "op-dapp-ico", style: `--h:${APP_HUE(x.id)}`, text: x.name[0] }),
-              el("div", { class: "grow" }, [el("b", { text: x.name }), el("p", { class: "muted mx-small", text: `${x.cat} · ${x.ram}` })])]),
-            el("p", { class: "op-capp-d", text: x.desc }),
-            el("div", { class: "op-dapp-act" }, [btn("Install", () => installDlg(x), "btn-primary"),
-              x.home ? el("a", { class: "btn btn-sm btn-ghost", href: x.home, target: "_blank", rel: "noopener noreferrer", text: "Website ↗" }) : null]),
-          ])));
+          const shown = catalogData.catalog.filter((x) => (cat === "All" || x.cat === cat) && (!cq || `${x.name} ${x.desc} ${x.cat}`.toLowerCase().includes(cq)));
+          if (!shown.length) grid.append(el("p", { class: "empty", text: "Nothing matches" }));
+          shown.forEach((x) => { const c = `hsl(${APP_HUE(x.id)} 72% 56%)`; grid.append(el("div", { class: "ax-card", style: `--c:${c}` }, [
+            el("div", { class: "ax-card-top" }, [el("span", { class: "ax-tile ah-dk", style: `--c:${c}`, text: x.name[0].toUpperCase() }),
+              el("div", { class: "ax-card-name" }, [el("b", { text: x.name, title: x.name }), el("span", { class: "dm-tags" }, [pill(x.cat, "dim"), pill(x.ram, "dim")])])]),
+            el("p", { text: x.desc, title: x.desc }),
+            el("div", { class: "ax-card-btns" }, [el("button", { class: "btn btn-sm btn-primary", onclick: () => installDlg(x) }, [icon("upload", 12), " Install"]),
+              x.home ? el("a", { class: "btn btn-sm btn-ghost", href: x.home, target: "_blank", rel: "noopener noreferrer" }, [icon("link", 12), " Website"]) : null]),
+          ])); });
         };
-        body.append(card("App catalog", [el("div", { class: "op-catbar" }, seg(cats.map((c) => [c, c]), cat, (v) => { cat = v; drawGrid(); })), grid],
+        body.append(card("App catalog", [el("div", { class: "op-catbar dk-catbar" }, [el("div", { class: "ax-search-wrap" }, [icon("search", 16), find]), seg(cats.map((c) => [c, c]), cat, (v) => { cat = v; drawGrid(); })]), grid],
           "", [el("span", { class: "muted mx-small", text: `${catalogData.arch} · images match this processor` })]));
         drawGrid();
       }
@@ -1648,8 +1653,11 @@ window.AuroraOps = (ui) => {
   // ======================================================================
   //  Applications → WordPress Toolkit
   // ======================================================================
-  async function viewWPToolkit(root) {
-    root.append(pageHead("WordPress Toolkit", "Every WordPress on this server in one place: update WordPress, plugins and themes, check for hacked files, lock it down, and try changes on a private staging copy first.",
+  // `embedded`: shown inside the Applications overview, under its own small heading instead of a page title.
+  async function viewWPToolkit(root, embedded) {
+    if (embedded === true) root.append(el("div", { class: "ah-head" }, [el("h3", { class: "ax-h", text: "WordPress Toolkit" }),
+      el("span", { class: "muted mx-small", text: "Updates, hacked-file checks, hardening, maintenance mode and staging copies for every WordPress here." })]));
+    else root.append(pageHead("WordPress Toolkit", "Every WordPress on this server in one place: update WordPress, plugins and themes, check for hacked files, lock it down, and try changes on a private staging copy first.",
       [btn("Install WordPress", () => navigate("wordpress"), "btn-ghost")]));
     const prog = progressBox();
     const log = el("pre", { class: "log op-log", hidden: "" });
@@ -2105,6 +2113,29 @@ window.AuroraOps = (ui) => {
       ]);
     }
 
+    // Purge: every saved version of the site goes; asks the user to acknowledge what is lost first.
+    function purgeDialog(s) {
+      const u = s.usage;
+      const ack = el("input", { type: "checkbox" });
+      const go = el("button", { class: "btn btn-danger", text: "Purge shadow copies", disabled: true, onclick: async () => {
+        if (!ack.checked) return;
+        go.disabled = true;
+        try {
+          const r = await API.shadowPurge(s.id);
+          closeModal();
+          toast(`Shadow copies purged, ${fmtBytes(r.freed)} freed`, "good");
+          open.clear();
+          load();
+        } catch (e) { toast(e.message, "bad"); go.disabled = !ack.checked; }
+      } });
+      ack.onchange = () => { go.disabled = !ack.checked; };
+      openModal(`Purge shadow copies of ${s.name}`, el("div", { class: "dm-form" }, [
+        el("div", { class: "mx-note sh-warn" }, [icon("warning", 16), el("span", { text: `This permanently removes every saved version kept for this site, ${num(u.versions)} in total (${fmtBytes(u.bytes)}). Only the latest files, the ones on the site right now, stay. Earlier versions and files already deleted from the site can no longer be brought back.` })]),
+        el("p", { class: "muted", text: s.enabled ? "The site's own files are not touched. Shadow stays on, so the next snapshot starts a new history from the files as they are now." : "The site's own files are not touched. Shadow is off for this site, so no new copies are made until you turn it on." }),
+        el("label", { class: "dm-check", style: "margin-top:10px" }, [ack, el("span", { text: "I understand that the saved versions are removed for good and only the latest files stay" })]),
+      ]), [go]);
+    }
+
     function settingsCard(s) {
       const inp = (v, min, max, unit) => el("input", { type: "number", value: v, min, max, class: "mx-narrow" });
       const kd = inp(s.keep_days, 1, 3650), mv = inp(s.max_versions, 1, 500), mm = inp(s.max_mb, 10, 1000000), mf = inp(s.max_file_mb, 1, 10000);
@@ -2113,8 +2144,8 @@ window.AuroraOps = (ui) => {
         el("div", { class: "sh-settings" }, [field("Versions per file", mv), field("Keep for (days)", kd), field("Total space (MB)", mm), field("Skip files over (MB)", mf)]),
         el("div", { class: "toolbar" }, [
           btn("Save limits", () => call(() => API.shadowSettings(s.id, { keep_days: +kd.value, max_versions: +mv.value, max_mb: +mm.value, max_file_mb: +mf.value }), "Limits saved", (r) => { if (r.freed) toast(`${fmtBytes(r.freed)} pruned`, "good"); load(); }), "btn-primary"),
-          armed("Delete all copies", "Click again, every version of this site goes", () => call(() => API.shadowForget(s.id), "All shadow copies of this site deleted", load), "btn-ghost"),
-        ]),
+          s.usage.versions ? btn("Purge shadow copies", () => purgeDialog(s), "btn-ghost") : null,
+        ].filter(Boolean)),
       ]);
     }
 
@@ -2173,6 +2204,7 @@ window.AuroraOps = (ui) => {
         el("div", { class: "grow" }, [el("h3", { text: s.name }), el("p", { class: "muted mx-small", text: `${s.path} · ${num(s.usage.versions)} versions · ${fmtBytes(s.usage.bytes)} of ${s.max_mb} MB${s.last_run ? ` · last snapshot ${ago(s.last_run)}` : ""}` })]),
         el("label", { class: "sh-toggle" }, [el("span", { text: s.enabled ? "On" : "Off" }), sw0]),
         s.enabled ? btn("Snapshot now", () => call(() => API.shadowSnapshot(s.id), null, (r) => { toast(`${r.changes} file${r.changes === 1 ? "" : "s"} copied`, "good"); load(); }), "btn-primary") : null,
+        s.usage.versions ? btn("Purge", () => purgeDialog(s), "btn-danger") : null,
       ].filter(Boolean));
       const files = el("div", { class: "card sh-files" });
       const setBox = el("details", { class: "sh-more" }, [el("summary", {}, [icon("gear", 14), " Limits & cleanup"]), settingsCard(s)]);

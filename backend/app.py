@@ -1623,6 +1623,11 @@ def api_shadow_forget(body: ShadowBody, user: str = auth.CurrentUser):
     return _shadow_call(shadow.forget, body.id, body.path, body.ts)
 
 
+@app.post("/api/shadow/purge")
+def api_shadow_purge(body: ShadowBody, user: str = auth.CurrentUser):
+    return _shadow_call(shadow.purge, body.id)
+
+
 @app.get("/api/shadow/download")
 def api_shadow_download(id: str, path: str, ts: int, user: str = auth.CurrentUser):
     p = _shadow_call(shadow.version_path, id, path, ts)
@@ -3498,13 +3503,14 @@ class SysAppBody(BaseModel):
     id: str
     action: str | None = None
     switch: bool = False
+    port: int | None = None
 
 
 def _sysapp_call(fn):
     try:
         return fn()
     except sysapps.ConflictError as exc:
-        raise HTTPException(status_code=409, detail=str(exc))
+        return JSONResponse(status_code=409, content={"detail": str(exc), "conflict": exc.info})
     except sysapps.SysAppError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
@@ -3516,7 +3522,7 @@ def api_sysapps(user: str = auth.CurrentUser):
 
 @app.post("/api/sysapps/install")
 def api_sysapps_install(body: SysAppBody, user: str = auth.CurrentUser):
-    return _sysapp_call(lambda: {"job": sysapps.install(body.id, body.switch).id})
+    return _sysapp_call(lambda: {"job": sysapps.install(body.id, body.switch, body.port).id})
 
 
 @app.post("/api/sysapps/uninstall")
@@ -3526,7 +3532,7 @@ def api_sysapps_uninstall(body: SysAppBody, user: str = auth.CurrentUser):
 
 @app.post("/api/sysapps/control")
 def api_sysapps_control(body: SysAppBody, user: str = auth.CurrentUser):
-    return _sysapp_call(lambda: sysapps.control(body.id, body.action or "", body.switch))
+    return _sysapp_call(lambda: sysapps.control(body.id, body.action or "", body.switch, body.port))
 
 
 # --------------------------------------------------------------------------- #
@@ -4688,6 +4694,16 @@ def api_connect_delete(acct: str, user: str = auth.CurrentUser):
 @app.get("/api/connect/{acct}/browse")
 def api_connect_browse(acct: str, path: str = "", user: str = auth.CurrentUser):
     return _conn_call(lambda: connectors.browse(acct, path))
+
+
+class RemoteMkdirBody(BaseModel):
+    path: str = ""
+    name: str
+
+
+@app.post("/api/connect/{acct}/mkdir")
+def api_connect_mkdir(acct: str, body: RemoteMkdirBody, user: str = auth.CurrentUser):
+    return _conn_call(lambda: connectors.mkdir(acct, body.path, body.name))
 
 
 @app.post("/api/connect/{acct}/transfer")

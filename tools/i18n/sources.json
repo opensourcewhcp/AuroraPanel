@@ -1,10 +1,4 @@
 {
-"\n\nApache-only features (phpMyAdmin, .htaccess tools) stop working while another server is active.": [
-"frontend/js/app.js"
-],
-"\n\nDatabases stay on disk but nothing can use them until it is reinstalled.": [
-"frontend/js/app.js"
-],
 "\n\nExtract anyway (overwrite)?": [
 "frontend/js/app.js"
 ],
@@ -15,12 +9,6 @@
 "frontend/js/app.js"
 ],
 "\n\nOverwrite?": [
-"frontend/js/app.js"
-],
-"\n\nSites that use it as a cache fall back to running without one, or stop if they require it.": [
-"frontend/js/app.js"
-],
-"\n\nphpMyAdmin and your Apache sites will stop being served.": [
 "frontend/js/app.js"
 ],
 "\nCheck it over SSH: sudo journalctl -u aurorapanel-update  (log: /var/lib/aurora/updates/update.log)": [
@@ -166,7 +154,8 @@
 "frontend/js/app.js"
 ],
 " Install": [
-"frontend/js/app.js"
+"frontend/js/app.js",
+"frontend/js/ops.js"
 ],
 " Install another": [
 "frontend/js/app.js"
@@ -305,6 +294,9 @@
 ],
 " Webmail": [
 "frontend/js/mail.js"
+],
+" Website": [
+"frontend/js/ops.js"
 ],
 " Wi-Fi radio ": [
 "frontend/js/app.js"
@@ -779,6 +771,9 @@
 "0 = every message (careful with mailing lists).": [
 "frontend/js/mail.js"
 ],
+"0 = never.": [
+"backend/appconfig.py"
+],
 "0 = never. 500 guards against leaks.": [
 "backend/appconfig.py"
 ],
@@ -935,6 +930,9 @@
 "443 is the HTTPS port; pick another one for plain http": [
 "backend/apacheport.py"
 ],
+"443 is the normal HTTPS port. Free certificates from Let's Encrypt need this server on ports 80 and 443.": [
+"backend/appconfig.py"
+],
 "5 GHz (faster)": [
 "frontend/js/app.js"
 ],
@@ -961,6 +959,9 @@
 ],
 "8+ characters": [
 "frontend/js/mail.js"
+],
+"80 is the normal web port. Use another one, for example 8081, to run this server next to a different web server; its address then needs the port, like http://server:8081/.": [
+"backend/appconfig.py"
 ],
 "8088 is this panel's own port": [
 "backend/apacheport.py"
@@ -1047,6 +1048,9 @@
 ],
 "A container called {0} already exists on this server (made outside the panel)": [
 "backend/dockerapps.py"
+],
+"A copy is running": [
+"frontend/js/cloud.js"
 ],
 "A copy, {0}, is in the File Manager's Recycle Bin; restoring it puts it in the backup folder.": [
 "frontend/js/ops.js"
@@ -1698,9 +1702,6 @@
 ],
 "All rules match": [
 "frontend/js/mail.js"
-],
-"All shadow copies of this site deleted": [
-"frontend/js/ops.js"
 ],
 "All sites": [
 "frontend/js/app.js"
@@ -2485,8 +2486,14 @@
 "Automate checks, collect data and run tasks on a schedule with Cron Jobs.": [
 "frontend/js/cloud.js"
 ],
+"Automatic HTTPS": [
+"backend/appconfig.py"
+],
 "Automatic HTTPS needs a public domain name": [
 "backend/caddysites.py"
+],
+"Automatic HTTPS: pick one of the listed choices": [
+"backend/appconfig.py"
 ],
 "Automatic backups that leave this machine, to cloud storage, another server or a USB disk, so a dead SD card, a hacked site or a deleted file is never the end. Encrypted before they leave, old copies cleaned up for you.": [
 "frontend/js/ops.js"
@@ -2891,6 +2898,9 @@
 "Both fail": [
 "frontend/js/app.js"
 ],
+"Both servers keep running. {0} stays on port {1}, and {2} gets its own port. You can change it later with the gear button on its card.": [
+"frontend/js/app.js"
+],
 "Bots": [
 "frontend/js/extras.js"
 ],
@@ -3012,6 +3022,9 @@
 "CPUs is a number like 1 or 0.5": [
 "backend/dockerapps.py"
 ],
+"Cache": [
+"backend/appconfig.py"
+],
 "Caddy": [
 "backend/sysapps.py",
 "frontend/js/app.js"
@@ -3019,6 +3032,9 @@
 "Caddy Websites": [
 "frontend/js/app.js",
 "frontend/js/caddy.js"
+],
+"Caddy gets and renews certificates on its own for public domains that point to this server.": [
+"backend/appconfig.py"
 ],
 "Caddy is running": [
 "frontend/js/caddy.js"
@@ -3037,6 +3053,9 @@
 ],
 "Caddy wouldn't reload, nothing changed: {0}": [
 "backend/caddysites.py"
+],
+"Caddy's local control port (2019). With it off, changes need a restart instead of a reload.": [
+"backend/appconfig.py"
 ],
 "Caddy's own certificate (browsers warn)": [
 "frontend/js/caddy.js"
@@ -3185,6 +3204,12 @@
 ],
 "Certificate applied & Apache reloaded": [
 "frontend/js/app.js"
+],
+"Certificate contact e-mail": [
+"backend/appconfig.py"
+],
+"Certificate contact e-mail: that doesn't look like an address": [
+"backend/appconfig.py"
 ],
 "Certificate created and downloaded": [
 "frontend/js/app.js"
@@ -3494,6 +3519,7 @@
 ],
 "Clear": [
 "frontend/js/app.js",
+"frontend/js/cloud.js",
 "frontend/js/extras.js",
 "frontend/js/mail.js"
 ],
@@ -3576,9 +3602,6 @@
 "Click again, deletes its items": [
 "frontend/js/mail.js"
 ],
-"Click again, every version of this site goes": [
-"frontend/js/ops.js"
-],
 "Click to confirm": [
 "frontend/js/ops.js"
 ],
@@ -3632,6 +3655,9 @@
 "frontend/js/caddy.js",
 "frontend/js/nginx.js",
 "frontend/js/ops.js"
+],
+"Close idle clients after (s)": [
+"backend/appconfig.py"
 ],
 "Closed: not reachable from the internet": [
 "frontend/js/app.js"
@@ -3752,6 +3778,9 @@
 "Config files": [
 "frontend/js/app.js"
 ],
+"Config files and website content are kept, so installing it again brings it back as it was.": [
+"frontend/js/app.js"
+],
 "Configuration is fine": [
 "frontend/js/nginx.js"
 ],
@@ -3867,6 +3896,9 @@
 "Connections & limits": [
 "backend/appconfig.py"
 ],
+"Connections & logging": [
+"backend/appconfig.py"
+],
 "Connections from anywhere must be encrypted. Turn on Encrypt connections (SSL), or allow specific addresses.": [
 "backend/appconfig.py"
 ],
@@ -3898,6 +3930,9 @@
 "frontend/js/ops.js"
 ],
 "Content negotiation": [
+"frontend/js/app.js"
+],
+"Continue": [
 "frontend/js/app.js"
 ],
 "Controlling another server needs your password again. It counts for ten minutes.": [
@@ -4338,6 +4373,9 @@
 "Create domain": [
 "frontend/js/app.js"
 ],
+"Create folder": [
+"frontend/js/cloud.js"
+],
 "Create list": [
 "frontend/js/mail.js"
 ],
@@ -4425,6 +4463,9 @@
 ],
 "Created if it doesn't exist.": [
 "frontend/js/app.js"
+],
+"Created in {0}": [
+"frontend/js/cloud.js"
 ],
 "Created with Composer, PHP's package manager.": [
 "frontend/js/app.js"
@@ -4737,6 +4778,9 @@
 "Databases (users keep their passwords)": [
 "frontend/js/ops.js"
 ],
+"Databases stay on disk but nothing can use them until it is reinstalled.": [
+"frontend/js/app.js"
+],
 "Day": [
 "frontend/js/extras.js",
 "frontend/js/ops.js"
@@ -4835,9 +4879,6 @@
 ],
 "Delete account": [
 "frontend/js/mail.js"
-],
-"Delete all copies": [
-"frontend/js/ops.js"
 ],
 "Delete all deferred": [
 "frontend/js/mail.js"
@@ -5424,6 +5465,9 @@
 "Each FTP account's own access level (below / FTP Accounts) overrides the upload/download defaults.": [
 "backend/ftp.py"
 ],
+"Each extension can be on or off per mode: click a lit label to turn it off there, a dim one to turn it on. The web server reloads automatically.": [
+"frontend/js/app.js"
+],
 "Each fix changes only what it says and checks the result before keeping it. Fixes that change how people or programs connect start unticked. The report runs again afterwards.": [
 "frontend/js/ops.js"
 ],
@@ -5581,9 +5625,6 @@
 "Enable": [
 "frontend/js/app.js"
 ],
-"Enable / disable": [
-"frontend/js/app.js"
-],
 "Enable 2FA": [
 "frontend/js/app.js"
 ],
@@ -5714,6 +5755,9 @@
 "Enter a domain, e.g. myblog.com or blog.test": [
 "backend/apps.py"
 ],
+"Enter a folder name without slashes": [
+"backend/connectors.py"
+],
 "Enter a name": [
 "frontend/js/app.js"
 ],
@@ -5730,6 +5774,9 @@
 "frontend/js/app.js"
 ],
 "Enter a port": [
+"frontend/js/app.js"
+],
+"Enter a port between 1 and 65535": [
 "frontend/js/app.js"
 ],
 "Enter a port number": [
@@ -6144,9 +6191,6 @@
 "Expose a local app at a domain": [
 "frontend/js/app.js"
 ],
-"Extension": [
-"frontend/js/app.js"
-],
 "Extensions": [
 "frontend/js/app.js"
 ],
@@ -6431,6 +6475,9 @@
 "Filter services…": [
 "frontend/js/app.js"
 ],
+"Filter this folder…": [
+"frontend/js/cloud.js"
+],
 "Filtering": [
 "frontend/js/mail.js"
 ],
@@ -6454,6 +6501,9 @@
 ],
 "Find a file…": [
 "frontend/js/ops.js"
+],
+"Find an extension…": [
+"frontend/js/app.js"
 ],
 "Finder → Go → Connect to Server (⌘K) → {0}": [
 "frontend/js/app.js"
@@ -6583,7 +6633,8 @@
 "frontend/js/ops.js"
 ],
 "Folder created": [
-"frontend/js/app.js"
+"frontend/js/app.js",
+"frontend/js/cloud.js"
 ],
 "Folder does not exist": [
 "backend/ftp.py",
@@ -6600,6 +6651,9 @@
 ],
 "Folder must be an absolute path, e.g. /var/www/html/private": [
 "backend/webaccess.py"
+],
+"Folder name": [
+"frontend/js/cloud.js"
 ],
 "Folder name contains characters Apache can't use": [
 "backend/webaccess.py"
@@ -6670,6 +6724,12 @@
 ],
 "For domains hosted here, Email → Deliverability shows the exact records to publish.": [
 "frontend/js/app.js"
+],
+"For example 1m. Raise it when an app stores bigger objects.": [
+"backend/appconfig.py"
+],
+"For example 256mb. 0 means no limit: Redis grows until the server runs out of memory.": [
+"backend/appconfig.py"
 ],
 "For how long": [
 "frontend/js/app.js"
@@ -7185,7 +7245,11 @@
 "HTTP (websites)": [
 "frontend/js/extras.js"
 ],
+"HTTP and HTTPS need two different ports": [
+"backend/webports.py"
+],
 "HTTP port": [
+"backend/appconfig.py",
 "frontend/js/app.js"
 ],
 "HTTP redirects written to .htaccess (Redirect directive).": [
@@ -7228,6 +7292,9 @@
 ],
 "HTTPS must be off, self-signed or Let's Encrypt": [
 "backend/nginxsites.py"
+],
+"HTTPS port": [
+"backend/appconfig.py"
 ],
 "Hammering": [
 "frontend/js/extras.js"
@@ -7284,6 +7351,9 @@
 ],
 "Height": [
 "frontend/js/app.js"
+],
+"Helps under bursts of traffic.": [
+"backend/appconfig.py"
 ],
 "Here": [
 "frontend/js/mail.js",
@@ -7452,8 +7522,14 @@
 "How long Track Delivery shows history": [
 "frontend/js/mail.js"
 ],
+"How long a PHP script may take to answer.": [
+"backend/appconfig.py"
+],
 "How long a ban lasts": [
 "frontend/js/extras.js"
+],
+"How long a proxied app may take to answer. Raise for slow apps.": [
+"backend/appconfig.py"
 ],
 "How long an address stays banned: from an hour to a year, or Permanent (until you unban it). Trusted addresses are never banned.": [
 "frontend/js/extras.js"
@@ -7477,6 +7553,9 @@
 "frontend/js/app.js"
 ],
 "I agree to the ": [
+"frontend/js/ops.js"
+],
+"I understand that the saved versions are removed for good and only the latest files stay": [
 "frontend/js/ops.js"
 ],
 "ID": [
@@ -7824,7 +7903,7 @@
 "Install an app from the catalog below, or create a custom container from any image.": [
 "frontend/js/ops.js"
 ],
-"Install and manage server software with one click. Only one web server can use port 80 at a time, switching stops the running one. Uninstall keeps config files and website content.": [
+"Install and manage server software with one click. Web servers can run side by side, each on its own port; the gear button on a card opens its settings. Uninstall keeps config files and website content.": [
 "frontend/js/app.js"
 ],
 "Install and turn on": [
@@ -7960,6 +8039,9 @@
 ],
 "Installing {0}": [
 "frontend/js/app.js"
+],
+"Installing {0} failed, see the lines above": [
+"backend/sysapps.py"
 ],
 "Installing {0} updates on {1}": [
 "frontend/js/ops.js"
@@ -8360,6 +8442,9 @@
 "Keep-alive timeout (s)": [
 "backend/appconfig.py"
 ],
+"Keeping data": [
+"backend/appconfig.py"
+],
 "Keeps a dynamic DNS name pointed at this server's changing IP.": [
 "backend/requires.py"
 ],
@@ -8431,6 +8516,9 @@
 ],
 "Laravel": [
 "backend/appcatalog.py"
+],
+"Largest item": [
+"backend/appconfig.py"
 ],
 "Largest upload/POST Apache accepts. 0 = unlimited. PHP has its own limit (PHP Settings).": [
 "backend/appconfig.py"
@@ -8593,6 +8681,9 @@
 ],
 "Let's Encrypt writes here only if a certificate is about to expire and renewal keeps failing.": [
 "frontend/js/ops.js"
+],
+"Let's Encrypt writes here when a certificate is about to expire. Optional.": [
+"backend/appconfig.py"
 ],
 "Let's Encrypt, {0}": [
 "frontend/js/app.js"
@@ -8840,6 +8931,9 @@
 "Log": [
 "frontend/js/app.js",
 "frontend/js/ops.js"
+],
+"Log detail": [
+"backend/appconfig.py"
 ],
 "Log every connection": [
 "backend/appconfig.py"
@@ -9331,9 +9425,14 @@
 "frontend/js/mail.js"
 ],
 "Memcached": [
-"backend/sysapps.py"
+"backend/sysapps.py",
+"frontend/js/app.js"
+],
+"Memcached isn't installed, or its config file isn't where the panel looks for it": [
+"backend/appconfig.py"
 ],
 "Memory": [
+"backend/appconfig.py",
 "frontend/js/app.js",
 "frontend/js/extras.js",
 "frontend/js/ops.js"
@@ -9346,6 +9445,12 @@
 ],
 "Memory accounting for containers is switched on, RAM figures and RAM limits start working after the next reboot.": [
 "frontend/js/ops.js"
+],
+"Memory for the cache (MB)": [
+"backend/appconfig.py"
+],
+"Memory limit": [
+"backend/appconfig.py"
 ],
 "Memory limit looks like 512m or 2g": [
 "backend/dockerapps.py"
@@ -9720,6 +9825,9 @@
 ],
 "New file permissions": [
 "backend/ftp.py"
+],
+"New folder": [
+"frontend/js/cloud.js"
 ],
 "New folder name:": [
 "frontend/js/app.js"
@@ -10768,12 +10876,16 @@
 "frontend/js/ops.js"
 ],
 "Nothing matches": [
+"frontend/js/app.js",
 "frontend/js/extras.js",
 "frontend/js/mail.js",
 "frontend/js/ops.js"
 ],
 "Nothing matches that filter.": [
 "frontend/js/app.js"
+],
+"Nothing matches the filter": [
+"frontend/js/cloud.js"
 ],
 "Nothing matches the filter.": [
 "frontend/js/ops.js"
@@ -10864,6 +10976,9 @@
 ],
 "Nowhere yet.": [
 "frontend/js/ops.js"
+],
+"Number of databases": [
+"backend/appconfig.py"
 ],
 "OWASP Core Rule Set {0}. Something of your own being stopped? Add an exception instead of lowering the level.": [
 "frontend/js/extras.js"
@@ -10965,6 +11080,9 @@
 "Older than 30 days": [
 "frontend/js/ops.js"
 ],
+"Oldest entries are dropped when it is full.": [
+"backend/appconfig.py"
+],
 "Oldest versions go first when a limit is hit; the newest copy of every file is always kept. Lowering a limit prunes right away.": [
 "frontend/js/ops.js"
 ],
@@ -11054,6 +11172,9 @@
 "One certificate for every subdomain (*.example.com), handy for Dynamic DNS names and Docker apps. Needs this server to answer DNS for the domain: the panel adds the proof record itself.": [
 "frontend/js/ops.js"
 ],
+"One click adds the extension to this PHP version.": [
+"frontend/js/app.js"
+],
 "One click blocks an address on this server and on {0} other{1}, websites, mail, SSH, VPN, panels. Servers with a read only token are skipped.": [
 "frontend/js/ops.js"
 ],
@@ -11142,6 +11263,9 @@
 ],
 "Only on Linux": [
 "backend/sshtwofa.py"
+],
+"Only one web server can answer on a port. Choose how {0} should start:": [
+"frontend/js/app.js"
 ],
 "Only reachable from this server (behind the web address)": [
 "frontend/js/ops.js"
@@ -11928,9 +12052,6 @@
 "Percentage must be a number from 1 to 100": [
 "backend/dmarc.py"
 ],
-"Performance & limits": [
-"backend/appconfig.py"
-],
 "Performance & security": [
 "frontend/js/app.js"
 ],
@@ -12007,16 +12128,9 @@
 "Pick a domain or subdomain": [
 "frontend/js/app.js"
 ],
-"Pick a file or folder in {0}": [
-"frontend/js/cloud.js"
-],
-"Pick a file or folder on one side, open the folder it should go to on the other, then Push or Pull. Nothing is ever deleted.": [
-"frontend/js/cloud.js"
-],
 "Pick a file or folder on this server": [
 "backend/cloudapps.py",
-"backend/connectors.py",
-"frontend/js/cloud.js"
+"backend/connectors.py"
 ],
 "Pick a folder": [
 "backend/images.py",
@@ -12175,9 +12289,6 @@
 "Polski": [
 "frontend/js/app.js"
 ],
-"Popular extensions": [
-"frontend/js/app.js"
-],
 "Popular modules are listed first. The server restarts after each change.": [
 "frontend/js/app.js"
 ],
@@ -12216,8 +12327,21 @@
 "Port scans are not banned.": [
 "frontend/js/extras.js"
 ],
+"Port {0} belongs to {1}. Pick another one.": [
+"backend/sysapps.py"
+],
+"Port {0} is already in use on this server": [
+"backend/sysapps.py",
+"backend/webports.py"
+],
 "Port {0} is already used by {1}": [
 "backend/apacheport.py"
+],
+"Port {0} is in use by {1}": [
+"frontend/js/app.js"
+],
+"Port {0} is the one {1} uses, pick another": [
+"frontend/js/app.js"
 ],
 "Port {0} on this server is busy, another rclone sign-in is open. Close it and try again": [
 "backend/connectors.py"
@@ -12232,6 +12356,7 @@
 "backend/appcatalog.py"
 ],
 "Ports": [
+"backend/appconfig.py",
 "frontend/js/ops.js"
 ],
 "Ports and folders below come from the image itself; adjust them if its documentation says otherwise.": [
@@ -12591,11 +12716,20 @@
 "Pull {0}": [
 "frontend/js/app.js"
 ],
-"Pulled": [
+"Pulled {0} of {1}": [
 "frontend/js/cloud.js"
 ],
 "Pulling {0}": [
 "frontend/js/cloud.js"
+],
+"Purge": [
+"frontend/js/ops.js"
+],
+"Purge shadow copies": [
+"frontend/js/ops.js"
+],
+"Purge shadow copies of {0}": [
+"frontend/js/ops.js"
 ],
 "Push": [
 "frontend/js/cloud.js"
@@ -12606,7 +12740,7 @@
 "Push (to the cloud) or pull (to this server)": [
 "backend/cloudapps.py"
 ],
-"Pushed": [
+"Pushed {0} of {1}": [
 "frontend/js/cloud.js"
 ],
 "Pushing {0}": [
@@ -12697,6 +12831,9 @@
 "backend/mail.py"
 ],
 "Raise for big imports (e.g. 64M).": [
+"backend/appconfig.py"
+],
+"Raise to 128 if Nginx complains about long domain names.": [
 "backend/appconfig.py"
 ],
 "Range": [
@@ -12856,6 +12993,9 @@
 "Recent errors": [
 "frontend/js/ops.js"
 ],
+"Recommended": [
+"frontend/js/app.js"
+],
 "Recommended. Catches the common attacks with almost no false alarms.": [
 "frontend/js/extras.js"
 ],
@@ -12937,7 +13077,11 @@
 ],
 "Redis": [
 "backend/sysapps.py",
+"frontend/js/app.js",
 "frontend/js/mail.js"
+],
+"Redis isn't installed, or its config file isn't where the panel looks for it": [
+"backend/appconfig.py"
 ],
 "Referer": [
 "frontend/js/extras.js"
@@ -13870,6 +14014,9 @@
 "Run now, {0}": [
 "frontend/js/app.js"
 ],
+"Run on port {0}": [
+"frontend/js/app.js"
+],
 "Run report": [
 "frontend/js/ops.js"
 ],
@@ -13895,6 +14042,9 @@
 "frontend/js/app.js"
 ],
 "Run your own VPN server on this server so your devices can reach home, and browse through your home connection, from anywhere. Pick any (or all) of the three; each is independent.": [
+"frontend/js/app.js"
+],
+"Run {0} next to {1}": [
 "frontend/js/app.js"
 ],
 "Running": [
@@ -14070,6 +14220,9 @@
 ],
 "Safeguard: enabling here always allows SSH (22) + the panel port first, you can't lock yourself out via the panel.": [
 "frontend/js/app.js"
+],
+"Safer for sessions and queues, a little slower. A plain cache doesn't need it.": [
+"backend/appconfig.py"
 ],
 "Safety net: if the panel isn't reached over HTTPS within 3 minutes, it switches back to HTTP by itself.": [
 "frontend/js/app.js"
@@ -14337,6 +14490,9 @@
 "Search phrases": [
 "frontend/js/extras.js"
 ],
+"Search the catalog…": [
+"frontend/js/ops.js"
+],
 "Search the server's built-in types… (e.g. pdf)": [
 "frontend/js/app.js"
 ],
@@ -14427,6 +14583,7 @@
 ],
 "Select all": [
 "frontend/js/app.js",
+"frontend/js/cloud.js",
 "frontend/js/ops.js"
 ],
 "Select everything on this page": [
@@ -14817,6 +14974,9 @@
 "Shadow copies on · {0} versions, {1}, open the history": [
 "frontend/js/app.js"
 ],
+"Shadow copies purged, {0} freed": [
+"frontend/js/ops.js"
+],
 "Shadow is off for {0}. Turn it on to start keeping versions, the first snapshot copies every file under the limits (currently up to {1} MB in total, files over {2} MB skipped).": [
 "frontend/js/ops.js"
 ],
@@ -14935,9 +15095,6 @@
 "Showing 1,500 of {0}, narrow the search or export.": [
 "frontend/js/ops.js"
 ],
-"Showing the first 5,000 items.": [
-"frontend/js/cloud.js"
-],
 "Showing the newest 1,500 of {0}, use Download for all of them.": [
 "frontend/js/extras.js"
 ],
@@ -15053,6 +15210,9 @@
 "Site title": [
 "frontend/js/app.js",
 "frontend/js/nginx.js"
+],
+"Sites that use it as a cache fall back to running without one, or stop if they require it.": [
+"frontend/js/app.js"
 ],
 "Sites they went for": [
 "frontend/js/extras.js"
@@ -15322,6 +15482,9 @@
 "Stop {0} and give port {1} to Apache. {2} stays installed, just disabled.": [
 "frontend/js/app.js"
 ],
+"Stop {0} and switch": [
+"frontend/js/app.js"
+],
 "Stop {0}, Apache takes {1}": [
 "frontend/js/app.js"
 ],
@@ -15468,6 +15631,9 @@
 "Switch off rule {0} (“{1}”) for all sites? Do this only for false alarms caused by your own app.": [
 "frontend/js/extras.js"
 ],
+"Switch off the admin API": [
+"backend/appconfig.py"
+],
 "Switch on what the handlers need. Anything left off follows the server's defaults.": [
 "frontend/js/app.js"
 ],
@@ -15476,6 +15642,9 @@
 ],
 "Switch to Nginx": [
 "frontend/js/nginx.js"
+],
+"Switch to {0}": [
+"frontend/js/app.js"
 ],
 "Switched to self-signed": [
 "frontend/js/mail.js"
@@ -15530,6 +15699,9 @@
 ],
 "TCP (gets through strict firewalls)": [
 "frontend/js/app.js"
+],
+"TCP keep-alive (s)": [
+"backend/appconfig.py"
 ],
 "TLS 1.2 and 1.3 with strong cipher suites only (Mozilla's intermediate list): no CBC / SHA-1 suites that scanners call weak. Works with every browser and phone from the last ten years.": [
 "backend/appconfig.py"
@@ -16312,6 +16484,12 @@
 "The server certificate is for {0}, but clients now connect to {1}. Devices will reject the server until the certificate is reissued (then re-install profiles).": [
 "frontend/js/app.js"
 ],
+"The server didn't start on the new port, so it was put back:\n{0}": [
+"backend/webports.py"
+],
+"The server rejected the new port, nothing was changed:\n{0}": [
+"backend/webports.py"
+],
 "The server's answer below says why.": [
 "frontend/js/mail.js"
 ],
@@ -16329,6 +16507,12 @@
 ],
 "The site stops answering. Its database, if it has one, isn't touched.": [
 "frontend/js/nginx.js"
+],
+"The site's own files are not touched. Shadow is off for this site, so no new copies are made until you turn it on.": [
+"frontend/js/ops.js"
+],
+"The site's own files are not touched. Shadow stays on, so the next snapshot starts a new history from the files as they are now.": [
+"frontend/js/ops.js"
 ],
 "The spam filter scores every incoming message. Decide what happens to the ones it marks as spam.": [
 "frontend/js/mail.js"
@@ -16380,6 +16564,9 @@
 ],
 "The webhook must be an http(s):// URL": [
 "backend/alerts.py"
+],
+"The websites in this panel run on Apache, so they go offline until you switch back, together with phpMyAdmin, the .htaccess tools and the InstaWAFF firewall. Nothing is deleted.": [
+"frontend/js/app.js"
 ],
 "The websites you manage on this server, their files, email accounts and visitors.": [
 "frontend/js/ops.js"
@@ -16579,6 +16766,9 @@
 "This password isn't shown again. Next: connect devices, or publish the domain's DNS records so mail arrives.": [
 "frontend/js/mail.js"
 ],
+"This permanently removes every saved version kept for this site, {0} in total ({1}). Only the latest files, the ones on the site right now, stay. Earlier versions and files already deleted from the site can no longer be brought back.": [
+"frontend/js/ops.js"
+],
 "This plan doesn't encrypt its backups": [
 "backend/schedules.py"
 ],
@@ -16678,6 +16868,7 @@
 "backend/openvpn.py"
 ],
 "Threads": [
+"backend/appconfig.py",
 "frontend/js/app.js"
 ],
 "Thu": [
@@ -16698,6 +16889,15 @@
 "Thursday": [
 "frontend/js/app.js",
 "frontend/js/ops.js"
+],
+"Tick files or folders in {0}": [
+"frontend/js/cloud.js"
+],
+"Tick files or folders on this server": [
+"frontend/js/cloud.js"
+],
+"Tick the files and folders to copy on one side, open the folder they should go to on the other, then Push or Pull. Shift-click ticks a whole range, double-click opens a folder. Nothing is ever deleted.": [
+"frontend/js/cloud.js"
 ],
 "Tick what to restore": [
 "frontend/js/app.js"
@@ -16961,9 +17161,6 @@
 ],
 "Turn it on to get certificates for every site automatically.": [
 "frontend/js/ops.js"
-],
-"Turn loaded extensions on or off per mode. The web server reloads automatically.": [
-"frontend/js/app.js"
 ],
 "Turn off": [
 "frontend/js/app.js",
@@ -17232,7 +17429,10 @@
 "Uninstall WordPress at {0}": [
 "frontend/js/ops.js"
 ],
-"Uninstall {0}? Config files and website content are kept.{1}": [
+"Uninstall {0}": [
+"frontend/js/app.js"
+],
+"Uninstall {0}?": [
 "frontend/js/app.js"
 ],
 "Uninstalling {0}…": [
@@ -17436,6 +17636,9 @@
 "Unknown virtual server": [
 "backend/cloudapps.py"
 ],
+"Unknown web server": [
+"backend/webports.py"
+],
 "Unknown website: {0}": [
 "backend/panelusers.py"
 ],
@@ -17570,7 +17773,10 @@
 "Updates page": [
 "frontend/js/app.js"
 ],
-"Updates, security hardening, maintenance mode and staging copies.": [
+"Updates, hacked-file checks, hardening, maintenance mode and staging copies for every WordPress here.": [
+"frontend/js/ops.js"
+],
+"Updates, security hardening, maintenance mode and staging copies, further down this page.": [
 "frontend/js/app.js"
 ],
 "Updates: all installed": [
@@ -18202,8 +18408,7 @@
 "backend/secreport.py"
 ],
 "Website ↗": [
-"frontend/js/app.js",
-"frontend/js/ops.js"
+"frontend/js/app.js"
 ],
 "Websites": [
 "frontend/js/extras.js",
@@ -18346,6 +18551,9 @@
 ],
 "When the firewall refuses or logs a request, it shows up here with the reason.": [
 "frontend/js/extras.js"
+],
+"When the limit is reached": [
+"backend/appconfig.py"
 ],
 "When they happened": [
 "frontend/js/extras.js"
@@ -18645,6 +18853,9 @@
 ],
 "Write": [
 "frontend/js/extras.js"
+],
+"Write every change to disk": [
+"backend/appconfig.py"
 ],
 "Write it down or send it to the user now, for security it is stored only as a hash and can't be shown again (you can always set a new one).": [
 "frontend/js/app.js"
@@ -20064,6 +20275,7 @@
 ],
 "local": [
 "frontend/js/app.js",
+"frontend/js/cloud.js",
 "frontend/js/mail.js"
 ],
 "local network": [
@@ -20454,6 +20666,9 @@
 "frontend/js/nginx.js",
 "frontend/js/ops.js"
 ],
+"off, click to turn on": [
+"frontend/js/app.js"
+],
 "off, plain HTTP": [
 "frontend/js/app.js"
 ],
@@ -20492,6 +20707,9 @@
 ],
 "on · ban after {0} wrong passwords": [
 "frontend/js/mail.js"
+],
+"on, click to turn off": [
+"frontend/js/app.js"
 ],
 "once, when the Pi boots": [
 "frontend/js/app.js"
@@ -20633,6 +20851,9 @@
 "backend/appcatalog.py"
 ],
 "phpMyAdmin": [
+"frontend/js/app.js"
+],
+"phpMyAdmin and your Apache sites will stop being served.": [
 "frontend/js/app.js"
 ],
 "phpMyAdmin needs Apache — install it in System Applications first": [
@@ -20804,6 +21025,9 @@
 ],
 "rejected": [
 "frontend/js/mail.js"
+],
+"remote": [
+"frontend/js/cloud.js"
 ],
 "removed": [
 "frontend/js/app.js"
@@ -21071,6 +21295,9 @@
 ],
 "targets": [
 "frontend/js/ops.js"
+],
+"tcp_nopush. Fewer packets for static files, works with sendfile.": [
+"backend/appconfig.py"
 ],
 "terminal": [
 "frontend/js/ops.js"
@@ -21369,9 +21596,6 @@
 "wp-admin ↗": [
 "frontend/js/ops.js"
 ],
-"wptoolkit": [
-"frontend/js/app.js"
-],
 "wrong passwords": [
 "frontend/js/app.js"
 ],
@@ -21422,9 +21646,6 @@
 ],
 "{ \"type\": \"service_account\", \"project_id\": … }": [
 "frontend/js/cloud.js"
-],
-"{0}\n\nApache-only features (phpMyAdmin, .htaccess tools) stop working while another server is active.": [
-"frontend/js/app.js"
 ],
 "{0}\n\nExtract anyway (overwrite)?": [
 "frontend/js/app.js"
@@ -21815,6 +22036,9 @@
 "{0} is installed": [
 "frontend/js/app.js"
 ],
+"{0} is installed but didn't start: {1}": [
+"backend/sysapps.py"
+],
 "{0} is installed, {1}/": [
 "frontend/js/app.js"
 ],
@@ -21878,7 +22102,7 @@
 "{0} is running": [
 "frontend/js/mail.js"
 ],
-"{0} is running on port 80 and was installed outside this panel, so the panel won't stop it. Stop it yourself first if you want {1} here instead.": [
+"{0} is running on port {1} and was installed outside this panel, so the panel won't stop it. Stop it yourself first if you want {2} here instead.": [
 "backend/sysapps.py"
 ],
 "{0} is still on port {1}. Stop it by hand (systemctl stop {2}) and try again.": [
@@ -21887,8 +22111,14 @@
 "{0} is stopped": [
 "frontend/js/mail.js"
 ],
+"{0} is stopped and {1} takes port {2}. {3} stays installed, and you can switch back at any time.": [
+"frontend/js/app.js"
+],
 "{0} is taken by a client; can't run the self-test": [
 "backend/wireguard.py"
+],
+"{0} is this panel's own port": [
+"backend/webports.py"
 ],
 "{0} is too wide for {1} token: use single addresses or ranges of at most a /16": [
 "backend/apitokens.py"
@@ -22313,6 +22543,9 @@
 "{0}: access {1}": [
 "frontend/js/app.js"
 ],
+"{0}: between 1 and 65535": [
+"backend/webports.py"
+],
 "{0}: between {1} and {2}": [
 "backend/shadow.py"
 ],
@@ -22328,8 +22561,17 @@
 "{0}: e.g. 64m or 1g": [
 "backend/appconfig.py"
 ],
+"{0}: enter a port number": [
+"backend/webports.py"
+],
 "{0}: enter a whole number": [
 "backend/shadow.py"
+],
+"{0}: for example 1m or 512k": [
+"backend/appconfig.py"
+],
+"{0}: for example 256mb or 1gb, 0 for no limit": [
+"backend/appconfig.py"
 ],
 "{0}: invalid characters": [
 "backend/ftp.py",
@@ -22355,6 +22597,9 @@
 "{0}: must be between {1} and {2}": [
 "backend/ftp.py",
 "backend/phpsettings.py"
+],
+"{0}: pick one of the listed choices": [
+"backend/appconfig.py"
 ],
 "{0}: unknown time zone": [
 "backend/phpsettings.py"

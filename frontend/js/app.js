@@ -586,7 +586,7 @@
     foldTabs();
     const user = $("#user-label").textContent;
     const h = new Date().getHours();
-    const part = h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : h < 22 ? "Good evening" : "Good night";
+    const part = h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : h < 22 ? "Good evening" : "Good night";
     const appName = view === "app" && APPX.cat ? (APPX.cat.apps.find((x) => x.id === state.viewArg) || {}).name : null;
     $("#view-title").textContent = g ? (appName || tr(TITLES[view] || view)) : `${tr(part)}, ${user || tr("there")}!`;
     $("#view-crumb").textContent = g ? tr(g.name) : "";
@@ -9186,20 +9186,75 @@
     const appArg = (state.viewArg || "").split(":")[0];
     if (appArg) return viewAppConfig(root, appArg);
     const intro = el("p", { class: "muted", style: "margin:0 0 14px",
-      text: "Install and manage server software with one click. Only one web server can use port 80 at a time, switching stops the running one. Uninstall keeps config files and website content." });
+      text: "Install and manage server software with one click. Web servers can run side by side, each on its own port; the gear button on a card opens its settings. Uninstall keeps config files and website content." });
     const body = el("div", {}, el("div", { class: "loading", text: "Loading…" }));
     const jp = jobPanel(root);
     root.prepend(intro, body);
     state.cleanups.push(jp.stop);
 
-    // Run an action; on 409 (port 80 busy) ask to switch and retry.
-    async function withSwitch(fn, okMsg) {
-      try { return await fn(false); }
+    // The port is taken by another web server: ask in the page what to do. Resolves to
+    // { port } (run next to it on another port), { switch: true } (stop the other one) or null.
+    function portChoice(c) {
+      return new Promise((resolve) => {
+        let pick = "beside", done = false;
+        const finish = (v) => { if (done) return; done = true; resolve(v); closeModal(); };
+        const port = el("input", { type: "number", min: "1", max: "65535", value: String(c.suggested), class: "sa-port-inp", onclick: (ev) => ev.stopPropagation() });
+        const addr = el("code", { raw: true });
+        const showAddr = () => { addr.textContent = `http://${location.hostname}:${port.value || c.suggested}/`; };
+        port.oninput = showAddr; showAddr();
+        const opt = (key, title, badge, body) => {
+          const n = el("button", { type: "button", class: "sa-choice", onclick: () => { pick = key; paint(); } }, [
+            el("span", { class: "sa-choice-dot" }),
+            el("div", { class: "sa-choice-txt" }, [el("div", { class: "sa-choice-h" }, [el("b", { text: title }), badge ? el("span", { class: "pill good", text: badge }) : null]), ...body]),
+          ]);
+          n.dataset.key = key;
+          return n;
+        };
+        const beside = opt("beside", `Run ${c.app_name} next to ${c.other_name}`, "Recommended", [
+          el("p", { class: "muted", text: `Both servers keep running. ${c.other_name} stays on port ${c.port}, and ${c.app_name} gets its own port. You can change it later with the gear button on its card.` }),
+          el("div", { class: "sa-choice-row" }, [el("span", { class: "muted", text: "Port" }), port, el("span", { class: "muted", text: "Address" }), addr]),
+        ]);
+        const sw = opt("switch", `Switch to ${c.app_name}`, null, [
+          el("p", { class: "muted", text: `${c.other_name} is stopped and ${c.app_name} takes port ${c.port}. ${c.other_name} stays installed, and you can switch back at any time.` }),
+          c.other === "apache" ? el("p", { class: "muted", text: `The websites in this panel run on Apache, so they go offline until you switch back, together with phpMyAdmin, the .htaccess tools and the InstaWAFF firewall. Nothing is deleted.` }) : null,
+        ]);
+        const go = el("button", { class: "btn btn-primary", text: "Continue", onclick: () => {
+          if (pick === "switch") return finish({ switch: true });
+          const p = parseInt(port.value, 10);
+          if (!p || p < 1 || p > 65535) { toast("Enter a port between 1 and 65535", "bad"); port.focus(); return; }
+          if (p === c.port) { toast(`Port ${c.port} is the one ${c.other_name} uses, pick another`, "bad"); port.focus(); return; }
+          finish({ port: p });
+        } });
+        const paint = () => { [beside, sw].forEach((n) => n.classList.toggle("on", n.dataset.key === pick)); go.textContent = pick === "switch" ? `Stop ${c.other_name} and switch` : `Run on port ${port.value || c.suggested}`; };
+        port.addEventListener("input", paint);
+        paint();
+        openModal(`Port ${c.port} is in use by ${c.other_name}`, el("div", { class: "sa-choices" }, [
+          el("p", { class: "muted", text: `Only one web server can answer on a port. Choose how ${c.app_name} should start:` }), beside, sw]), [go]);
+        const m = document.querySelector("#modal");
+        if (m) { const obs = new MutationObserver(() => { if (!document.body.contains(m)) { obs.disconnect(); if (!done) { done = true; resolve(null); } } }); obs.observe(document.body, { childList: true }); }
+      });
+    }
+    // Run an action; when the port is busy (409) ask what to do and retry with the answer.
+    async function withSwitch(fn) {
+      try { return await fn(false, null); }
       catch (e) {
         if (e.status !== 409) { toast(e.message, "bad"); return null; }
-        if (!confirmInline(e.message + "\n\nApache-only features (phpMyAdmin, .htaccess tools) stop working while another server is active.")) return null;
-        try { return await fn(true); } catch (e2) { toast(e2.message, "bad"); return null; }
+        const c = e.data && e.data.conflict;
+        if (!c || !c.app_name) { toast(e.message, "bad"); return null; }
+        const choice = await portChoice(c);
+        if (!choice) return null;
+        try { return await fn(!!choice.switch, choice.port || null); } catch (e2) { toast(e2.message, "bad"); return null; }
       }
+    }
+    // A yes/no question in the page. `danger` is the label of the button that goes ahead.
+    function ask(title, lines, danger) {
+      return new Promise((resolve) => {
+        let done = false;
+        const finish = (v) => { if (done) return; done = true; resolve(v); closeModal(); };
+        openModal(title, el("div", { class: "sa-ask" }, lines.filter(Boolean).map((t) => el("p", { text: t }))), [el("button", { class: "btn btn-danger", text: danger, onclick: () => finish(true) })]);
+        const m = document.querySelector("#modal");
+        if (m) { const obs = new MutationObserver(() => { if (!document.body.contains(m)) { obs.disconnect(); if (!done) { done = true; resolve(false); } } }); obs.observe(document.body, { childList: true }); }
+      });
     }
     async function watch(jobId, label) {
       await jp.run(jobId, label);
@@ -9210,17 +9265,17 @@
       state.cleanups.push(() => clearInterval(t));
     }
     async function doInstall(a) {
-      const r = await withSwitch((sw) => API.sysappInstall(a.id, sw));
+      const r = await withSwitch((sw, port) => API.sysappInstall(a.id, sw, port));
       if (r) watch(r.job, `${a.broken ? "Repairing" : "Installing"} ${a.name}…`);
     }
     async function doUninstall(a) {
-      const extra = a.id === "redis" || a.id === "memcached" ? "\n\nSites that use it as a cache fall back to running without one, or stop if they require it." : a.id === "apache" ? "\n\nphpMyAdmin and your Apache sites will stop being served." : (a.id === "mariadb" || a.id === "postgresql") ? "\n\nDatabases stay on disk but nothing can use them until it is reinstalled." : "";
-      if (!confirmInline(`Uninstall ${a.name}? Config files and website content are kept.${extra}`)) return;
+      const extra = a.id === "redis" || a.id === "memcached" ? "Sites that use it as a cache fall back to running without one, or stop if they require it." : a.id === "apache" ? "phpMyAdmin and your Apache sites will stop being served." : (a.id === "mariadb" || a.id === "postgresql") ? "Databases stay on disk but nothing can use them until it is reinstalled." : "";
+      if (!await ask(`Uninstall ${a.name}?`, ["Config files and website content are kept, so installing it again brings it back as it was.", extra], `Uninstall ${a.name}`)) return;
       try { const r = await API.sysappUninstall(a.id); watch(r.job, `Uninstalling ${a.name}…`); }
       catch (e) { toast(e.message, "bad"); }
     }
     async function doCtl(a, action) {
-      const r = await withSwitch((sw) => API.sysappControl(a.id, action, sw));
+      const r = await withSwitch((sw, port) => API.sysappControl(a.id, action, sw, port));
       if (r) { toast(`${a.name}: ${action}`, "good"); load(); }
     }
 
@@ -9233,7 +9288,8 @@
         ? [el("button", { class: "btn btn-sm btn-primary", text: "Manage", onclick: () => navigate("dockerapps") })]
         : [el("button", { class: "btn btn-sm btn-primary", text: "Install", title: "Opens the Docker page with this database ready to install", onclick: () => navigate("dockerapps", { arg: `install:${a.id}` }) })];
       return el("div", { class: `card sa-card ${a.installed ? "" : "sa-off"}` }, [
-        el("div", { class: "sa-head" }, [el("h3", { text: a.name }), el("span", { style: "flex:1" }), pill]),
+        el("div", { class: "sa-head" }, [el("h3", { text: a.name }), el("span", { style: "flex:1" }), pill,
+          a.installed ? el("button", { class: "sa-icon-btn", type: "button", title: `Configure ${a.name}`, "aria-label": `Configure ${a.name}`, onclick: () => navigate("dockerapps") }, icon("gear", 17)) : null]),
         el("p", { class: "muted sa-desc", text: a.desc }),
         el("p", { class: "muted sa-facts", html: facts }),
         el("div", { class: "sa-actions" }, btns),
@@ -9264,6 +9320,7 @@
       const facts = [
         a.version ? `Version <b>${esc(a.version)}</b>` : null,
         a.ram_mb != null ? `RAM <b>${a.ram_mb} MB</b>` : `Typical RAM ${esc(a.ram_typical)}`,
+        a.port ? `Port <b>${a.port}</b>` : null,
         a.docroot ? `Web folder <code>${esc(a.docroot)}</code>` : null,
       ].filter(Boolean).join(" · ");
       const configure = server && a.installed ? el("button", { class: "btn btn-sm btn-primary", text: "Configure", onclick: () => navigate(a.view) }) : null;
@@ -9280,6 +9337,7 @@
             a.active ? el("button", { class: "btn btn-sm", text: "Restart", onclick: () => doCtl(a, "restart") })
                      : el("button", { class: "btn btn-sm btn-primary", text: "Start", onclick: () => doCtl(a, "start") }),
             a.active ? el("button", { class: "btn btn-sm btn-ghost", text: "Stop", onclick: () => doCtl(a, "stop") }) : null,
+            a.group === "web" && a.active && a.port ? el("a", { class: "btn btn-sm btn-ghost", href: `http://${location.hostname}${a.port === 80 ? "" : ":" + a.port}/`, target: "_blank", rel: "noopener", text: "Open ↗" }) : null,
             el("button", { class: "btn btn-sm btn-ghost sa-uninstall", text: "Uninstall", onclick: () => doUninstall(a) }),
           ];
       // Round icon buttons in the header: settings (gear) and, for FTP, its accounts.
@@ -9322,7 +9380,7 @@
   // ======================================================================
   //  Software: one system application's configuration (#/sysapps/<id>[:tab])
   // ======================================================================
-  const APP_NAMES = { apache: "Apache", nginx: "Nginx", lighttpd: "Lighttpd", caddy: "Caddy", phpfpm: "PHP-FPM", mariadb: "MariaDB", postgresql: "PostgreSQL", vsftpd: "vsftpd (FTP)" };
+  const APP_NAMES = { apache: "Apache", nginx: "Nginx", lighttpd: "Lighttpd", caddy: "Caddy", phpfpm: "PHP-FPM", mariadb: "MariaDB", postgresql: "PostgreSQL", redis: "Redis", memcached: "Memcached", vsftpd: "vsftpd (FTP)" };
   function viewAppConfig(root, id) {
     $("#view-title").textContent = `${APP_NAMES[id] || id}, configuration`;
     document.title = `${APP_NAMES[id] || id} · AuroraPanel`;
@@ -9699,17 +9757,46 @@
           const d = await API.phpExtensions(ver);
           pane.innerHTML = "";
           const labels = ov.sapi_labels;
-          pane.append(el("h3", { class: "section-title", text: "Popular extensions" }),
-            el("div", { class: "php-ext-grid" }, d.popular.filter((p) => p.installed || p.available).map((p) => el("div", { class: "php-ext" }, [
-              el("div", {}, [el("b", { text: p.ext }), el("div", { class: "dm-hint", text: p.desc })]),
-              p.installed ? pill("installed", "good") : btn("Install", async () => { try { const r = await API.phpExtInstall(ver, p.ext); watchJob(jp, r.job, `Installing ${p.package}`, () => { pane.innerHTML = ""; phpExtensionsTab(pane); }); } catch (e) { toast(e.message, "bad"); } }),
-            ]))));
-          pane.append(el("h3", { class: "section-title", text: "Enable / disable" }),
-            el("p", { class: "dm-hint", text: "Turn loaded extensions on or off per mode. The web server reloads automatically." }),
-            simpleTable(["Extension", ...d.sapis.map((s) => labels[s] || s)], d.modules.map((m) => row(el("code", { text: m.name }),
-              ...d.sapis.map((s) => { const c = el("input", { type: "checkbox", class: "sf-switch" }); c.checked = m.enabled[s];
-                c.onchange = async () => { c.disabled = true; try { await API.phpExtToggle(ver, m.name, s, c.checked); toast(`${m.name} ${c.checked ? "enabled" : "disabled"} (${s})`, "good"); } catch (e) { c.checked = !c.checked; toast(e.message, "bad"); } c.disabled = false; };
-                return c; })))));
+          const SHORT = { apache2: "Apache", fpm: "FPM", cli: "CLI" };
+          const desc = Object.fromEntries(d.popular.map((p) => [p.ext, p.desc]));
+          const toAdd = d.popular.filter((p) => !p.installed && p.available);
+          let q = "", only = "";
+          const find = el("input", { type: "search", class: "pe-find", placeholder: "Find an extension…", oninput: () => { q = find.value.trim().toLowerCase(); draw(); } });
+          const list = el("div", { class: "pe-grid" }), addBox = el("div", { class: "pe-add" }), count = el("span", { class: "muted pe-count" });
+          const isOn = (m) => d.sapis.some((s) => m.enabled[s]);
+          const filt = el("div", { class: "cw-seg cw-seg-sm" });
+          const drawFilt = () => { filt.innerHTML = ""; [["", "All"], ["on", "On"], ["off", "Off"]].forEach(([k, l]) => filt.append(el("button", { type: "button", class: k === only ? "active" : "", text: l, onclick: () => { only = k; drawFilt(); draw(); } }))); };
+          drawFilt();
+          const install = async (p) => { try { const r = await API.phpExtInstall(ver, p.ext); watchJob(jp, r.job, `Installing ${p.package}`, () => { pane.innerHTML = ""; phpExtensionsTab(pane); }); } catch (e) { toast(e.message, "bad"); } };
+          function draw() {
+            const mods = d.modules.filter((m) => (!q || m.name.toLowerCase().includes(q) || (desc[m.name] || "").toLowerCase().includes(q)) && (!only || (only === "on") === isOn(m)));
+            const adds = toAdd.filter((p) => !q || p.ext.toLowerCase().includes(q) || (p.desc || "").toLowerCase().includes(q));
+            count.textContent = `${mods.length} of ${d.modules.length} installed`;
+            addBox.innerHTML = "";
+            if (adds.length && only !== "on") addBox.append(el("div", { class: "pe-add-h" }, [el("b", { text: "Ready to install" }), el("span", { class: "muted", text: "One click adds the extension to this PHP version." })]),
+              el("div", { class: "pe-add-list" }, adds.map((p) => el("button", { type: "button", class: "pe-add-item", title: `Install ${p.package}`, onclick: () => install(p) }, [
+                el("span", { class: "pe-plus", text: "+" }), el("span", { class: "pe-txt" }, [el("b", { text: p.ext }), el("small", { class: "muted", text: p.desc })])]))));
+            list.innerHTML = "";
+            if (!mods.length) list.append(el("p", { class: "empty", text: "Nothing matches" }));
+            mods.forEach((m) => list.append(el("div", { class: `pe-row ${isOn(m) ? "" : "off"}` }, [
+              el("span", { class: "pe-txt" }, [el("code", { raw: true, text: m.name }), desc[m.name] ? el("small", { class: "muted", text: desc[m.name] }) : null]),
+              el("span", { class: "pe-sapis" }, d.sapis.map((s) => {
+                const chip = el("button", { type: "button", class: `pe-chip ${m.enabled[s] ? "on" : ""}`, text: SHORT[s] || s, title: `${labels[s] || s}: ${m.enabled[s] ? "on, click to turn off" : "off, click to turn on"}` });
+                chip.onclick = async () => {
+                  const want = !m.enabled[s];
+                  chip.disabled = true;
+                  try { await API.phpExtToggle(ver, m.name, s, want); m.enabled[s] = want; toast(`${m.name} ${want ? "enabled" : "disabled"} (${s})`, "good"); draw(); }
+                  catch (e) { toast(e.message, "bad"); chip.disabled = false; }
+                };
+                return chip; })),
+            ])));
+          }
+          pane.append(el("div", { class: "pe-bar" }, [find, filt, count, el("span", { class: "grow" }),
+              el("span", { class: "muted pe-legend" }, d.sapis.map((s) => el("span", {}, [el("i", { class: "pe-chip on", text: SHORT[s] || s }), el("span", { text: labels[s] || s })])))]),
+            addBox,
+            el("p", { class: "dm-hint pe-hint", text: "Each extension can be on or off per mode: click a lit label to turn it off there, a dim one to turn it on. The web server reloads automatically." }),
+            list);
+          draw();
         } catch (e) { pane.innerHTML = ""; pane.append(el("p", { class: "empty", text: e.message })); }
       })();
     }
@@ -10446,7 +10533,8 @@
           admin: it.setup_url || it.admin_url || "", setup: !!it.setup_url, version: it.version && it.version !== "latest" ? "v" + it.version : "",
           ok: it.exists !== false && !it.setup_url, state: it.exists === false ? "folder missing" : it.setup_url ? "finish setup" : "ready",
           color: wp ? KIND.wordpress[1] : a.color || KIND.web[1], tile: appTile(a, ""),
-          manage: () => navigate(wp ? "wptoolkit" : "appstore", wp ? {} : { arg: "mine" }), manageLabel: wp ? "Toolkit" : "My apps" };
+          manage: () => { if (!wp) return navigate("appstore", { arg: "mine" }); const t = document.querySelector("#ah-toolkit"); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); else navigate("wptoolkit"); },
+          manageLabel: wp ? "Toolkit" : "My apps" };
       });
       // A container someone stopped on purpose is just "stopped"; one that crashed (non-zero exit), vanished or keeps restarting needs a look.
       const dkTrouble = (c) => c.state === "missing" || c.state === "restarting" || c.state === "dead" || /^Exited \((?!0\))/.test(c.status || "");
@@ -10471,7 +10559,8 @@
           el("div", { class: "ah-stats" }, [
             stat(web.length, web.length === 1 ? "web app" : "web apps", nWp ? `${nWp} of them WordPress` : "from the App Installer", "appstore"),
             stat(docker.length, docker.length === 1 ? "Docker app" : "Docker apps", dockerReady ? `${nDkUp} running` : "Docker not set up yet", "dockerapps"),
-            stat(nWp, nWp === 1 ? "WordPress site" : "WordPress sites", "updates, hardening, staging", "wptoolkit"),
+            el("button", { type: "button", class: "ah-stat", onclick: () => { const t = document.querySelector("#ah-toolkit"); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); else navigate("wordpress"); } },
+              [el("b", { text: String(nWp) }), el("span", { text: nWp === 1 ? "WordPress site" : "WordPress sites" }), el("small", { class: "muted", text: "updates, hardening, staging" })]),
           ]),
         ]),
         el("div", { class: "ah-cta" }, [
@@ -10488,7 +10577,8 @@
         go("apps", "Browse the App Installer", `${catalogN || "Dozens of"} apps: blogs, shops, forums, wikis, clouds and frameworks.`, "appstore", KIND.web[1]),
         go("t_docker", dockerReady ? "Run a Docker app" : "Set up Docker", dockerReady ? `${dkCatalogN || "Many"} ready-made containers: Home Assistant, Vaultwarden, Gitea and more.`
           : "The panel installs Docker for you, then any container is one click away.", "dockerapps", KIND.docker[1]),
-        go("t_wptool", "Manage WordPress", "Updates, security hardening, maintenance mode and staging copies.", "wptoolkit", "#818cf8"),
+        el("button", { type: "button", class: "ah-go", style: "--c:#818cf8", onclick: () => { const t = document.querySelector("#ah-toolkit"); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); else navigate("wptoolkit"); } },
+          [el("span", { class: "ah-go-ico" }, icon("t_wptool", 24)), el("div", {}, [el("b", { text: "Manage WordPress" }), el("span", { text: "Updates, security hardening, maintenance mode and staging copies, further down this page." })])]),
       ]));
 
       // Needs a look: stopped containers, unfinished setups, folders that went missing.
@@ -10532,6 +10622,12 @@
       };
       draw();
       root.append(el("div", { class: "ah-head" }, [el("h3", { class: "ax-h", text: "Installed on this server" }), chips]), grid);
+      // The WordPress Toolkit sits right here, so a WordPress is managed without leaving the overview.
+      if (nWp && opsViews().wptoolkit) {
+        const tk = el("div", { class: "ah-toolkit", id: "ah-toolkit" });
+        root.append(tk);
+        opsViews().wptoolkit(tk, true);
+      }
     });
     state.refreshHandler = load;
     load();

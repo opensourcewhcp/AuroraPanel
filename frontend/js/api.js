@@ -226,6 +226,7 @@ const API = (() => {
     shadowSnapshot: (id) => request("POST", "/api/shadow/snapshot", { id }),
     shadowRestore: (id, path, ts) => request("POST", "/api/shadow/restore", { id, path, ts }),
     shadowForget: (id, path, ts) => request("POST", "/api/shadow/forget", { id, path: path || "", ts: ts == null ? null : ts }),
+    shadowPurge: (id) => request("POST", "/api/shadow/purge", { id }),
     shadowDownloadUrl: (id, path, ts) => `/api/shadow/download?id=${encodeURIComponent(id)}&path=${encodeURIComponent(path)}&ts=${ts}`,
     // Cloud Apps (AWS, Google Cloud, Azure)
     cloud: () => request("GET", "/api/cloud"),
@@ -244,6 +245,7 @@ const API = (() => {
     connectRename: (id, label) => request("POST", `/api/connect/${id}/rename`, { label }),
     connectRemove: (id) => request("DELETE", `/api/connect/${id}`),
     connectBrowse: (id, path) => request("GET", `/api/connect/${id}/browse?path=${encodeURIComponent(path || "")}`),
+    connectMkdir: (id, path, name) => request("POST", `/api/connect/${id}/mkdir`, { path: path || "", name }),
     connectTransfer: (id, direction, local, remote) => request("POST", `/api/connect/${id}/transfer`, { direction, local, remote }),
     secreport: () => request("GET", "/api/secreport"),
     secreportFix: (action) => request("POST", "/api/secreport/fix", { action }),
@@ -476,7 +478,7 @@ const API = (() => {
     phpSet: (version) => request("POST", "/api/php/set", { version }),
     // software: system applications
     sysapps: () => request("GET", "/api/sysapps"),
-    sysappInstall: (id, sw) => request("POST", "/api/sysapps/install", { id, switch: !!sw }),
+    sysappInstall: (id, sw, port) => request("POST", "/api/sysapps/install", { id, switch: !!sw, port: port || null }),
     requires: (ids) => request("GET", `/api/requires?ids=${encodeURIComponent(ids.join(","))}`),
     requireInstall: (id) => request("POST", "/api/requires/install", { id }),
     dnsSecondaries: () => request("GET", "/api/dns/secondaries"),
@@ -540,7 +542,7 @@ const API = (() => {
     mailDavShare: (b) => request("POST", "/api/mail/dav/share", b),
     mailDavUnshare: (b) => request("POST", "/api/mail/dav/unshare", b),
     sysappUninstall: (id) => request("POST", "/api/sysapps/uninstall", { id }),
-    sysappControl: (id, action, sw) => request("POST", "/api/sysapps/control", { id, action, switch: !!sw }),
+    sysappControl: (id, action, sw, port) => request("POST", "/api/sysapps/control", { id, action, switch: !!sw, port: port || null }),
     // preferences
     prefs: () => request("GET", "/api/account/prefs"),
     contactSuggestions: () => request("GET", "/api/account/contact-suggestions"),

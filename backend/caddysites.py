@@ -153,7 +153,7 @@ def _load(path: Path) -> dict | None:
 
 def _probe(s: dict) -> str:
     try:
-        c = http.client.HTTPConnection("127.0.0.1", 80, timeout=4)
+        c = http.client.HTTPConnection("127.0.0.1", nginxsites._ports("caddy")[0], timeout=4)
         c.request("GET", "/", headers={"Host": s["server_name"], "User-Agent": "AuroraPanel check"})
         code = c.getresponse().status
         c.close()
@@ -205,7 +205,7 @@ def create(settings: dict) -> dict:
         _allow_php()
     _apply({_conf(s["server_name"]): text})
     from . import firewall
-    firewall.open_ports("80/tcp", "443/tcp")
+    firewall.open_ports(*(f"{p}/tcp" for p in nginxsites._ports("caddy")))
     return {"ok": True, "site": s, "answer": _probe(s) if _active("caddy") else None}
 
 

@@ -75,6 +75,16 @@ def _apache_unit() -> str:
     return "httpd" if shutil.which("httpd", path=distro.BASE_PATH) else "apache2"
 
 
+def _ports(app: str = "nginx") -> tuple[int, int]:
+    """The http and https ports this server is set to (80 and 443 unless it runs next to another one)."""
+    try:
+        from . import webports
+        p = webports.ports(app)
+        return p["http"], p["https"]
+    except Exception:
+        return 80, 443
+
+
 def php_socket() -> str | None:
     for pattern in _SOCKETS:
         found = sorted(glob.glob(pattern))
@@ -165,14 +175,15 @@ def render(s: dict, socket: str | None = None) -> str:
     names = " ".join([s["server_name"], *s["aliases"]])
     body = _site_body(s, socket)
     out = [HEADER.rstrip(), f"# aurora-site: {json.dumps(s, sort_keys=True)}"]
+    hp, sp = _ports()
     if s["force_https"]:
-        out += ["server {", "    listen 80;", "    listen [::]:80;", f"    server_name {names};", f"    root {s['docroot']};", "    location /.well-known/acme-challenge/ { allow all; }",
-                "    location / { return 301 https://$host$request_uri; }", "}"]
+        out += ["server {", f"    listen {hp};", f"    listen [::]:{hp};", f"    server_name {names};", f"    root {s['docroot']};", "    location /.well-known/acme-challenge/ { allow all; }",
+                "    location / { return 301 https://$host" + ("" if sp == 443 else f":{sp}") + "$request_uri; }", "}"]
     else:
-        out += ["server {", "    listen 80;", "    listen [::]:80;", f"    server_name {names};", *body, "}"]
+        out += ["server {", f"    listen {hp};", f"    listen [::]:{hp};", f"    server_name {names};", *body, "}"]
     if s["https"] != "none":
         crt, key = _cert_paths(s["server_name"], s["https"])
-        out += ["server {", "    listen 443 ssl;", "    listen [::]:443 ssl;", f"    server_name {names};", f"    ssl_certificate {crt.as_posix()};", f"    ssl_certificate_key {key.as_posix()};",
+        out += ["server {", f"    listen {sp} ssl;", f"    listen [::]:{sp} ssl;", f"    server_name {names};", f"    ssl_certificate {crt.as_posix()};", f"    ssl_certificate_key {key.as_posix()};",
                 "    ssl_protocols TLSv1.2 TLSv1.3;", *body, "}"]
     return "\n".join(out) + "\n"
 
@@ -263,7 +274,8 @@ def _other_default_server() -> bool:
 def render_default() -> str:
     """Requests for no particular site: the same /var/www/html folder Apache's built-in site uses, folder sites included."""
     shared = DEFAULT_D.is_dir() and (DEFAULT_D / "php.conf").exists()
-    lines = [HEADER.rstrip(), "server {", "    listen 80 default_server;", "    listen [::]:80 default_server;", "    server_name _aurora_default;", f"    root {WEB_BASE / 'html'};",
+    hp = _ports()[0]
+    lines = [HEADER.rstrip(), "server {", f"    listen {hp} default_server;", f"    listen [::]:{hp} default_server;", "    server_name _aurora_default;", f"    root {WEB_BASE / 'html'};",
              "    location ~ /\\.(?!well-known) { deny all; }"]
     if shared:
         lines.append(f"    include {DEFAULT_D}/*.conf;")
@@ -301,9 +313,9 @@ def _probe(name: str, https: bool = False) -> str:
         if https:
             ctx = ssl.create_default_context()
             ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
-            c = http.client.HTTPSConnection("127.0.0.1", 443, timeout=4, context=ctx)
+            c = http.client.HTTPSConnection("127.0.0.1", _ports()[1], timeout=4, context=ctx)
         else:
-            c = http.client.HTTPConnection("127.0.0.1", 80, timeout=4)
+            c = http.client.HTTPConnection("127.0.0.1", _ports()[0], timeout=4)
         c.request("GET", "/", headers={"Host": name, "User-Agent": "AuroraPanel check"})
         code = c.getresponse().status
         c.close()
@@ -362,7 +374,8 @@ def allow_proxy() -> dict:
 
 def _open_firewall(https: bool) -> None:
     from . import firewall
-    firewall.open_ports("80/tcp", *(["443/tcp"] if https else []))
+    hp, sp = _ports()
+    firewall.open_ports(f"{hp}/tcp", *([f"{sp}/tcp"] if https else []))
 
 
 def create(settings: dict) -> dict:
