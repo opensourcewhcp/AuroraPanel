@@ -40,7 +40,7 @@ site opened by IP address or a mistyped password never locks you out.
 ## Reporting abuse
 
 **Report** prepares an abuse report for the network that owns the IP (its abuse contact from the
-registry), with the evidence from this server's logs — failed logins and web attacks with times.
+registry), with the evidence from this server's logs: failed logins and web attacks with times.
 You see a preview, can change the recipient and add a note, and nothing is sent until you click
 Send. An IP that was already reported is marked as such.
 
@@ -78,3 +78,24 @@ DMARC tells receiving mail servers what to do with mail that claims to be from y
 The wizard asks whether the domain sends email, how sure you are that your own mail passes, where daily reports should go, and how subdomains and alignment should be treated, then shows the record with every tag explained. Saving publishes it in this server's DNS zone when the domain's DNS is served here; otherwise it shows the record to add at your DNS provider. The policy, subdomain policy, percentage, report addresses and alignment can also be set directly under the wizard. How DMARC works explains the whole flow.
 
 Start with p=none and a report address, move to quarantine when the reports show only your own servers, then to reject. A domain that never sends mail can go straight to p=reject.
+
+## How the panel protects itself
+
+- **Turn on Panel HTTPS** (Security page) so your password and session cookie
+  are encrypted on the network. It uses a self-signed certificate (or a Let's
+  Encrypt one you already have) and switches back to HTTP by itself if the
+  browser doesn't reach the new https:// address within 3 minutes.
+- **Put it behind your LAN / VPN.** Reach it from outside through the built-in
+  WireGuard/OpenVPN server rather than forwarding the panel port.
+- Failed logins are throttled per IP (10 per 15 minutes) on top of fail2ban;
+  changing the password or turning on 2FA signs out every other session.
+- A strict Content-Security-Policy is sent with every page, and untrusted text
+  (log lines, usernames from failed logins) is only ever rendered as text.
+- The file manager opens in the web folder and can browse the whole Pi (like the root Terminal);
+  set `AURORA_FILE_ROOT` to confine it to one folder (it then rejects `..`/symlink escapes). It
+  refuses to delete `/`, top-level system folders, home folders and website folders. Service
+  names are validated before being passed to `systemctl`.
+- Sessions are HttpOnly, SameSite=strict cookies signed with a per-install
+  secret that rotates whenever the password changes.
+- Panel users get only what their role allows (deny by default), and every change is recorded in
+  the Activity Log.

@@ -6,6 +6,8 @@ also explains itself, so start there; come here for the details.
 | Guide | What it covers |
 | ----- | -------------- |
 | [Getting started](getting-started.md) | Installing, first login, HTTPS, installing as an app, updating |
+| [Installing and configuring](installing.md) | Supported systems, installer options, environment variables |
+| [Every feature](features.md) | The full feature list, section by section |
 | [Users and roles](users-and-roles.md) | Administrators, viewers and website managers; what each can see and do |
 | [Backups](backups.md) | One-off backups, the Backup Wizard and scheduled, encrypted, off-site backups |
 | [Alerts and the activity log](alerts-and-activity.md) | Email / Telegram / webhook alerts, what is watched, the audit trail |
@@ -19,5 +21,6 @@ also explains itself, so start there; come here for the details.
 | [System updates](updates.md) | Package updates, security-only automatic updates, reboots |
 | [Security](security.md) | WAF, IP Blocker, fail2ban, the IP card, reporting abuse |
 | [Cloud Apps](cloud-apps.md) | AWS, Google Cloud and Azure from the Pi, and Google Drive copies |
+| [Development](development.md) | Running from source, tests, project layout |
 
 Questions, bugs and ideas: the [Raspberry Pi Forums thread](https://forums.raspberrypi.com/viewtopic.php?p=2388892).
