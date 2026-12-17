@@ -378,22 +378,32 @@
 
   // Software → Apache: the plain-http port, one setting for every site Apache serves.
   function apachePortCard() {
-    const box = el("div", { class: "card", style: "margin-bottom:16px" });
+    const box = el("div", { class: "card sf-sec sf-port" });
     (async () => {
       let d; try { d = await API.apachePort(); } catch (e) { return; }
-      const inp = el("input", { type: "number", min: "1", max: "65535", value: String(d.port), class: "mx-narrow" });
-      const save = btn("Apply", async () => {
+      const inp = el("input", { type: "number", min: "1", max: "65535", value: String(d.port) });
+      const apply = async (p) => {
+        save.disabled = true;
+        try { await API.apachePortSet(p); state.httpPort = p; d.port = p; toast(`Apache now listens on port ${p}`, "good"); }
+        catch (e) { toast(e.message, "bad"); } finally { save.disabled = false; }
+      };
+      const save = btn("Apply", () => {
         const p = parseInt(inp.value, 10);
         if (!p) return toast("Enter a port", "bad");
-        if (!confirmInline(`Move Apache to port ${p}? Every site and tool Apache serves then answers on ${p === 80 ? "the normal address" : `http://${location.hostname}:${p}/`}, and Apache restarts.`)) return;
-        save.disabled = true;
-        try { await API.apachePortSet(p); state.httpPort = p; toast(`Apache now listens on port ${p}`, "good"); }
-        catch (e) { toast(e.message, "bad"); } finally { save.disabled = false; }
+        if (p === d.port) return toast("Nothing changed", "good");
+        openModal(`Move Apache to port ${p}?`, el("div", { class: "sa-ask" }, [
+          el("p", { text: `Every site and tool Apache serves then answers on ${p === 80 ? "the normal address" : `http://${location.hostname}:${p}/`}.` }),
+          el("p", { class: "muted", text: "Apache restarts, which takes a few seconds." })]),
+          [el("button", { class: "btn btn-primary", text: "Move and restart", onclick: () => { closeModal(); apply(p); } })]);
       }, "btn-primary");
-      box.append(el("h3", { text: "HTTP port" }),
-        el("p", { class: "muted", text: `Apache serves every site in this panel on this port, normally 80. Change it only if another web server has to keep port 80; sites and tools then need the port in their address, for example http://${location.hostname}:8081/.` }),
-        d.conflict ? el("p", { class: "dm-hint", text: `${d.conflict.other} is on port ${d.conflict.port} right now, so Apache can't start there. ${d.conflict.suggested} is free.` }) : null,
-        el("div", { class: "toolbar" }, [el("span", { class: "muted", text: "Port" }), inp, save]));
+      box.append(...[el("h3", { text: "HTTP port" }),
+        el("div", { class: "sf-port-row" }, [
+          el("label", { class: "sf-field" }, [el("span", { class: "sf-label" }, el("span", { text: "Port" })), el("div", { class: "sf-port-ctl" }, [inp, save])]),
+          el("div", { class: "sf-port-txt" }, [
+            el("p", { class: "dm-hint", text: `Apache serves every site in this panel on this port, normally 80. Change it only if another web server has to keep port 80; sites and tools then need the port in their address, for example http://${location.hostname}:8081/.` }),
+            d.conflict ? el("p", { class: "dm-hint", text: `${d.conflict.other} is on port ${d.conflict.port} right now, so Apache can't start there. ${d.conflict.suggested} is free.` }) : null,
+          ]),
+        ])].filter(Boolean));
     })();
     return box;
   }
@@ -6668,7 +6678,7 @@
       const sub = fPath.value.trim().replace(/^\/+|\/+$/g, "") || fName.value.trim().toLowerCase();
       return `${wkind === "html" ? base : parent()}/${sub}`;
     };
-    API.folderSites().then((r) => { if (r.base) base = r.base; drawWhere(); }).catch(() => drawWhere());
+    API.folderSites().then((r) => { if (r.base) base = r.base; drawWhere(); if (rootTouched) drawRoot(); else fillRoot(); }).catch(() => drawWhere());
     fName.addEventListener("input", syncPath);
     fPath.addEventListener("input", () => { pathTouched = !!fPath.value.trim(); });
     drawWhere();
@@ -6676,7 +6686,11 @@
     domainBox.classList.add("nd-form");
     domainBox.innerHTML = `
       <label class="cw-lbl" id="nd-lbl">Domain<input id="nd-name" type="text" placeholder="example.com" autocomplete="off" /></label>
-      <label class="cw-lbl">Document root<input id="nd-root" type="text" placeholder="/var/www/example.com" /></label>
+      <div class="cw-lbl">Document root
+        <div class="cw-seg cw-seg-sm nf-where" id="nd-where"></div>
+        <input id="nd-root" type="text" placeholder="/var/www/example.com" aria-label="Document root" autocomplete="off" spellcheck="false" />
+        <p class="muted nf-hint" id="nd-root-hint"></p>
+      </div>
       <div class="nd-checks">
         <label class="dm-check"><input id="nd-www" type="checkbox" checked /> Also answer on <b id="nd-www-l">www.example.com</b></label>
         <label class="dm-check"><input id="nd-ssl" type="checkbox" /> Create a self-signed certificate &amp; force HTTPS <span class="muted" id="nd-ssl-hint">(switch to Let's Encrypt later)</span></label>
@@ -6685,20 +6699,46 @@
       <p class="muted" id="nd-hint-dom" style="font-size:12px">Local names like <code>mysite.test</code> work too, you'll get the hosts-file line to add on your computer.</p>
       <p class="muted" id="nd-hint-ip" hidden style="font-size:12px">The site answers on <code>http://&lt;ip&gt;/</code>. For this Pi's own address (<code>${esc(location.hostname)}</code>), which Apache's built-in site already uses, enter a folder such as <code>/var/www/html/mysite</code> and it's served at <code>http://${esc(location.hostname)}/mysite/</code>, or use <b>Local</b>.</p>`;
     const name = $("#nd-name", domainBox), rootIn = $("#nd-root", domainBox);
-    // The document root fills itself in from the name until it's edited by hand.
-    let rootTouched = false;
-    rootIn.addEventListener("input", () => { rootTouched = !!rootIn.value.trim(); });
+    // Where the site's folder goes: next to the other sites (www), inside the web root (html), or any folder.
+    // The path fills itself in from the name until it's edited by hand.
+    const dWhere = $("#nd-where", domainBox), dHint = $("#nd-root-hint", domainBox);
+    let dkind = "www", rootTouched = false;
+    const dName = () => name.value.trim().toLowerCase();
+    const dOwn = () => dName() === location.hostname.toLowerCase();
+    const dPath = (n) => `${dkind === "html" ? base : parent()}/${n}`;
+    const D_HINT = {
+      www: () => `A folder of its own in ${parent()}, next to the other sites.`,
+      html: () => `Inside the web root, so the files also open at http://${location.hostname}${httpPortSuffix()}/${(rootIn.value.startsWith(base + "/") && rootIn.value.slice(base.length + 1).replace(/\/+$/, "")) || dName() || "example.com"}/.`,
+      custom: () => "Any folder on this server. It's created if missing.",
+    };
+    const drawRoot = () => {
+      dWhere.innerHTML = "";
+      [["www", [parent() + "/…"]], ["html", [parent() + "/", el("b", { text: leaf() }), "/…"]], ["custom", ["Pick a folder"]]].forEach(([k, label]) =>
+        dWhere.append(el("button", { type: "button", class: k === dkind ? "active" : "", "aria-pressed": String(k === dkind), onclick: () => { dkind = k; rootTouched = k === "custom"; if (k === "custom") rootIn.value = ""; fillRoot(); rootIn.focus(); } }, label)));
+      dWhere.hidden = dHint.hidden = dOwn();
+      rootIn.placeholder = dOwn() ? `${base}/mysite` : dkind === "custom" ? `/srv/sites/${dName() || "example.com"}` : dPath(dName() || "example.com");
+      dHint.textContent = D_HINT[dkind]();
+    };
+    const fillRoot = () => {
+      if (dOwn()) rootIn.value = `${base}/`;
+      else if (dkind !== "custom") rootIn.value = dName() ? dPath(dName()) : "";
+      drawRoot();
+    };
+    rootIn.addEventListener("input", () => {
+      const v = rootIn.value.trim();
+      dkind = !v ? "www" : v.startsWith(base + "/") ? "html" : v.startsWith(parent() + "/") ? "www" : "custom";
+      rootTouched = !!v;
+      drawRoot();
+    });
     name.addEventListener("input", () => {
       const n = name.value.trim().toLowerCase() || "example.com";
-      rootIn.placeholder = `/var/www/${n}`;
       // The Pi's own address is the built-in site, so a folder under its web root becomes http://<ip>/<name>.
-      const own = n === location.hostname.toLowerCase();
-      if (own) rootIn.placeholder = "/var/www/html/mysite";
-      if (!rootTouched) rootIn.value = !name.value.trim() ? "" : own ? "/var/www/html/" : `/var/www/${n}`;
+      if (rootTouched) drawRoot(); else fillRoot();
       $("#nd-www-l", f).textContent = n.startsWith("www.") ? n.slice(4) : "www." + n;
       const ip = isIp(n);
       ["#nd-www", "#nd-zone"].forEach((id) => { const c = $(id, f); c.disabled = ip; if (ip) c.checked = false; c.parentElement.classList.toggle("dm-dim", ip); });
     });
+    drawRoot();
     const go = el("button", { class: "btn btn-primary", text: "Create domain", onclick: async () => {
       if (!folderBox.hidden) {
         const n = fName.value.trim().toLowerCase().replace(/^\/+|\/+$/g, "");
@@ -6714,6 +6754,7 @@
       }
       const n = name.value.trim().toLowerCase();
       if (!n) return toast("Enter a domain", "bad");
+      if (dkind === "custom" && !rootIn.value.trim()) return toast("Enter the folder for the site", "bad");
       const ssl = $("#nd-ssl", f).checked;
       const settings = { server_name: n, docroot: rootIn.value.trim(), aliases: $("#nd-www", f).checked && !isIp(n) ? [n.startsWith("www.") ? n.slice(4) : "www." + n] : [],
         ssl: ssl ? "selfsigned" : "none", force_https: ssl };
@@ -9648,7 +9689,7 @@
           ]);
           Object.defineProperty(inp, "value", { get: () => inp.firstChild.value });
         } else if (f.type === "int" || f.type === "port") {
-          inp = el("input", { type: "number", value: v == null ? "" : v, min: f.min ?? (f.type === "port" ? 1 : null), max: f.max ?? (f.type === "port" ? 65535 : null) });
+          inp = el("input", { type: "number", value: v == null ? "" : v, min: f.min ?? (f.type === "port" ? 1 : null), max: f.max ?? (f.type === "port" ? 65535 : null), placeholder: f.placeholder || "" });
         } else if (f.type === "password") {
           inp = el("input", { type: "password", value: "", placeholder: v ? "(set, leave empty to keep)" : "", autocomplete: "new-password" });
         } else if (f.type === "textarea") {
@@ -9659,9 +9700,16 @@
         inputs[f.key] = { inp, f };
         const tag = overridden.has(f.key) ? el("button", { type: "button", class: "sf-reset", title: "Back to the default", text: "custom · reset", onclick: (e) => {
           reset.add(f.key); e.target.textContent = "will reset"; e.target.disabled = true; } }) : null;
+        // A switch sits in a box the height of a text field, so every control in a row lines up.
+        let control = inp;
+        if (f.type === "bool") {
+          const st = el("span", { class: "sf-state" }, el("span", { text: inp.checked ? "On" : "Off" }));
+          inp.addEventListener("change", () => st.replaceChildren(el("span", { text: inp.checked ? "On" : "Off" })));
+          control = el("span", { class: "sf-toggle" }, [inp, st]);
+        }
         const field = el("label", { class: `sf-field ${f.type === "bool" ? "sf-bool" : ""}` }, [
           el("span", { class: "sf-label" }, [el("span", { text: f.label }), tag]),
-          inp,
+          control,
           f.help ? el("small", { class: "dm-hint", text: f.help }) : null,
         ]);
         if (f.show_if) conditional.push([field, f.show_if]);

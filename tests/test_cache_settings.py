@@ -60,3 +60,27 @@ def test_both_are_registered_with_a_form(conf):
     for app in ("redis", "memcached"):
         i = appconfig.info(app)
         assert i["has_settings"] is True and i["files"] == [str(conf[app])]
+
+
+def test_apache_extra_settings_render_only_when_switched_on(tmp_path, monkeypatch):
+    tuning = tmp_path / "zz-aurora-tuning.conf"
+    monkeypatch.setattr(appconfig, "APACHE_TUNING", tuning)
+    monkeypatch.setattr(appconfig, "_apache_scan", lambda: {})
+    monkeypatch.setattr(appconfig, "_run", lambda *a, **k: None)
+    monkeypatch.setattr(appconfig, "_active", lambda unit: False)
+    monkeypatch.setattr(appconfig.subprocess, "run", lambda *a, **k: appconfig.subprocess.CompletedProcess(a, 0, "", ""))
+    v = appconfig.apache_settings()["values"]
+    assert v["hide_dotfiles"] == "Off" and v["hsts"] == "Off" and v["static_cache"] == "Off" and v["MaxRequestWorkers"] == "" and v["LogLevel"] == "warn"
+    appconfig.apache_save({"Timeout": "60"})
+    text = tuning.read_text()
+    assert "MaxRequestWorkers" not in text and "aurora-hide-dotfiles" not in text and "Strict-Transport" not in text and "ExpiresActive" not in text
+    assert "LimitRequestFieldSize 8190\n" in text and "LogLevel warn\n" in text and "HostnameLookups Off\n" in text
+    appconfig.apache_save({"hide_dotfiles": "On", "hsts": "On", "static_cache": "On", "MaxRequestWorkers": "40", "LogLevel": "info", "LimitRequestFieldSize": "16384"})
+    text = tuning.read_text()
+    assert '<DirectoryMatch "/\\.(git|svn|hg)(/|$)">' in text and '<FilesMatch "^\\.(env|env\\..*|gitignore|gitattributes|gitmodules|htpasswd|DS_Store)$">' in text
+    assert 'Strict-Transport-Security "max-age=31536000" env=HTTPS' in text and 'ExpiresByType text/css "access plus 1 week"' in text
+    assert "MaxRequestWorkers 40\n" in text and "LogLevel info\n" in text and "LimitRequestFieldSize 16384\n" in text
+    with pytest.raises(appconfig.AppConfigError):
+        appconfig.apache_save({"MaxRequestWorkers": "9000"})
+    with pytest.raises(appconfig.AppConfigError, match="invalid choice"):
+        appconfig.apache_save({"LogLevel": "loud"})

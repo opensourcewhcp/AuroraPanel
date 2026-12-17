@@ -1258,9 +1258,23 @@ pre.log { background: rgba(0,0,0,0.35); border: 1px solid var(--stroke); border-
 .sf-sec h3 { margin: 0 0 12px; }
 .sf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px 18px; }
 .sf-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-dim); min-width: 0; }
-.sf-field.sf-bool { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
-.sf-field.sf-bool .sf-label { order: 2; flex: 1; }
-.sf-field.sf-bool small { order: 3; flex-basis: 100%; }
+.sf { display: grid; gap: 14px; }
+.sf > .sf-sec, .sf-sec.sf-port { margin: 0; }
+.sf-sec.sf-port { margin-bottom: 14px; }
+.sf-grid { align-items: start; }
+.sf-field > input, .sf-field > select, .sf-field .sf-combo input, .sf-toggle, .sf-port-ctl input { height: 42px; box-sizing: border-box; }
+.sf-field > input, .sf-field > select { width: 100%; }
+.sf-field small { line-height: 1.45; }
+.sf-toggle { display: flex; align-items: center; gap: 10px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--stroke); background: var(--w40, rgba(255,255,255,.03)); cursor: pointer; transition: border-color .15s; }
+.sf-toggle:hover { border-color: var(--stroke-strong); }
+.sf-state { font-size: 13px; color: var(--text-dim); }
+.sf-port-row { display: grid; grid-template-columns: minmax(220px, 250px) minmax(0, 1fr); gap: 18px; align-items: start; }
+.sf-port-ctl { display: flex; gap: 8px; align-items: center; }
+.sf-port-ctl input { flex: 1; min-width: 0; }
+.sf-port-ctl .btn { height: 42px; padding: 0 16px; }
+.sf-port-txt { padding-top: 25px; }
+.sf-port-txt p { margin: 0 0 6px; max-width: 900px; }
+@media (max-width: 720px) { .sf-port-row { grid-template-columns: 1fr; } .sf-port-txt { padding-top: 0; } }
 .sf-label { display: flex; align-items: center; gap: 8px; color: var(--text); font-weight: 600; }
 .sf-reset { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent-2); cursor: pointer; }
 .sf-reset:disabled { opacity: .6; cursor: default; }

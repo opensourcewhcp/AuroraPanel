@@ -115,6 +115,10 @@ APACHE_SCHEMA = [
         {"key": "tls_modern", "label": "Modern TLS only", "type": "bool",
          "help": "TLS 1.2 and 1.3 with strong cipher suites only (Mozilla's intermediate list): no CBC / SHA-1 suites that scanners call weak. "
                  "Works with every browser and phone from the last ten years."},
+        {"key": "hide_dotfiles", "label": "Block hidden files", "type": "bool",
+         "help": "Nobody can download .env, .git, .svn, .htpasswd and similar files that sit in a site's folder by mistake."},
+        {"key": "hsts", "label": "Always use HTTPS (HSTS)", "type": "bool",
+         "help": "Tells browsers to come back over HTTPS only, for one year. Turn on only when every site here has a working certificate."},
         {"key": "ServerAdmin", "label": "Admin e-mail", "type": "text", "placeholder": "webmaster@localhost"},
     ]},
     {"title": "Connections & limits", "fields": [
@@ -124,6 +128,20 @@ APACHE_SCHEMA = [
         {"key": "KeepAliveTimeout", "label": "Keep-alive timeout (s)", "type": "int", "min": 1, "max": 300},
         {"key": "LimitRequestBody_mb", "label": "Max request body (MB)", "type": "int", "min": 0, "max": 102400,
          "help": "Largest upload/POST Apache accepts. 0 = unlimited. PHP has its own limit (PHP Settings)."},
+        {"key": "LimitRequestFieldSize", "label": "Max header size (bytes)", "type": "int", "min": 1024, "max": 65536,
+         "help": "Raise it when logins fail with \"400 Bad Request\" because of large cookies. Default 8190."},
+        {"key": "LimitRequestLine", "label": "Max address length (bytes)", "type": "int", "min": 1024, "max": 65536,
+         "help": "Longest URL with its query string. Default 8190."},
+        {"key": "MaxRequestWorkers", "label": "Requests served at once", "type": "int", "min": 5, "max": 256, "placeholder": "Apache's default",
+         "help": "How many visitors Apache answers at the same moment. Empty leaves Apache's own value. Each one takes memory, so keep it modest on a small board."},
+    ]},
+    {"title": "Speed & logging", "fields": [
+        {"key": "static_cache", "label": "Browser caching for static files", "type": "bool",
+         "help": "Images, fonts, CSS and JavaScript are kept by the visitor's browser (a month for images and fonts, a week for CSS and JavaScript), so pages load faster the second time."},
+        {"key": "HostnameLookups", "label": "Look up visitor host names", "type": "bool",
+         "help": "Writes names instead of IP addresses to the logs. Slows every request, so it is normally off."},
+        {"key": "LogLevel", "label": "Error log detail", "type": "select",
+         "options": [["error", "Errors only"], ["warn", "Warnings (normal)"], ["notice", "Notices"], ["info", "Info"], ["debug", "Debug (very detailed)"]]},
     ]},
 ]
 # Mozilla "intermediate" TLS 1.2 suites (TLS 1.3 suites are always on)
@@ -183,7 +201,8 @@ def apache_harden() -> dict:
 
 
 _APACHE_DIRECTIVES = ["ServerTokens", "ServerSignature", "TraceEnable", "ServerAdmin", "Timeout", "KeepAlive",
-                      "MaxKeepAliveRequests", "KeepAliveTimeout", "LimitRequestBody"]
+                      "MaxKeepAliveRequests", "KeepAliveTimeout", "LimitRequestBody", "LimitRequestFieldSize", "LimitRequestLine",
+                      "MaxRequestWorkers", "HostnameLookups", "LogLevel"]
 APACHE_PROTECTED = {"authz_core", "authz_host", "dir", "mime", "alias", "env", "setenvif", "filter", "deflate",
                     "reqtimeout", "status", "autoindex", "negotiation", "access_compat", "authn_core", "authn_file",
                     "auth_basic", "authz_user"}
@@ -230,6 +249,13 @@ def apache_settings() -> dict:
         "LimitRequestBody_mb": str(int(v.get("LimitRequestBody", "0") or 0) // 1048576),
         "security_headers": "On" if "aurora-security-headers" in t else "Off",
         "tls_modern": "On" if "aurora-tls-modern" in t else "Off",
+        "hide_dotfiles": "On" if "aurora-hide-dotfiles" in t else "Off",
+        "hsts": "On" if "aurora-hsts" in t else "Off",
+        "static_cache": "On" if "aurora-static-cache" in t else "Off",
+        "LimitRequestFieldSize": v.get("LimitRequestFieldSize", "8190"), "LimitRequestLine": v.get("LimitRequestLine", "8190"),
+        "MaxRequestWorkers": v.get("MaxRequestWorkers", "") if "MaxRequestWorkers" in t else "",
+        "HostnameLookups": "On" if v.get("HostnameLookups", "Off").lower() in ("on", "double") else "Off",
+        "LogLevel": v.get("LogLevel", "warn"),
     }
     return {"schema": APACHE_SCHEMA, "values": values, "bool_values": ["On", "Off"]}
 
@@ -248,7 +274,7 @@ def apache_save(changes: dict) -> dict:
                 raise AppConfigError(f"{f['label']}: invalid choice")
             new[k] = val
         elif f["type"] == "int":
-            new[k] = _num(val, f["label"], f.get("min", 0), f.get("max", 1 << 40))
+            new[k] = "" if k == "MaxRequestWorkers" and str(val).strip() == "" else _num(val, f["label"], f.get("min", 0), f.get("max", 1 << 40))
         else:
             val = _clean_line(val, f["label"])
             if k == "ServerAdmin" and val and not re.match(r"^[^@\s]+@[^@\s]+$", val):
@@ -258,9 +284,29 @@ def apache_save(changes: dict) -> dict:
              f"ServerTokens {new['ServerTokens']}", f"ServerSignature {new['ServerSignature']}",
              f"TraceEnable {new['TraceEnable']}", f"Timeout {new['Timeout']}", f"KeepAlive {new['KeepAlive']}",
              f"MaxKeepAliveRequests {new['MaxKeepAliveRequests']}", f"KeepAliveTimeout {new['KeepAliveTimeout']}",
-             f"LimitRequestBody {int(new['LimitRequestBody_mb']) * 1048576}"]
+             f"LimitRequestBody {int(new['LimitRequestBody_mb']) * 1048576}",
+             f"LimitRequestFieldSize {new['LimitRequestFieldSize']}", f"LimitRequestLine {new['LimitRequestLine']}",
+             f"HostnameLookups {new['HostnameLookups']}", f"LogLevel {new['LogLevel']}"]
+    if new.get("MaxRequestWorkers"):
+        lines.append(f"MaxRequestWorkers {new['MaxRequestWorkers']}")
     if new.get("ServerAdmin"):
         lines.append(f"ServerAdmin {new['ServerAdmin']}")
+    if new["hide_dotfiles"] == "On":
+        lines += ["# aurora-hide-dotfiles", '<DirectoryMatch "/\\.(git|svn|hg)(/|$)">', "    Require all denied", "</DirectoryMatch>",
+                  '<FilesMatch "^\\.(env|env\\..*|gitignore|gitattributes|gitmodules|htpasswd|DS_Store)$">', "    Require all denied", "</FilesMatch>"]
+    if new["hsts"] == "On":
+        if not Path("/etc/apache2/mods-enabled/headers.load").exists():
+            _run(["a2enmod", "-q", "headers"])
+        lines += ["# aurora-hsts", "<IfModule mod_headers.c>",
+                  '    Header always set Strict-Transport-Security "max-age=31536000" env=HTTPS', "</IfModule>"]
+    if new["static_cache"] == "On":
+        if not Path("/etc/apache2/mods-enabled/expires.load").exists():
+            _run(["a2enmod", "-q", "expires"])
+        lines += ["# aurora-static-cache", "<IfModule mod_expires.c>", "    ExpiresActive On",
+                  *[f'    ExpiresByType {t} "access plus 1 month"' for t in ("image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "image/svg+xml",
+                                                                         "image/x-icon", "font/woff", "font/woff2", "font/ttf")],
+                  *[f'    ExpiresByType {t} "access plus 1 week"' for t in ("text/css", "application/javascript", "text/javascript")],
+                  "</IfModule>"]
     if new["security_headers"] == "On":
         if not Path("/etc/apache2/mods-enabled/headers.load").exists():
             _run(["a2enmod", "-q", "headers"])

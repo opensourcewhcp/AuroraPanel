@@ -100,7 +100,7 @@ def test_api_tokens_are_shown_once_and_stored_hashed():
     assert set(lst) == {"id", "name", "prefix", "created", "allow_from", "expires", "last_used", "last_ip", "level", "expired"}
     assert lst["prefix"] == made["token"][:12] and lst["level"] == "read" and "hash" not in lst
     assert apitokens.verify(made["token"]) == "backup script"
-    assert apitokens.verify(made["token"][:-1] + "X") is None and apitokens.verify("") is None
+    assert apitokens.verify(made["token"][:-1] + ("Y" if made["token"].endswith("X") else "X")) is None and apitokens.verify("") is None
     assert apitokens.revoke(made["id"]) == {"ok": True}
     assert apitokens.verify(made["token"]) is None
     with pytest.raises(apitokens.APITokenError):

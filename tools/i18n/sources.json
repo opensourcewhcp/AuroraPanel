@@ -1082,6 +1082,9 @@
 "A folder of its own in {0}, next to the other sites, linked in with an Apache Alias.": [
 "frontend/js/app.js"
 ],
+"A folder of its own in {0}, next to the other sites.": [
+"frontend/js/app.js"
+],
 "A folder on this Pi's address, no domain needed": [
 "frontend/js/app.js"
 ],
@@ -1861,6 +1864,9 @@
 "Always protected, whatever is on the lists:": [
 "frontend/js/app.js"
 ],
+"Always use HTTPS (HSTS)": [
+"backend/appconfig.py"
+],
 "Always www": [
 "frontend/js/app.js"
 ],
@@ -2008,6 +2014,9 @@
 "frontend/js/app.js"
 ],
 "Any folder on this Pi: an existing one is used as it is, a new one gets a starter page. It's linked in with an Apache Alias.": [
+"frontend/js/app.js"
+],
+"Any folder on this server. It's created if missing.": [
 "frontend/js/app.js"
 ],
 "Any folder on this server: an existing one is used as it is, a new one gets a starter page. It's linked in with an Apache Alias.": [
@@ -2160,6 +2169,9 @@
 ],
 "Apache rejected the webmail settings:\n{0}": [
 "backend/mail.py"
+],
+"Apache restarts, which takes a few seconds.": [
+"frontend/js/app.js"
 ],
 "Apache serves every site in this panel on this port, normally 80. Change it only if another web server has to keep port 80; sites and tools then need the port in their address, for example http://{0}:8081/.": [
 "frontend/js/app.js"
@@ -2853,6 +2865,9 @@
 "frontend/js/extras.js",
 "frontend/js/nginx.js"
 ],
+"Block hidden files": [
+"backend/appconfig.py"
+],
 "Blocked": [
 "frontend/js/ops.js"
 ],
@@ -2924,6 +2939,9 @@
 ],
 "Browser caching": [
 "frontend/js/app.js"
+],
+"Browser caching for static files": [
+"backend/appconfig.py"
 ],
 "Browsers": [
 "frontend/js/extras.js"
@@ -5919,6 +5937,9 @@
 "frontend/index.html",
 "frontend/js/app.js"
 ],
+"Error log detail": [
+"backend/appconfig.py"
+],
 "Error pages in this folder": [
 "frontend/js/app.js"
 ],
@@ -6051,6 +6072,9 @@
 ],
 "Every server on one page: see which one needs attention and act on all of them at once.": [
 "frontend/js/ops.js"
+],
+"Every site and tool Apache serves then answers on {0}.": [
+"frontend/js/app.js"
 ],
 "Every site is isolated": [
 "frontend/js/ops.js"
@@ -7540,6 +7564,9 @@
 "How many PHP workers run. Each uses ~20–40 MB on a server — size max children to your RAM.": [
 "backend/appconfig.py"
 ],
+"How many visitors Apache answers at the same moment. Empty leaves Apache's own value. Each one takes memory, so keep it modest on a small board.": [
+"backend/appconfig.py"
+],
 "How much data your websites, mail and FTP send and receive, and all traffic through the network card, over the last day, week, month and year. History is kept even after logs are rotated.": [
 "frontend/js/extras.js"
 ],
@@ -7699,6 +7726,9 @@
 "Images ({0})": [
 "frontend/js/ops.js"
 ],
+"Images, fonts, CSS and JavaScript are kept by the visitor's browser (a month for images and fonts, a week for CSS and JavaScript), so pages load faster the second time.": [
+"backend/appconfig.py"
+],
 "Import": [
 "frontend/js/extras.js",
 "frontend/js/ops.js"
@@ -7817,6 +7847,9 @@
 "frontend/js/mail.js"
 ],
 "Inside the web root, Apache serves it as it is. The simplest choice.": [
+"frontend/js/app.js"
+],
+"Inside the web root, so the files also open at http://{0}{1}/{2}/.": [
 "frontend/js/app.js"
 ],
 "Inspects every request, enforces the ban list ({0}), watches knocks": [
@@ -9003,6 +9036,9 @@
 "Longer bans for repeat offenders": [
 "frontend/js/app.js"
 ],
+"Longest URL with its query string. Default 8190.": [
+"backend/appconfig.py"
+],
 "Longest ban": [
 "frontend/js/app.js"
 ],
@@ -9012,6 +9048,9 @@
 "Look up the registry record": [
 "frontend/js/app.js",
 "frontend/js/extras.js"
+],
+"Look up visitor host names": [
+"backend/appconfig.py"
 ],
 "Looking around the network…": [
 "frontend/js/app.js"
@@ -9382,11 +9421,17 @@
 "Max POST size ({0}) must be at least the max upload size ({1}) — otherwise uploads that size fail.": [
 "backend/phpsettings.py"
 ],
+"Max address length (bytes)": [
+"backend/appconfig.py"
+],
 "Max connections": [
 "backend/appconfig.py"
 ],
 "Max connections per IP": [
 "backend/ftp.py"
+],
+"Max header size (bytes)": [
+"backend/appconfig.py"
 ],
 "Max idle workers (dynamic)": [
 "backend/appconfig.py"
@@ -9609,7 +9654,10 @@
 "Move": [
 "frontend/js/app.js"
 ],
-"Move Apache to port {0}? Every site and tool Apache serves then answers on {1}, and Apache restarts.": [
+"Move Apache to port {0}?": [
+"frontend/js/app.js"
+],
+"Move and restart": [
 "frontend/js/app.js"
 ],
 "Move from cPanel": [
@@ -10582,6 +10630,9 @@
 "No {0} yet": [
 "frontend/js/app.js",
 "frontend/js/cloud.js"
+],
+"Nobody can download .env, .git, .svn, .htpasswd and similar files that sit in a site's folder by mistake.": [
+"backend/appconfig.py"
 ],
 "Nobody has visited this site yet.": [
 "frontend/js/extras.js"
@@ -12833,6 +12884,9 @@
 "Raise for big imports (e.g. 64M).": [
 "backend/appconfig.py"
 ],
+"Raise it when logins fail with \"400 Bad Request\" because of large cookies. Default 8190.": [
+"backend/appconfig.py"
+],
 "Raise to 128 if Nginx complains about long domain names.": [
 "backend/appconfig.py"
 ],
@@ -13588,6 +13642,9 @@
 "frontend/js/extras.js"
 ],
 "Requests per keep-alive connection": [
+"backend/appconfig.py"
+],
+"Requests served at once": [
 "backend/appconfig.py"
 ],
 "Requests the panel's own test run made (user tester, address testclient).": [
@@ -15340,6 +15397,9 @@
 "Spanish": [
 "frontend/js/app.js"
 ],
+"Speed & logging": [
+"backend/appconfig.py"
+],
 "Split, only home network via VPN": [
 "frontend/js/app.js"
 ],
@@ -15766,6 +15826,9 @@
 ],
 "Tell browsers what a file type is when the server doesn't know it (AddType in .htaccess): new formats, custom extensions.": [
 "frontend/js/app.js"
+],
+"Tells browsers to come back over HTTPS only, for one year. Turn on only when every site here has a working certificate.": [
+"backend/appconfig.py"
 ],
 "Tells receivers what to do when SPF/DKIM fail, required by Gmail and Yahoo for bulk senders.": [
 "frontend/js/mail.js"
@@ -18863,6 +18926,9 @@
 "Write the SPF or DKIM record this server's mail needs into its DNS zone (replacing an old one).": [
 "backend/secreport.py"
 ],
+"Writes names instead of IP addresses to the logs. Slows every request, so it is normally off.": [
+"backend/appconfig.py"
+],
 "Writing {0} failed: {1}": [
 "backend/backups.py"
 ],
@@ -19806,6 +19872,7 @@
 "frontend/js/ops.js"
 ],
 "example.com": [
+"frontend/js/app.js",
 "frontend/js/mail.js"
 ],
 "example.com www.example.com": [
