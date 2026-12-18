@@ -59,7 +59,7 @@ def test_fedora_packages_are_unchanged(monkeypatch):
 def test_dovecot_repository_is_x86_64_only(monkeypatch):
     _system(monkeypatch, ALMA.format("9.8"), arch="aarch64")
     assert fc.external_repo("dovecot") is None
-    assert fc.rpms_for("dovecot-sieve") == ["dovecot-pigeonhole"]  # the system's 2.3, which the mail page refuses with a reason
+    assert fc.rpms_for("dovecot-sieve") == ["dovecot-pigeonhole"]  # the system's 2.3, which the mail server is then written for
     assert fc.external_repo("docker-ce")["baseurl"].endswith("/linux/centos/9/aarch64/stable")
 
 

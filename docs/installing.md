@@ -9,6 +9,10 @@ Ubuntu or Debian server or VPS with systemd, under any user name. On 64-bit syst
 Python 3.15 in `/opt/aurora` and leaves the system's Python alone. On 32-bit systems, or if it can't download it, the panel
 uses the system's Python 3.11 or newer.
 
+**Email** installs on all of them. Where Dovecot publishes its own packages (Debian 12 and 13, Ubuntu 24.04 and 26.04, on
+x86_64) the panel adds Dovecot's repository and installs the newest release. Everywhere else, a Raspberry Pi and Ubuntu
+22.04 included, it uses the system's own Dovecot, 2.3 or 2.4.
+
 **Fedora Server** (tested on Fedora 45 with SELinux enforcing and firewalld): the panel, websites, PHP, MariaDB,
 PostgreSQL, WordPress, the WAF, DNS, FTP, Docker, fail2ban, WireGuard and email work. Fedora has no Rspamd package, so
 email uses SpamAssassin for spam filtering and OpenDKIM for signing, and greylisting isn't available. Only one PHP
@@ -16,8 +20,8 @@ version can be installed at a time.
 
 **Red Hat family** (RHEL, AlmaLinux, Rocky Linux and CentOS Stream, versions 9 and 10): works the same way as Fedora.
 The installer turns on EPEL and CRB. Docker comes from
-Docker's repository and Dovecot 2.4 from Dovecot's, added when you install them. Dovecot only publishes x86_64 packages, so
-email needs x86_64. Version 10 has no packages for ModSecurity on Nginx, Azure CLI or ddclient, and gets the OWASP Core
+Docker's repository and the newest Dovecot from Dovecot's, added when you install them. Dovecot only publishes x86_64 packages, so on other
+processors email uses the system's own Dovecot 2.3 (not tried on these systems yet). Version 10 has no packages for ModSecurity on Nginx, Azure CLI or ddclient, and gets the OWASP Core
 Rule Set from its GitHub release. PHP is the system's default: 8.0 on version 9, 8.3 on version 10. Tested in containers on
 AlmaLinux 9 and 10 and Rocky Linux 9, so SELinux and firewalld haven't been tried on these systems yet, and neither has RHEL itself.
 

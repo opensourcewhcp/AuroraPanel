@@ -341,9 +341,10 @@ COMPONENTS: dict[str, dict] = {
         "pkgs": ["postfix", "postfix-pcre", "dovecot-core", "dovecot-imapd", "dovecot-pop3d", "dovecot-lmtpd", "dovecot-sieve", "dovecot-managesieved",
                  *(["opendkim", "spamassassin", "spamass-milter-postfix"] if distro.is_dnf() else ["rspamd", "redis-server"]), "openssl"],
         "check": lambda: _mail().installed() and _mail().configured(),
-        "precheck": lambda: _mail().dovecot_ok(),
         "pre": lambda: _preseed("postfix postfix/main_mailer_type select Internet Site",
-                                f"postfix postfix/mailname string {socket.getfqdn() or socket.gethostname()}"),
+                                f"postfix postfix/mailname string {socket.getfqdn() or socket.gethostname()}") + _mail().dovecot_repo_add(),
+        # Dovecot's own packages are preferred; when they don't install, the system's own are used instead.
+        "fallback": lambda: _mail().dovecot_repo_remove(),
         "post": lambda: _collect(_mail().setup),
     },
     "webmail": {
@@ -491,6 +492,14 @@ def install(cid: str) -> jobs.Job:
             log("• apt failed — repairing any interrupted install and retrying")
             _run(["dpkg", "--force-confold", "--configure", "-a"], 900, env=aenv)
             rc = log.apt(["install", "--no-install-recommends", "-f", *pkgs], (8, 92), env=aenv)
+            if rc != 0:
+                # A vendor repository added above got in the way: drop it and install what the system itself offers.
+                undone = [line for n in plan if COMPONENTS[n].get("fallback") for line in COMPONENTS[n]["fallback"]()]
+                if undone:
+                    for line in undone:
+                        log(line)
+                    log.apt(["update"], (8, 12))
+                    rc = log.apt(["install", "--no-install-recommends", "-f", *pkgs], (12, 92), env=aenv)
             if rc != 0:
                 raise RequiresError(f"apt-get install failed (exit {rc}) — see the log")
         log.progress(93, "Configuring")

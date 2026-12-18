@@ -1271,12 +1271,13 @@ def render_postfix(s: dict) -> dict[str, str]:
             "sasl_access": "\n".join(sasl), "transport": "\n".join(transport), "sender_login": "\n".join(logins)}
 
 
-def render_dovecot_users(s: dict) -> str:
+def render_dovecot_users(s: dict, series: tuple[int, int] | None = None) -> str:
+    old = (series or dovecot_series()) < (2, 4)  # Dovecot 2.3 names the mailbox size limit differently
     lines = []
     for a, acc in sorted(s["accounts"].items()):
         extra = []
         if acc.get("quota_mb"):
-            extra.append(f"userdb_quota_storage_size={int(acc['quota_mb'])}M")
+            extra.append(f"userdb_quota_rule=*:storage={int(acc['quota_mb'])}M" if old else f"userdb_quota_storage_size={int(acc['quota_mb'])}M")
         if acc.get("suspend", {}).get("login"):
             extra.append("nologin=y")
             extra.append("reason=This account is suspended")
@@ -1406,6 +1407,8 @@ def apply(s: dict | None = None) -> dict:
             if r.returncode != 0:
                 raise MailError(f"postmap {name}: {r.stderr.strip()[-300:]}")
             changed.add("postfix-maps")
+    if _sync_dovecot_conf(s):
+        changed.add("dovecot-conf")
     if _write(DC_USERS, render_dovecot_users(s), 0o640, "root", "dovecot"):
         changed.add("dovecot-users")
     uid, gid = _vmail_ids()
@@ -1448,7 +1451,9 @@ def apply(s: dict | None = None) -> dict:
     if "postfix-maps" in changed:
         # Postfix notices changed tables only after one more request; reload so the change applies at once.
         _run(["postfix", "reload"], 30)
-    if "dovecot-users" in changed:
+    if "dovecot-conf" in changed:
+        _run(["systemctl", "restart", "dovecot"], 120)
+    elif "dovecot-users" in changed:
         # passwd-file is re-read when its mtime changes; two edits in one second would look unchanged.
         _run(["doveadm", "reload"], 30)
     if "rspamd-conf" in changed:
@@ -1502,15 +1507,94 @@ def status() -> dict:
 
 
 def dovecot_ok() -> tuple[bool, str]:
-    """The generated configuration is Dovecot 2.4 syntax."""
-    if shutil.which("dovecot", path=PATH):
-        m = re.match(r"(\d+)\.(\d+)", _run(["dovecot", "--version"]).stdout.strip())
-    else:
-        m = re.search(r"Candidate:\s*(?:\d+:)?(\d+)\.(\d+)", _run(["apt-cache", "policy", "dovecot-core"]).stdout)
-    if m and (int(m.group(1)), int(m.group(2))) < (2, 4):
-        return False, (f"This system offers Dovecot {m.group(1)}.{m.group(2)}; the panel's mail server needs Dovecot 2.4 or newer "
-                       "(Debian 13 / Raspberry Pi OS trixie, Ubuntu 25.04 or newer, Fedora, or the Red Hat family and Amazon Linux 2023 on x86_64).")
+    """Nothing stands in the way of the mail server: the newest Dovecot is installed where Dovecot publishes packages for
+    this system, and the system's own is used everywhere else, 2.3 included (see render_dovecot_conf)."""
     return True, ""
+
+
+def dovecot_series() -> tuple[int, int]:
+    """(major, minor) of the installed Dovecot, which decides the configuration syntax. 2.4 when it can't be told."""
+    if not shutil.which("dovecot", path=PATH):
+        return 2, 4
+    m = re.match(r"(\d+)\.(\d+)", _run(["dovecot", "--version"]).stdout.strip())
+    return (int(m.group(1)), int(m.group(2))) if m else (2, 4)
+
+
+# Dovecot's own packages: always the newest release. Which systems they exist for is asked from the repository itself,
+# so a new Debian or Ubuntu release, or a new architecture, is picked up the day Dovecot publishes it.
+DOVECOT_REPO = "https://repo.dovecot.org/ce-2.4-latest"
+DOVECOT_KEY_URL = "https://repo.dovecot.org/DOVECOT-REPO-GPG-2.4"
+DOVECOT_KEY = Path("/etc/apt/keyrings/aurora-dovecot.asc")
+DOVECOT_LIST = Path("/etc/apt/sources.list.d/aurora-dovecot.list")
+
+
+def _fetch(url: str, timeout: int = 20) -> bytes:
+    from urllib.request import Request, urlopen
+    with urlopen(Request(url, headers={"User-Agent": "AuroraPanel"}), timeout=timeout) as r:  # noqa: S310 (fixed https URLs)
+        return r.read(2_000_000)
+
+
+def _apt_suite() -> tuple[str, str] | None:
+    """("debian" | "ubuntu", codename) as Dovecot's repository names this system, derivatives included."""
+    info = {}
+    try:
+        for line in Path("/etc/os-release").read_text(errors="replace").splitlines():
+            k, _, v = line.partition("=")
+            info[k.strip()] = v.strip().strip('"')
+    except OSError:
+        return None
+    ident, like = info.get("ID", ""), info.get("ID_LIKE", "").split()
+    if ident == "ubuntu" or "ubuntu" in like:
+        family, code = "ubuntu", info.get("UBUNTU_CODENAME") or info.get("VERSION_CODENAME", "")
+    elif ident in ("debian", "raspbian") or "debian" in like:
+        family, code = "debian", info.get("DEBIAN_CODENAME") or info.get("VERSION_CODENAME", "")
+    else:
+        return None
+    return (family, code) if re.fullmatch(r"[a-z]+", code) else None
+
+
+def dovecot_repo_add() -> list[str]:
+    """Before the packages are installed on an apt system: add Dovecot's repository when it has packages for this
+    system. Never fatal: without it the system's own Dovecot is installed, whichever version that is."""
+    if distro.is_dnf() or not shutil.which("apt-get", path=PATH) or shutil.which("dovecot", path=PATH):
+        return []  # dnf systems get theirs through the package layer, and a Dovecot that is already here is left alone
+    suite = _apt_suite()
+    arch = _run(["dpkg", "--print-architecture"]).stdout.strip()
+    if not suite or not arch:
+        return []
+    family, code = suite
+    base = f"{DOVECOT_REPO}/{family}/{code}"
+    try:
+        try:
+            release = _fetch(f"{base}/dists/{code}/Release").decode("utf-8", "replace")
+        except OSError as e:
+            if getattr(e, "code", None) != 404:
+                raise
+            release = ""  # no folder for this release at all
+        archs = next((ln.split(":", 1)[1].split() for ln in release.splitlines() if ln.startswith("Architectures:")), [])
+        if arch not in archs:
+            return [f"• Dovecot publishes no packages for {code} on {arch}: installing this system's own Dovecot"]
+        key = _fetch(DOVECOT_KEY_URL)
+        if b"BEGIN PGP PUBLIC KEY BLOCK" not in key:
+            raise OSError(DOVECOT_KEY_URL)  # a login page or proxy notice in place of the signing key
+        DOVECOT_KEY.parent.mkdir(parents=True, exist_ok=True)
+        DOVECOT_KEY.write_bytes(key)
+        os.chmod(DOVECOT_KEY, 0o644)
+        _write(DOVECOT_LIST, "# Written by AuroraPanel (Email): Dovecot's own packages, so the mail server runs the newest release.\n"
+                             f"deb [arch={arch} signed-by={DOVECOT_KEY}] {base} {code} main\n", 0o644)
+    except Exception as e:  # no network path to it, a proxy, a changed layout: the system's own packages still work
+        dovecot_repo_remove()
+        return [f"• Dovecot's repository could not be reached ({str(e)[:120]}): installing this system's own Dovecot"]
+    return ["• Added Dovecot's package repository for the newest Dovecot"]
+
+
+def dovecot_repo_remove() -> list[str]:
+    """When the install failed with Dovecot's repository in place: take it out, so the system's own Dovecot is tried."""
+    if not DOVECOT_LIST.exists():
+        return []
+    DOVECOT_LIST.unlink(missing_ok=True)
+    DOVECOT_KEY.unlink(missing_ok=True)
+    return ["• Dovecot's own packages did not install here: trying this system's own Dovecot"]
 
 
 def setup(log, host: str | None = None) -> dict:
@@ -1640,7 +1724,85 @@ Alias /mail/config-v1.1.xml {AUTOCONFIG_DIR}/config-v1.1.xml
             _run(["systemctl", "reload", "apache2"])
 
 
-def render_dovecot_conf(uid: int, cert: str, key: str) -> str:
+def _dovecot_conf_is_24(text: str) -> bool:
+    return "dovecot_config_version" in text
+
+
+def _sync_dovecot_conf(s: dict) -> bool:
+    """Dovecot changed series under the panel's configuration (a system upgrade from 2.3 to 2.4): write it in the
+    syntax the installed one reads. True when it was rewritten."""
+    try:
+        text = DC_CONF.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    if not text.startswith(HEADER) or _dovecot_conf_is_24(text) == (dovecot_series() >= (2, 4)):
+        return False
+    cert, key = _tls_paths(s)
+    return _write(DC_CONF, render_dovecot_conf(_vmail_ids()[0], cert, key), 0o644)
+
+
+DOVECOT_23_BOXES = "".join(f"  mailbox {n} {{\n    special_use = \\{n}\n    auto = subscribe\n  }}\n" for n in ("Drafts", "Junk", "Trash", "Sent", "Archive"))
+
+
+def render_dovecot_conf_23(uid: int, cert: str, key: str) -> str:
+    """The same server in Dovecot 2.3 syntax, for systems whose packages carry 2.3 and Dovecot publishes none for."""
+    return HEADER + f"""protocols = imap pop3 lmtp sieve
+listen = *, ::
+log_path = syslog
+syslog_facility = mail
+auth_mechanisms = plain login
+disable_plaintext_auth = yes
+auth_failure_delay = 2 secs
+
+mail_location = maildir:~/Maildir
+mail_home = {VMAIL}/%d/%n
+mail_uid = vmail
+mail_gid = vmail
+first_valid_uid = {uid}
+last_valid_uid = {uid}
+mail_privileged_group = mail
+
+passdb {{
+  driver = passwd-file
+  args = scheme=SHA512-CRYPT username_format=%u {DC_USERS}
+}}
+userdb {{
+  driver = passwd-file
+  args = username_format=%u {DC_USERS}
+}}
+
+namespace inbox {{
+  inbox = yes
+  separator = /
+{DOVECOT_23_BOXES}}}
+
+ssl = yes
+ssl_cert = <{cert}
+ssl_key = <{key}
+ssl_min_protocol = TLSv1.2
+
+mail_plugins = $mail_plugins quota
+plugin {{
+  quota = count:User quota
+  quota_vsizes = yes
+  quota_exceeded_message = This mailbox is full.
+  sieve = file:~/sieve;active=~/.dovecot.sieve
+  sieve_before = {SIEVE_GLOBAL}
+  sieve_extensions = +vacation-seconds +editheader
+}}
+
+protocol imap {{
+  mail_plugins = $mail_plugins imap_quota
+}}
+protocol lmtp {{
+  mail_plugins = $mail_plugins sieve
+}}
+""" + DOVECOT_SERVICES.replace("    listen = 127.0.0.1", "    address = 127.0.0.1")  # the one listener setting 2.4 renamed
+
+
+def render_dovecot_conf(uid: int, cert: str, key: str, series: tuple[int, int] | None = None) -> str:
+    if (series or dovecot_series()) < (2, 4):
+        return render_dovecot_conf_23(uid, cert, key)
     return HEADER + f"""dovecot_config_version = 2.4.0
 dovecot_storage_version = 2.4.0
 
@@ -1734,48 +1896,52 @@ sieve_extensions {{
   editheader = yes
 }}
 
-service lmtp {{
-  unix_listener /var/spool/postfix/private/dovecot-lmtp {{
+""" + DOVECOT_SERVICES
+
+
+# The listeners read the same in Dovecot 2.3 and 2.4.
+DOVECOT_SERVICES = """service lmtp {
+  unix_listener /var/spool/postfix/private/dovecot-lmtp {
     mode = 0600
     user = postfix
     group = postfix
-  }}
-}}
-service auth {{
-  unix_listener /var/spool/postfix/private/auth {{
+  }
+}
+service auth {
+  unix_listener /var/spool/postfix/private/auth {
     mode = 0660
     user = postfix
     group = postfix
-  }}
-  unix_listener auth-userdb {{
+  }
+  unix_listener auth-userdb {
     mode = 0660
     user = vmail
-  }}
-}}
-service imap-login {{
-  inet_listener imap {{
+  }
+}
+service imap-login {
+  inet_listener imap {
     port = 143
-  }}
-  inet_listener imaps {{
+  }
+  inet_listener imaps {
     port = 993
     ssl = yes
-  }}
-}}
-service pop3-login {{
-  inet_listener pop3 {{
+  }
+}
+service pop3-login {
+  inet_listener pop3 {
     port = 110
-  }}
-  inet_listener pop3s {{
+  }
+  inet_listener pop3s {
     port = 995
     ssl = yes
-  }}
-}}
-service managesieve-login {{
-  inet_listener sieve {{
+  }
+}
+service managesieve-login {
+  inet_listener sieve {
     port = 4190
     listen = 127.0.0.1
-  }}
-}}
+  }
+}
 """
 
 
