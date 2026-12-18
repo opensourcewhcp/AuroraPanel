@@ -520,6 +520,9 @@ body.reordering { cursor: grabbing; }
 .dm-note > .ic { flex: none; color: var(--warn); }
 .dm-note > span { flex: 1; }
 .dm-note.good { background: rgba(63,208,143,0.08); border-color: rgba(63,208,143,0.3); color: #b5f0d4; }
+.dm-note.zn-live { display: block; }
+.zn-live summary { cursor: pointer; font-weight: 650; }
+.zn-live ol { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 6px; }
 .dm-note.good > .ic { color: var(--good); }
 .dm-note.warn { background: var(--w40); border-color: var(--stroke-strong); color: var(--text-dim); }
 
@@ -4236,3 +4239,114 @@ button.cl-check:disabled { opacity: .4; cursor: default; }
   .eo .em-card-h { flex-wrap: wrap; height: auto; min-height: 40px; }
 }
 @media (max-width: 640px) { .eo .eo-groups { grid-template-columns: minmax(0, 1fr); } .eo .em-guard-stats { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---- AuroMail ---- */
+.tab.tab-aurora { color: #fff; font-weight: 700; border-color: transparent; background: linear-gradient(115deg, #19d3b5, #3b8bff 38%, #8a5cff 68%, #ff5fa8); background-size: 220% 100%;
+  box-shadow: 0 8px 22px -10px rgba(98, 110, 255, .75); text-shadow: 0 1px 2px rgba(0,0,0,.28); animation: aum-aurora 9s ease-in-out infinite alternate; }
+.tab.tab-aurora:hover { color: #fff; background: linear-gradient(115deg, #19d3b5, #3b8bff 38%, #8a5cff 68%, #ff5fa8); background-size: 220% 100%; filter: brightness(1.08); }
+.tab.tab-aurora.active { color: #fff; border-color: rgba(255,255,255,.55); box-shadow: 0 0 0 2px rgba(138, 92, 255, .35), 0 10px 26px -10px rgba(98, 110, 255, .9); }
+@keyframes aum-aurora { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+@media (prefers-reduced-motion: reduce) { .tab.tab-aurora { animation: none; } }
+.aum-crumbs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 14px; font-size: 13px; }
+.aum-crumb { color: var(--text-dim); text-decoration: none; max-width: 520px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+a.aum-crumb:hover { color: var(--accent); } .aum-crumb.on { color: var(--text); } .aum-sep { color: var(--text-faint); }
+.aum-stats { display: flex; gap: 10px; }
+.aum-stat { min-width: 104px; padding: 10px 16px; border-radius: 14px; border: 1px solid var(--stroke); background: var(--glass); display: grid; }
+.aum-stat b { font-size: 20px; line-height: 1.2; } .aum-stat span { font-size: 12px; color: var(--text-dim); }
+.aum-msg { display: flex; gap: 10px; align-items: center; }
+.aum-av.big { width: 48px; height: 48px; border-radius: 15px; font-size: 19px; }
+.aum-new h3 { margin: 0 0 12px; font-size: 15px; }
+.aum-new-row { display: grid; grid-template-columns: minmax(240px, 2fr) minmax(160px, 1.4fr) minmax(120px, .8fr) auto; gap: 12px; align-items: end; }
+.aum-field { display: grid; gap: 6px; min-width: 0; } .aum-field > span { font-size: 12px; color: var(--text-dim); }
+.aum-field input, .aum-field select { width: 100%; }
+.aum-addrin { display: flex; gap: 6px; min-width: 0; } .aum-addrin input { flex: 1 1 0; min-width: 0; } .aum-addrin select { flex: 1 1 0; min-width: 0; width: auto; }
+.aum-new .dm-hint { margin: 12px 0 0; }
+.aum-pass { display: block; padding: 12px 14px; border-radius: 12px; background: var(--w40); border: 1px solid var(--stroke); font-size: 15px; user-select: all; overflow-wrap: anywhere; }
+.aum-cap { margin: 0 0 6px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--text-faint); }
+.aum-boxes { margin-top: 16px; } .aum-none { margin: 8px 0 0; }
+.aum-box { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto auto auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--stroke); }
+.aum-box:first-of-type { border-top: 0; }
+.aum-box-name { text-decoration: none; color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aum-addr b { font-weight: 700; } .aum-addr span { color: var(--text-dim); } .aum-box-n { white-space: nowrap; font-size: 13px; }
+.aum-boxhead { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 0 0 16px; }
+.aum-boxhead h2 { margin: 0 0 2px; font-size: 20px; overflow-wrap: anywhere; } .aum-boxhead .btn { display: inline-flex; align-items: center; gap: 4px; }
+.aum-tabs, .aum-chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; }
+.aum-tab, .aum-chip { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--stroke); background: var(--glass); color: var(--text-dim); font-weight: 650; font-size: 13px; cursor: pointer; }
+.aum-tab:hover, .aum-chip:hover { color: var(--text); border-color: var(--stroke-strong); }
+.aum-tab i, .aum-chip i { font-style: normal; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--w40); color: var(--text-dim); }
+.aum-tab.on { color: var(--text); border-color: var(--accent); background: var(--accent-soft); }
+.aum-chip { padding: 6px 12px; font-size: 12.5px; } .aum-chip.on { background: var(--accent); border-color: var(--accent); color: #1a0d05; } .aum-chip.on i { background: rgba(0,0,0,.18); color: #1a0d05; }
+.aum-tools { display: flex; justify-content: flex-end; gap: 8px; margin: 0 0 10px; } .aum-tools:empty { display: none; }
+.aum-list { padding: 4px 0; }
+.aum-row { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--stroke); border-left: 3px solid transparent; }
+.aum-row:first-child { border-top: 0; } .aum-row:hover { background: var(--w30); } .aum-row.waiting { border-left-color: var(--warn); }
+.aum-row-main { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: auto minmax(120px, 230px) minmax(0, 1fr); gap: 12px; align-items: center; color: var(--text); text-decoration: none; }
+.aum-from, .aum-subj { display: grid; min-width: 0; } .aum-from > *, .aum-subj > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aum-from b, .aum-subj b { font-weight: 550; } .aum-row.unread .aum-from b, .aum-row.unread .aum-subj b { font-weight: 800; }
+.aum-from span, .aum-subj span { font-size: 12.5px; }
+.aum-side { flex: none; display: grid; justify-items: end; gap: 5px; } .aum-when { font-size: 12px; white-space: nowrap; } .aum-acts { display: flex; gap: 6px; }
+.aum-more { display: flex; justify-content: center; padding: 12px; border-top: 1px solid var(--stroke); }
+.aum-mhead { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.aum-mhead-t { flex: 1 1 320px; min-width: 0; display: grid; gap: 4px; }
+.aum-mhead-t h3 { margin: 0 0 6px; font-size: 18px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; overflow-wrap: anywhere; }
+.aum-kv { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 10px; font-size: 13.5px; overflow-wrap: anywhere; }
+.aum-mhead-a { display: flex; gap: 8px; flex-wrap: wrap; } .aum-mhead-a .btn { display: inline-flex; align-items: center; gap: 4px; }
+.aum-files { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 0; }
+.aum-file { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 12px; border: 1px solid var(--stroke); background: var(--glass); color: var(--text); text-decoration: none; font-size: 13px; }
+.aum-file:hover { border-color: var(--accent); } .aum-file i { font-style: normal; color: var(--text-faint); font-size: 12px; }
+.aum-frame { display: block; width: 100%; height: 68vh; min-height: 320px; margin: 16px 0 10px; border: 1px solid var(--stroke); border-radius: 16px; background: #fff; }
+.aum-text { margin: 16px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.6 inherit; font-family: inherit; }
+.aum-write { display: grid; gap: 12px; max-width: 900px; }
+.aum-body { width: 100%; min-height: 280px; resize: vertical; font: inherit; line-height: 1.55; }
+.aum-write-a { display: flex; gap: 8px; flex-wrap: wrap; } .aum-write-a .btn { display: inline-flex; align-items: center; gap: 4px; }
+@media (max-width: 900px) {
+  .aum-new-row { grid-template-columns: 1fr; }
+  .aum-box { grid-template-columns: auto minmax(0, 1fr) auto auto; row-gap: 8px; }
+  .aum-row { flex-wrap: wrap; } .aum-row-main { grid-template-columns: auto minmax(0, 1fr); } .aum-subj { grid-column: 1 / -1; }
+  .aum-side { width: 100%; grid-auto-flow: column; justify-content: space-between; align-items: center; justify-items: start; }
+}
+:root[data-theme="light"] .aum-chip.on { color: #fff; } :root[data-theme="light"] .aum-chip.on i { color: #fff; }
+
+/* AuroMail conversations */
+.aum-chat { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); padding: 0; overflow: hidden; height: calc(100vh - 330px); min-height: 520px; }
+.aum-side-l { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--stroke); }
+.aum-search { margin: 14px 14px 10px; width: auto; }
+.aum-side-l .aum-chips { margin: 0 14px 10px; gap: 6px; } .aum-side-l .aum-chip { padding: 5px 10px; font-size: 12px; }
+.aum-people { flex: 1 1 auto; min-height: 0; overflow-y: auto; } .aum-people .aum-none { padding: 14px; margin: 0; }
+.aum-person { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 14px; border-top: 1px solid var(--stroke); color: var(--text); text-decoration: none; border-left: 3px solid transparent; }
+.aum-person:hover { background: var(--w30); } .aum-person.on { background: var(--accent-soft); border-left-color: var(--accent); }
+.aum-person-t { display: grid; min-width: 0; gap: 1px; } .aum-person-t > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+.aum-person-n { display: flex; align-items: center; gap: 7px; } .aum-person-n b { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.aum-person.unread .aum-person-n b { font-weight: 800; }
+.aum-person-s { color: var(--text-faint); } .aum-you { color: var(--accent); margin-right: 4px; }
+.aum-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.aum-person-w { display: grid; justify-items: end; gap: 6px; font-size: 11.5px; white-space: nowrap; align-self: start; padding-top: 2px; }
+.aum-wait { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+.aum-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.aum-pick { margin: auto; }
+.aum-thead { display: flex; align-items: flex-end; gap: 14px; padding: 20px 24px 16px; border-bottom: 1px solid var(--stroke); background: var(--w20); }
+.aum-thead-t { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.aum-thead-t h3 { margin: 2px 0 0; font-size: 28px; font-weight: 500; letter-spacing: -0.02em; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; overflow-wrap: anywhere; }
+.aum-thead-t .aum-cap { margin: 0; } .aum-thead-a { display: flex; gap: 8px; }
+.aum-back { display: none; align-self: center; color: var(--text-dim); text-decoration: none; font-size: 20px; padding: 4px 8px; }
+.aum-thread { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 18px 24px; display: flex; flex-direction: column; gap: 12px; }
+.aum-day { display: flex; align-items: center; gap: 12px; color: var(--text-faint); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; margin: 4px 0; }
+.aum-day::before, .aum-day::after { content: ""; flex: 1; height: 1px; background: var(--stroke); }
+.aum-msgrow { display: flex; gap: 10px; align-items: flex-start; } .aum-msgrow.out { justify-content: flex-end; }
+.aum-bubble { max-width: min(640px, 78%); padding: 12px 16px; border-radius: 4px 16px 16px 16px; background: var(--glass-2); border: 1px solid var(--stroke); display: grid; gap: 6px; min-width: 0; }
+.aum-bubble.out { border-radius: 16px 4px 16px 16px; background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 34%, transparent); }
+.aum-bubble.unread { border-color: var(--accent); }
+.aum-bsub { font-size: 13px; overflow-wrap: anywhere; } .aum-btext { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.5; }
+.aum-bmeta { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-faint); } .aum-bmeta a { color: var(--text-dim); text-decoration: none; } .aum-bmeta a:hover { color: var(--accent); }
+.aum-composer { display: flex; gap: 12px; align-items: flex-end; padding: 14px 24px 18px; border-top: 1px solid var(--stroke); }
+.aum-composer .aum-av { align-self: flex-start; }
+.aum-answer { flex: 1 1 auto; min-width: 0; resize: vertical; min-height: 64px; max-height: 240px; font: inherit; line-height: 1.5; }
+.aum-composer .btn { display: inline-flex; align-items: center; gap: 4px; padding: 10px 18px; }
+@media (max-width: 900px) {
+  .aum-chat { grid-template-columns: 1fr; height: auto; min-height: 0; }
+  .aum-side-l { border-right: 0; } .aum-chat.has-contact .aum-side-l { display: none; } .aum-chat:not(.has-contact) .aum-pane { display: none; }
+  .aum-people { max-height: none; } .aum-thread { max-height: 60vh; } .aum-back { display: block; } .aum-thead { padding: 14px; } .aum-thead-t h3 { font-size: 22px; }
+  .aum-thread, .aum-composer { padding-left: 14px; padding-right: 14px; }
+}
+.aum-switch { font-size: 18px; font-weight: 700; padding: 6px 34px 6px 12px; max-width: 100%; margin: 0 0 4px; }
+.aum-mode { margin: 0 0 12px; }

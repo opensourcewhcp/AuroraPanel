@@ -69,3 +69,32 @@ def test_plain_remove_needs_no_job(monkeypatch, tmp_path):
     monkeypatch.setattr(sites, "_remove_site_conf", lambda c, n: called.append(n) or {"ok": True})
     assert sites.remove_site("a.example.com") == {"ok": True}
     assert called == ["a.example.com"]
+
+
+def _plain_remove(monkeypatch, tmp_path):
+    from backend import dnszones
+    conf = tmp_path / "a.conf"
+    conf.write_text("")
+    monkeypatch.setattr(sites, "_require", lambda: None)
+    monkeypatch.setattr(sites, "_conf_for", lambda n: conf)
+    monkeypatch.setattr(sites, "_remove_site_conf", lambda c, n: {"ok": True})
+    monkeypatch.setattr(dnszones, "ZONE_DIR", tmp_path)
+    monkeypatch.setattr(dnszones, "_unpublish", lambda d: None)
+    return tmp_path / "db.test.example.com"
+
+
+def test_zone_goes_with_the_site_when_asked(monkeypatch, tmp_path):
+    zone = _plain_remove(monkeypatch, tmp_path)
+    zone.write_text("")
+    assert sites.remove_site("www.test.example.com", delete_zone=True) == {"ok": True, "zone_deleted": "test.example.com"}
+    assert not zone.exists() and list(tmp_path.glob("db.test.example.com.deleted-*"))
+
+
+def test_zone_stays_unless_asked_and_a_missing_zone_is_fine(monkeypatch, tmp_path):
+    zone = _plain_remove(monkeypatch, tmp_path)
+    zone.write_text("")
+    assert sites.remove_site("test.example.com") == {"ok": True}
+    assert zone.exists()
+    zone.unlink()
+    assert sites.remove_site("test.example.com", delete_zone=True) == {"ok": True, "zone_deleted": None}
+    assert sites.remove_site("192.168.0.9", delete_zone=True) == {"ok": True, "zone_deleted": None}

@@ -300,5 +300,5 @@ def zone_content(name: str) -> dict:
 
 
 def bind_install() -> jobs.Job:
-    env = {"DEBIAN_FRONTEND": "noninteractive", "PATH": distro.PATH}
-    return jobs.launch("install BIND9", ["apt-get", "-y", "install", "bind9"], env=env)
+    from . import requires  # the same install as System Applications: it opens port 53 and serves the zones saved so far
+    return requires.install("bind9")

@@ -130,7 +130,7 @@ window.AuroraMail = (ui) => {
   // Email → overview. Top to bottom, in the order someone looks for things: is it healthy, what is on it,
   // my domains, every tool by what it is for, then the settings that are touched once.
   const EMAIL_TOOLS = [
-    ["Mailboxes", "users", [["mailaccounts", "Email Accounts", "users", "Mailboxes, passwords and quotas"], ["forwarders", "Forwarders", "forward", "Send a copy to another address"],
+    ["Mailboxes", "users", [["mailaccounts", "Email Accounts", "users", "Mailboxes, passwords and quotas"], ["auromail", "AuroMail", "inbox", "Read and answer mail right here"], ["forwarders", "Forwarders", "forward", "Send a copy to another address"],
       ["autoresponders", "Autoresponders", "reply", "Away and automatic replies"], ["defaultaddress", "Default Address", "at", "Catch mail for names that don't exist"],
       ["mailinglists", "Mailing Lists", "listing", "One address, many readers"], ["calendars", "Calendars & Contacts", "calendar", "Sync with phones and computers"]]],
     ["Delivery", "send", [["deliverability", "Email Deliverability", "send", "SPF, DKIM, DMARC and DNS health"], ["mailrouting", "Email Routing", "route", "Deliver here or on another server"],

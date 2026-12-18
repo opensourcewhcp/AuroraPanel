@@ -592,7 +592,7 @@
     const pill = (label, active, onclick) => el("button", { class: `tab ${active ? "active" : ""}`, text: label, onclick });
     tabs.append(pill("Home", !g, () => navigate("dashboard")));
     if (!g) NAV_GROUPS.forEach((x) => tabs.append(pill(x.name, false, () => { state.group = x.name; navigate(x.items[0].view); })));
-    else g.items.forEach((i) => tabs.append(pill(i.label, i.view === navView(view), () => navigate(i.view))));
+    else g.items.forEach((i) => { const t = pill(i.label, i.view === navView(view), () => navigate(i.view)); if (i.view === "auromail") t.classList.add("tab-aurora"); tabs.append(t); });
     foldTabs();
     const user = $("#user-label").textContent;
     const h = new Date().getHours();
@@ -683,14 +683,14 @@
       if (!d.accounts.length) { box.hidden = true; return; }
       box.hidden = false;
       box.innerHTML = "";
-      // Webmail lives on the web server (port 80/443), not on the panel's port.
-      const wm = d.webmail ? (a) => `${location.protocol}//${location.hostname}${d.webmail}?_user=${encodeURIComponent(a)}` : null;
+      // The mail is read in AuroMail, inside the panel: "View all" opens the mailbox, a message opens its conversation.
+      const go = (arg) => (e) => { e.preventDefault(); $("#avatar-menu").hidden = true; navigate("auromail", { arg }); };
       box.append(el("div", { class: "am-mail-h" }, [icon("inbox", 14), el("b", { text: "Inbox" }), d.unread ? pill(`${d.unread} new`, "warn") : null,
         el("span", { style: "flex:1" }),
         d.items.length ? el("button", { type: "button", class: "am-mail-clear", text: "Clear", title: "Take these off the menu; the mail stays in the mailbox", onclick: (e) => { e.stopPropagation(); this.clear(d.items.map((m) => m.id)); } }) : null,
-        wm ? el("a", { class: "am-mail-all", href: wm(d.accounts[0]), target: "_blank", rel: "noopener", text: "View all" }) : null].filter(Boolean)));
+        el("a", { class: "am-mail-all", href: "#/auromail", text: "View all", onclick: go((d.items[0] || {}).account || d.accounts[0]) })].filter(Boolean)));
       if (!d.items.length) box.append(el("div", { class: "am-mail-empty muted", text: d.cleared ? "Nothing new." : "No mail yet." }));
-      else box.append(el("div", { class: "am-mail-list" }, d.items.map((m) => el(wm ? "a" : "div", { class: `am-mail-item ${m.unread ? "unread" : ""}`, ...(wm ? { href: wm(m.account), target: "_blank", rel: "noopener" } : {}), title: `${m.from_addr || m.from} → ${m.account}` }, [
+      else box.append(el("div", { class: "am-mail-list" }, d.items.map((m) => el("a", { class: `am-mail-item ${m.unread ? "unread" : ""}`, href: "#/auromail", onclick: go(m.from_addr ? `${m.account}:with:${m.from_addr.toLowerCase()}` : m.account), title: `${m.from_addr || m.from} → ${m.account}` }, [
         el("span", { class: "am-mail-av", raw: true, text: (m.from || "?").charAt(0).toUpperCase() }),
         el("span", { class: "am-mail-txt" }, [el("b", { raw: true, text: m.from }), el("span", { raw: true, text: m.subject })]),
         el("span", { class: "am-mail-when muted", text: ago(m.ts) }),
@@ -1026,7 +1026,7 @@
     about: "About & Updates",
     cloud: "Cloud Apps", cloudaws: "Amazon Web Services", cloudgcp: "Google Cloud", cloudazure: "Microsoft Azure",
     gdrive: "Google Drive",
-    email: "Email", mailaccounts: "Email Accounts", forwarders: "Forwarders", mailrouting: "Email Routing", autoresponders: "Autoresponders",
+    email: "Email", mailaccounts: "Email Accounts", auromail: "AuroMail", forwarders: "Forwarders", mailrouting: "Email Routing", autoresponders: "Autoresponders",
     defaultaddress: "Default Address", mailinglists: "Mailing Lists", trackdelivery: "Track Delivery", globalfilters: "Global Email Filters",
     emailfilters: "Email Filters", deliverability: "Email Deliverability", addressimporter: "Address Importer", spamfilters: "Spam Filters",
     mailtls: "Encryption", calendars: "Calendars & Contacts", maildisk: "Email Disk Usage", mailqueue: "Mail Queue",
@@ -1144,7 +1144,7 @@
       git: viewGit,
       inodes: viewInodes,
       about: viewAbout,
-    }[view] || mailViews()[view] || extraViews()[view] || opsViews()[view] || cloudViews()[view] || nginxViews()[view] || caddyViews()[view] || viewDashboard);
+    }[view] || mailViews()[view] || auroMailViews()[view] || extraViews()[view] || opsViews()[view] || cloudViews()[view] || nginxViews()[view] || caddyViews()[view] || viewDashboard);
     if (VIEW_NEEDS[view]) requireGate(root, view, VIEW_NEEDS[view], render);
     else render(root);
   }
@@ -1162,7 +1162,7 @@
     mysql: ["mariadb"], mysqlwiz: ["mariadb"], pgsql: ["postgresql"], pgwiz: ["postgresql"],
     ftpaccounts: ["ftp"], git: ["git"], cron: ["cron"], virus: ["clamav"], firewall: ["ufw"], leech: ["fail2ban"],
     zones: { soft: ["bind9"] },
-    email: ["mail"], mailaccounts: { need: ["mail"], soft: ["webmail"] }, forwarders: ["mail"], mailrouting: ["mail"], autoresponders: ["mail"],
+    email: ["mail"], mailaccounts: { need: ["mail"], soft: ["webmail"] }, auromail: ["mail"], forwarders: ["mail"], mailrouting: ["mail"], autoresponders: ["mail"],
     defaultaddress: ["mail"], mailinglists: ["mail"], trackdelivery: ["mail"], globalfilters: ["mail"], emailfilters: ["mail"],
     deliverability: ["mail"], addressimporter: ["mail"], spamfilters: ["mail"], mailtls: ["mail"], calendars: ["dav"], maildisk: ["mail"], mailqueue: ["mail"],
   };
@@ -1313,6 +1313,7 @@
     ]},
     { name: "Email", icon: "mail", tiles: [
       { label: "Email Accounts", icon: "users", view: "mailaccounts" },
+      { label: "AuroMail", icon: "inbox", view: "auromail" },
       { label: "Forwarders", icon: "forward", view: "forwarders" },
       { label: "Email Routing", icon: "route", view: "mailrouting" },
       { label: "Autoresponders", icon: "reply", view: "autoresponders" },
@@ -6372,9 +6373,22 @@
     const bk = el("input", { type: "checkbox" }); bk.checked = true;
     const delFiles = el("input", { type: "checkbox" });
     const root = s.docroot || "";
+    // The zone made with the site (same name) goes with it, unless mail for the name still needs it.
+    const zoneName = s.server_name.replace(/^www\./, "");
+    const delZone = el("input", { type: "checkbox" });
+    const zoneHint = el("p", { class: "dm-hint", text: "DNS records and zones are not touched: remove them in the Zone Editor if the name is gone for good." });
+    const zoneRow = el("div", {}, zoneHint);
+    Promise.all([API.dnsZones().catch(() => null), API.mailDomains().catch(() => null)]).then(([zones, mailD]) => {
+      if (!zones || !zones.zones.some((z) => z.domain === zoneName)) return;
+      const mail = !!(mailD && mailD.domains.some((d) => d.domain === zoneName));
+      delZone.checked = !mail;
+      zoneRow.innerHTML = "";
+      zoneRow.append(...[el("label", { class: "dm-check" }, [delZone, el("span", {}, ["Also delete its DNS zone ", el("code", { text: zoneName })])]),
+        mail ? el("p", { class: "dm-hint", text: `${zoneName} still receives email on this server, and that needs the zone.` }) : null].filter(Boolean));
+    });
     const go = el("button", { class: "btn btn-danger", onclick: async () => {
       go.disabled = true;
-      try { const r = await API.siteRemove(s.server_name, root && delFiles.checked, bk.checked); closeModal(); done(r); }
+      try { const r = await API.siteRemove(s.server_name, root && delFiles.checked, bk.checked, delZone.checked); closeModal(); done(r); }
       catch (e) { toast(e.message, "bad"); go.disabled = false; }
     } }, [icon("trash", 14), el("span", { text: " Delete domain" })]);
     const paint = () => { go.lastChild.textContent = delFiles.checked ? " Delete domain and files" : " Delete domain"; };
@@ -6383,7 +6397,7 @@
       el("p", { class: "muted", text: `Apache stops serving ${s.server_name}${(s.aliases || []).length ? " and " + s.aliases.join(", ") : ""}. Its self-signed certificate and shadow copies are removed too.` }),
       el("label", { class: "dm-check" }, [bk, el("span", {}, ["Back up first: the site's files go to ", el("b", { text: "Backups" }), " (restore any time), its Apache config to /var/lib/aurora/site-backups"])]),
       root ? el("label", { class: "dm-check" }, [delFiles, el("span", {}, ["Also delete its files in ", el("code", { text: root })])]) : null,
-      el("p", { class: "dm-hint", text: "DNS records and zones are not touched: remove them in the Zone Editor if the name is gone for good." }),
+      zoneRow,
     ].filter(Boolean)), [go]);
   }
 
@@ -6934,11 +6948,20 @@
         ]),
         el("div", { class: "dmx-chks" }, [chk(!!live, "DMARC", "The policy record at _dmarc"), chk(!!st.spf, "SPF", st.spf || "Which servers may send"), chk(!!st.dkim, "DKIM", "A signing key in DNS")]),
       ]);
+      const recName = ["_dmarc", domain].join(".");
+      const elsewhere = !!(st.zone && !st.served && st.zone_record && st.zone_record !== st.record);
       const recBox = el("div", { class: "dmx-live" }, [
         el("div", { class: "dmx-live-h" }, [el("span", { text: st.record ? `Published at _dmarc.${domain}` : st.parent_record ? `Inherited from _dmarc.${st.org}` : "Nothing published yet" }),
           live ? btn("Copy", () => copyText(live), "btn-ghost btn-sm") : null].filter(Boolean)),
         live ? el("code", { class: "dmx-live-rec", text: live }) : null,
-        st.pending ? el("p", { class: "dmx-pend" }, [icon("clock", 13), " Saved here; resolvers that asked before still hold the old answer for up to an hour."]) : null,
+        // Saved in a zone here that the world doesn't ask: say so, and hand over the record for the DNS provider.
+        ...(elsewhere ? [
+          el("p", { class: "dmx-flash bad" }, [icon("warning", 13), el("span", { text: `The record is saved in this server's zone, but ${st.zone} uses nameservers somewhere else, so nobody sees it and the grade stays the same. Add this TXT record at your DNS provider, or point the domain's nameservers at this server.` })]),
+          el("div", { class: "dmx-live-h" }, [el("span", { text: "Name" }), btn("Copy", () => copyText(recName), "btn-ghost btn-sm")]),
+          el("code", { class: "dmx-live-rec", text: recName }),
+          el("div", { class: "dmx-live-h" }, [el("span", { text: "Value" }), btn("Copy", () => copyText(st.zone_record), "btn-ghost btn-sm")]),
+          el("code", { class: "dmx-live-rec", text: st.zone_record }),
+        ] : [st.pending ? el("p", { class: "dmx-pend" }, [icon("clock", 13), " Saved here; resolvers that asked before still hold the old answer for up to an hour."]) : null]),
         flash ? el("p", { class: `dmx-flash ${flash.ok ? "ok" : "bad"}` }, [icon(flash.ok ? "check" : "warning", 13), " ", flash.text]) : null,
       ].filter(Boolean));
       const notes = st.assess.notes.length ? el("ul", { class: "dmx-notes" }, st.assess.notes.map((n) => el("li", { class: n.tone }, [icon(n.tone === "good" ? "check" : n.tone === "bad" ? "error" : "warning", 14), el("span", { text: n.text })]))) : null;
@@ -8424,7 +8447,7 @@
     const f = recordForm(domain, { type }, false);
     const go = el("button", { class: "btn btn-primary", text: `Add ${type} record`, onclick: async () => {
       go.disabled = true;
-      try { await API.dnsRecordAdd(domain, f.read()); closeModal(); toast(`${type} record added to ${domain}`, "good"); done && done(); }
+      try { const r = await API.dnsRecordAdd(domain, f.read()); closeModal(); toast(`${type} record added to ${domain}`, "good"); zoneFixed(r); done && done(); }
       catch (e) { toast(e.message, "bad"); go.disabled = false; }
     } });
     openModal(`Add a record · ${domain}`, f.node, [go]);
@@ -8449,6 +8472,11 @@
       catch (e) { toast(e.message, "bad"); go.disabled = false; }
     } });
     openModal("Create a DNS zone", body, [go]);
+  }
+
+  // What the panel put right by itself while saving (a nameserver without an address, a record there twice).
+  function zoneFixed(r) {
+    if (r && r.fixed && r.fixed.length) setTimeout(() => toast(`Also: ${r.fixed.join(", ")}`, "good"), 1800);  // after the "saved" message
   }
 
   function zoneBanner(bind) {
@@ -8487,6 +8515,7 @@
           el("td", { class: "actions" }, x.zone ? [
             ...["A", "CNAME", "MX"].map((t) => el("button", { class: "btn btn-sm", onclick: () => quickAddRecord(x.domain, t, load) }, ["+ ", t, " Record"])),
             el("button", { class: "btn btn-sm btn-ghost", onclick: () => openZone(x.domain) }, [icon("services", 13), " Manage"]),
+            el("button", { class: "btn btn-sm btn-ghost dm-ico dm-del", title: "Delete zone", onclick: () => deleteZoneModal(x.domain, load) }, icon("trash", 13)),
           ] : [el("button", { class: "btn btn-sm btn-primary", onclick: () => createZoneModal(x.domain, () => load()) }, [icon("zone", 13), " Create zone"])]),
         ]))),
       ])));
@@ -8496,6 +8525,16 @@
     const load = async () => { await guardedLoad(async () => { data = await API.dnsZones(); bannerBox.innerHTML = ""; bannerBox.append(zoneBanner(data.bind_installed)); render(); if (data.bind_installed) secondaryCard(secBox); }); };
     search.addEventListener("input", render);
     state.refreshHandler = load; load();
+  }
+
+  // Delete a whole zone, asked in the page (the file is kept on the server under another name).
+  function deleteZoneModal(domain, done) {
+    const go = el("button", { class: "btn btn-danger", onclick: async () => {
+      go.disabled = true;
+      try { await API.dnsZoneDelete(domain); closeModal(); toast("Zone deleted", "good"); done(); }
+      catch (e) { toast(e.message, "bad"); go.disabled = false; }
+    } }, [icon("trash", 14), " Delete zone"]);
+    openModal("Delete zone", el("p", { class: "muted", text: `Delete the whole DNS zone for ${domain}? (a backup copy of the file is kept)` }), [go]);
   }
 
   // Secondary DNS: who may copy our zones (zone transfers). Detected from the zones' NS
@@ -8556,9 +8595,23 @@
       root.append(el("div", { class: "zn-ns" }, [
         el("span", { class: "muted", text: "Nameservers in this zone:" }), ...(z.ns_zone.length ? z.ns_zone.map((n) => el("span", { class: "zn-nschip", text: n })) : [el("span", { class: "muted", text: "none" })]),
         el("span", { class: "zn-sep" }),
-        el("span", { class: "muted", text: "Live (registrar):" }), ...(z.ns_live.length ? z.ns_live.map((n) => el("span", { class: `zn-nschip ${nsMatch ? "ok" : "live"}`, text: n })) : [el("span", { class: "muted", text: "not resolving" })]),
+        el("span", { class: "muted", text: "Live (registrar):" }), ...(z.ns_live.length ? z.ns_live.map((n) => el("span", { class: `zn-nschip ${nsMatch ? "ok" : "live"}`, text: n })) : [el("span", { class: "muted", text: z.ns_checked ? "not resolving" : "not checked, the dnsutils package is missing" })]),
         !nsMatch && z.ns_live.length ? el("span", { class: "dm-hint", text: "Live DNS is served elsewhere, copy records there, or point the registrar at your nameservers." }) : null,
       ]));
+
+      if (z.ns_missing.length) root.append(el("div", { class: "dm-note warn" }, [icon("error", 15),
+        el("span", { text: `${z.ns_missing.join(", ")} has no address, so this zone can't answer. The panel can add it.` }),
+        el("button", { class: "btn btn-sm btn-primary", text: "Fix it", onclick: async (e) => {
+          e.target.disabled = true;
+          try { zoneFixed(await API.dnsZoneRepair(domain)); done("Zone repaired"); } catch (err) { toast(err.message, "bad"); e.target.disabled = false; }
+        } })]));
+      else if (z.ns_checked && !nsMatch && z.ns_glue.length) root.append(el("details", { class: "dm-note zn-live" }, [
+        el("summary", { text: `This zone isn't live yet: ${domain} doesn't use its nameservers` }),
+        el("ol", {}, [
+          el("li", { text: `At your registrar, register the nameservers with their addresses (also called glue, host records or personal DNS): ${z.ns_glue.map((g) => `${g.host} → ${g.ip}`).join(", ")}` }),
+          el("li", { text: `Then set them as the nameservers of ${domain}. It can take up to 48 hours to show everywhere.` }),
+          el("li", { text: "Port 53 (UDP and TCP) must reach this server. Hosting providers often have a firewall of their own: open it there too." }),
+        ])]));
 
       const typeChips = el("div", { class: "zn-typef" }, ["All", ...REC_TYPES].map((t) => {
         const n = t === "All" ? z.records.length : z.records.filter((r) => r.type === t).length;
@@ -8570,10 +8623,7 @@
         [el("option", { value: "", text: "+ Add Record" }), ...REC_TYPES.map((t) => el("option", { value: t, text: `${t}, ${REC_HELP[t].split(", ")[0].replace(/\.$/, "")}` }))]);
       root.append(el("div", { class: "dm-bar" }, [q, typeChips, el("span", { class: "grow" }), addSel,
         el("button", { class: "btn btn-sm", onclick: exportZone }, [icon("mime", 13), " Export"]),
-        el("button", { class: "btn btn-sm btn-danger", title: "Delete zone", onclick: async () => {
-          if (!confirmInline(`Delete the whole DNS zone for ${domain}? (a backup copy of the file is kept)`)) return;
-          try { await API.dnsZoneDelete(domain); toast("Zone deleted", "good"); navigate("zones"); } catch (e) { toast(e.message, "bad"); }
-        } }, icon("error", 13))]));
+        el("button", { class: "btn btn-sm btn-danger", onclick: () => deleteZoneModal(domain, () => navigate("zones")) }, [icon("trash", 13), " Delete zone"])]));
       const tableBox = el("div");
       root.append(tableBox);
       root.append(el("p", { class: "dm-hint zn-foot", text: `SOA serial ${z.soa.serial} · refresh ${z.soa.refresh}s · default TTL ${z.ttl}s, the serial is bumped automatically on every save.` }));
@@ -8612,8 +8662,8 @@
         const save = el("button", { class: "btn btn-sm btn-primary", onclick: async () => {
           save.disabled = true;
           try {
-            if (index == null) await API.dnsRecordAdd(domain, f.read());
-            else await API.dnsRecordUpdate(domain, index, f.read(), { name: r.name, type: r.type });
+            const res = index == null ? await API.dnsRecordAdd(domain, f.read()) : await API.dnsRecordUpdate(domain, index, f.read(), { name: r.name, type: r.type });
+            zoneFixed(res);
             done(index == null ? "Record added" : "Record saved");
           } catch (e) { toast(e.message, "bad"); save.disabled = false; }
         } }, index == null ? "Add record" : "Save record");
@@ -11002,6 +11052,15 @@
         genPassword, fmtBytes, ago, downloadText, esc, requireCard, jobPanel });
     }
     return MAILV || {};
+  }
+
+  // ---- AuroMail (frontend/js/auromail.js, loaded before this file) ----
+  let AUROMAILV = null;
+  function auroMailViews() {
+    if (!AUROMAILV && window.AuroraAuroMail) {
+      AUROMAILV = window.AuroraAuroMail({ el, icon, btn, pill, toast, API, navigate, state, openModal, closeModal, copyText, genPassword, fmtBytes });
+    }
+    return AUROMAILV || {};
   }
 
   // ---- go ----

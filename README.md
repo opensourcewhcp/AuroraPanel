@@ -5,7 +5,7 @@ Websites, email, VPN, backups, security and monitoring, all from one browser tab
 Free, open source, MIT licensed.</p>
 
 <p align="center">
-  <a href="https://github.com/opensourcewhcp/AuroraPanel/releases"><img alt="Version 1.2.20" src="https://img.shields.io/badge/version-1.2.20-ff7a1a"></a>
+  <a href="https://github.com/opensourcewhcp/AuroraPanel/releases"><img alt="Version 1.2.21" src="https://img.shields.io/badge/version-1.2.21-ff7a1a"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-green"></a>
   <img alt="Python 3.15" src="https://img.shields.io/badge/python-3.15-blue">
   <img alt="Runs on Raspberry Pi" src="https://img.shields.io/badge/runs%20on-Raspberry%20Pi-c51a4a">
@@ -24,6 +24,18 @@ AuroraPanel is a lightweight web hosting control panel for **Raspberry Pi** and 
 Debian, Ubuntu or Fedora server, laid out like cPanel. It runs comfortably on a Raspberry Pi 3 B+.
 
 **[Website](https://aurora51.com)** · **[Documentation](docs/README.md)** · **[All features](docs/features.md)** · **[Forum thread](https://forums.raspberrypi.com/viewtopic.php?p=2388892)**
+
+## New feature: AuroMail
+
+Read, write and answer the mail of your server's own mailboxes right inside the panel. The Inbox shows
+each person with the conversation next to it, or every email as a plain list, with Drafts, Sent, Spam
+and Trash one click away. HTML mail opens in a locked frame where scripts never run.
+
+<p align="center">
+  <img alt="AuroMail in AuroraPanel: people on the left, the conversation with one of them as bubbles on the right, and an answer box underneath" src="docs/screenshots/auromail.png" width="900">
+</p>
+
+We keep improving the user interface and are targeting an LTS release. Please stay tuned!
 
 ## Install in one minute
 

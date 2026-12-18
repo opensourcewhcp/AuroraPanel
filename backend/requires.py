@@ -166,6 +166,11 @@ def _bind_defaults() -> list[str]:
             + (f" ({', '.join(r['allowed'])})" if r.get("allowed") else "")]
 
 
+def _bind_zones() -> list[str]:
+    from . import dnszones
+    return dnszones.publish_saved()
+
+
 GCLOUD_KEYRING = Path("/usr/share/keyrings/cloud.google.gpg")
 GCLOUD_LIST = Path("/etc/apt/sources.list.d/google-cloud-sdk.list")
 
@@ -252,9 +257,9 @@ COMPONENTS: dict[str, dict] = {
     "bind9": {
         "name": "BIND9 DNS server", "icon": "dns", "size": "about 5 MB",
         "desc": "Answers DNS for your own domains, so the Zone Editor's records go live.",
-        "pkgs": ["bind9", "bind9-utils"],
+        "pkgs": ["bind9", "bind9-utils", "bind9-dnsutils"],  # dnsutils: dig, to see which nameservers a domain really uses
         "check": lambda: _have("bind9"),
-        "post": lambda: _enable("named") + _ufw_allow("53") + _bind_defaults(),
+        "post": lambda: _enable("named") + _ufw_allow("53") + _bind_defaults() + _bind_zones(),
     },
     "certbot": {
         "name": "Certbot (Let's Encrypt)", "icon": "lock", "size": "about 10 MB",

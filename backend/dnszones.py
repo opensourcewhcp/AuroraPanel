@@ -118,7 +118,9 @@ def detected_secondaries() -> dict[str, list[str]]:
             host = r["target"].rstrip(".")
             if host in out:
                 continue
-            ips = [i for i in _ips(host) if i not in mine]
+            # A nameserver inside the zone is where the zone says it is. Public DNS may still name the previous server.
+            own = [x["address"] for x in z["records"] if x["type"] in ("A", "AAAA") and x["name"] == host + "."]
+            ips = [i for i in own or _ips(host) if i not in mine]
             if ips:
                 out[host] = ips
     return out
@@ -392,6 +394,48 @@ def _check_conflicts(records: list[dict]) -> None:
             raise ZoneError(f"{name} has a CNAME plus other records — a CNAME must be the only record for a name")
 
 
+# A nameserver inside its own zone (ns1.example.com for example.com) only works with an address next to it,
+# and BIND refuses the whole zone without one. So the panel keeps the two together.
+_NS_LABEL = re.compile(r"^ns\d{1,2}$")
+
+
+def _own_ns(z: dict, domain: str) -> list[str]:
+    """The zone's nameservers whose names are inside the zone, in order, each once."""
+    return list(dict.fromkeys(r["target"] for r in z["records"] if r["type"] == "NS" and r["name"] == domain + "."
+                              and r["target"].endswith("." + domain + ".")))
+
+
+def _ns_without_address(z: dict, domain: str) -> list[str]:
+    # A CNAME there is left for named-checkzone to explain: an address next to it would be a second mistake.
+    have = {r["name"] for r in z["records"] if r["type"] in ("A", "AAAA", "CNAME")}
+    return [h for h in _own_ns(z, domain) if h not in have]
+
+
+def _ns_address(z: dict, domain: str) -> str:
+    """Where a nameserver without an address goes: where the zone's other nameservers are, else where the domain is."""
+    a = {}
+    for r in z["records"]:
+        if r["type"] == "A":
+            a.setdefault(r["name"], r["address"])
+    return next((a[h] for h in _own_ns(z, domain) if h in a), None) or a.get(domain + ".") or _local_ip()
+
+
+def _fix_nameservers(domain: str, z: dict) -> list[str]:
+    """Give every nameserver inside the zone an address and drop records that are there twice. Returns what changed."""
+    fixed, seen = [], {}
+    for r in z["records"]:
+        key = (r["name"], r["type"], _rdata(r))
+        if key in seen:
+            fixed.append(f"removed a second copy of {r['type']} {r['name'].rstrip('.')}")
+        seen[key] = r  # the later one wins, so a new TTL counts
+    z["records"] = list(seen.values())
+    for host in _ns_without_address(z, domain):
+        ip = _ns_address(z, domain)
+        z["records"].append({"name": host, "ttl": 14400, "type": "A", "address": ip})
+        fixed.append(f"added A {host.rstrip('.')} → {ip}")
+    return fixed
+
+
 def _rdata(r: dict) -> str:
     t = r["type"]
     if t in ("A", "AAAA"):
@@ -440,6 +484,7 @@ def _load(domain: str) -> dict:
 
 def _write(domain: str, z: dict) -> dict:
     domain = _dom(domain)
+    fixed = _fix_nameservers(domain, z)
     _check_conflicts(z["records"])
     z["soa"]["serial"] = _next_serial(z["soa"]["serial"])
     text = render(domain, z["soa"], z["records"], z.get("ttl", 14400))
@@ -461,7 +506,7 @@ def _write(domain: str, z: dict) -> dict:
             apply_options()  # NS records may name new secondaries
         except ZoneError:
             pass
-    return {"ok": True, "serial": z["soa"]["serial"], "served": served}
+    return {"ok": True, "serial": z["soa"]["serial"], "served": served, "fixed": fixed}
 
 
 def _publish(domain: str) -> bool:
@@ -476,6 +521,23 @@ def _publish(domain: str) -> bool:
     if r.returncode != 0:
         subprocess.run(["systemctl", "reload", "named"], capture_output=True, timeout=30)
     return True
+
+
+def publish_saved() -> list[str]:
+    """Hand BIND the zones that were saved before it was installed. Returns what was done, one line per zone."""
+    out = []
+    if not (bind_installed() and NAMED_LOCAL.exists() and ZONE_DIR.exists()):
+        return out
+    for f in sorted(ZONE_DIR.glob("db.*")):
+        d = f.name[3:]
+        if not _DOMAIN.match(d) or f'zone "{d}"' in NAMED_LOCAL.read_text() or not f.read_text(errors="replace").startswith(HEADER):
+            continue
+        try:
+            r = _write(d, _load(d))
+            out.append(f"• Zone {d} is served now" + (f" ({', '.join(r['fixed'])})" if r["fixed"] else ""))
+        except (ZoneError, OSError, subprocess.SubprocessError) as e:
+            out.append(f"! Zone {d}: {e}")
+    return out
 
 
 def _unpublish(domain: str) -> None:
@@ -523,8 +585,11 @@ def get_zone(domain: str) -> dict:
     domain = _dom(domain)
     z = _load(domain)
     ns_zone = sorted(r["target"].rstrip(".") for r in z["records"] if r["type"] == "NS" and r["name"] == domain + ".")
+    a = {r["name"]: r["address"] for r in reversed(z["records"]) if r["type"] == "A"}
     return {"domain": domain, "soa": z["soa"], "ttl": z["ttl"], "records": z["records"], "ns_zone": ns_zone,
-            "ns_live": _live_ns(domain), "bind_installed": bind_installed(), "zone_text": _path(domain).read_text(errors="replace")}
+            "ns_missing": [h.rstrip(".") for h in _ns_without_address(z, domain)],
+            "ns_glue": [{"host": h.rstrip("."), "ip": a[h]} for h in _own_ns(z, domain) if h in a and ipaddress.ip_address(a[h]).is_global],
+            "ns_live": _live_ns(domain), "ns_checked": bool(shutil.which("dig")), "bind_installed": bind_installed(), "zone_text": _path(domain).read_text(errors="replace")}
 
 
 def _local_ip() -> str:
@@ -615,8 +680,23 @@ def _find(z: dict, index: int, fingerprint: dict | None) -> int:
 def add_record(domain: str, record: dict) -> dict:
     domain = _dom(domain)
     z = _load(domain)
-    z["records"].append(clean_record(record, domain))
-    return _write(domain, z)
+    rec = clean_record(record, domain)
+    z["records"].append(rec)
+    added = []
+    # ns3 with an address is meant as a nameserver: name it as one, unless the zone uses someone else's nameservers.
+    d, ns = domain + ".", [r["target"] for r in z["records"] if r["type"] == "NS" and r["name"] == domain + "."]
+    if (rec["type"] in ("A", "AAAA") and _NS_LABEL.match(rec["name"][: -len(d) - 1]) and rec["name"] not in ns
+            and all(t.endswith("." + d) for t in ns)):
+        z["records"].append({"name": d, "ttl": 86400, "type": "NS", "target": rec["name"]})
+        added.append(f"added NS {domain} → {rec['name'].rstrip('.')}")
+    r = _write(domain, z)
+    r["fixed"] = added + r["fixed"]
+    return r
+
+
+def repair_zone(domain: str) -> dict:
+    """Save the zone again, which adds what its nameservers miss."""
+    return _write(domain, _load(domain))
 
 
 def update_record(domain: str, index: int, record: dict, fingerprint: dict | None = None) -> dict:
@@ -629,7 +709,11 @@ def update_record(domain: str, index: int, record: dict, fingerprint: dict | Non
 def delete_record(domain: str, index: int, fingerprint: dict | None = None) -> dict:
     domain = _dom(domain)
     z = _load(domain)
-    z["records"].pop(_find(z, index, fingerprint))
+    r = z["records"].pop(_find(z, index, fingerprint))
+    if r["type"] in ("A", "AAAA") and r["name"] in _ns_without_address(z, domain):
+        host = r["name"].rstrip(".")
+        raise ZoneError(f"{host} is one of this zone's nameservers and needs an address. Edit the record to change it, "
+                        f"or delete the NS record for {host} first.")
     return _write(domain, z)
 
 

@@ -1243,10 +1243,25 @@ def _docroot_deletable(name: str, docroot: str) -> Path:
     return p
 
 
-def remove_site(name: str, delete_files: bool = False, backup: bool = False) -> dict:
+def _drop_zone(name: str) -> str | None:
+    """Deletes the DNS zone that goes with a site (same name, www. aside). Returns the zone's name when one
+    was deleted. The site is already gone by then, so a zone that can't be deleted is no reason to fail."""
+    from . import dnszones
+    zone = name[4:] if name.startswith("www.") else name
+    try:
+        if not dnszones._path(zone).exists():
+            return None
+        dnszones.delete_zone(zone)
+        return zone
+    except (dnszones.ZoneError, OSError) as quiet_exc:
+        problems.quiet(quiet_exc)
+        return None
+
+
+def remove_site(name: str, delete_files: bool = False, backup: bool = False, delete_zone: bool = False) -> dict:
     """Removes the Apache site. With backup, the document root is archived under Backups (and the conf kept in
     the site backups) before anything changes; with delete_files the document root goes too. Either option
-    runs as a job with a progress log and returns {"job": id}."""
+    runs as a job with a progress log and returns {"job": id}. With delete_zone the site's DNS zone goes too."""
     _require()
     conf = _conf_for(name)
     if not conf:
@@ -1254,7 +1269,10 @@ def remove_site(name: str, delete_files: bool = False, backup: bool = False) -> 
     if conf.name in SYSTEM_CONFS:
         raise SiteError("Refusing to remove a system default site")
     if not (delete_files or backup):
-        return _remove_site_conf(conf, name)
+        r = _remove_site_conf(conf, name)
+        if delete_zone:
+            r["zone_deleted"] = _drop_zone(name)
+        return r
     docroot = _settings_from_conf(conf)["docroot"]
     root = _docroot_deletable(name, docroot) if delete_files else (Path(docroot) if docroot else None)
 
@@ -1281,6 +1299,9 @@ def remove_site(name: str, delete_files: bool = False, backup: bool = False) -> 
         log(f"• Removing the Apache site for {name}…")
         _remove_site_conf(conf, name)
         log(f"✓ {name} is no longer served")
+        zone = _drop_zone(name) if delete_zone else None
+        if zone:
+            log(f"✓ DNS zone {zone} deleted")
         if delete_files:
             if root.exists():
                 log(f"• Deleting {root}…")
@@ -1289,7 +1310,7 @@ def remove_site(name: str, delete_files: bool = False, backup: bool = False) -> 
                 log(f"✓ Deleted {root}")
             else:
                 log(f"• {root} is already gone")
-        return {"ok": True, "deleted": bool(delete_files)}
+        return {"ok": True, "deleted": bool(delete_files), "zone_deleted": zone}
     return {"job": jobs.launch_fn(f"Remove domain {name}", fn, meta={"site": name}).id}
 
 

@@ -89,6 +89,9 @@
 " Check Email": [
 "frontend/js/mail.js"
 ],
+" Check for new mail": [
+"frontend/js/auromail.js"
+],
 " Create": [
 "frontend/js/extras.js",
 "frontend/js/mail.js"
@@ -118,6 +121,15 @@
 "frontend/js/app.js"
 ],
 " Delete domain and files": [
+"frontend/js/app.js"
+],
+" Delete for good": [
+"frontend/js/auromail.js"
+],
+" Delete mailbox": [
+"frontend/js/auromail.js"
+],
+" Delete zone": [
 "frontend/js/app.js"
 ],
 " Detect only: recorded as would have been banned.": [
@@ -193,6 +205,9 @@
 " MHz": [
 "frontend/js/app.js"
 ],
+" Mailboxes": [
+"frontend/js/auromail.js"
+],
 " Manage": [
 "frontend/js/app.js"
 ],
@@ -201,6 +216,9 @@
 ],
 " New folder site": [
 "frontend/js/app.js"
+],
+" New message": [
+"frontend/js/auromail.js"
 ],
 " No issues on this target.": [
 "frontend/js/ops.js"
@@ -244,6 +262,9 @@
 " Renew now, even if it isn't due yet ": [
 "frontend/js/app.js"
 ],
+" Reply": [
+"frontend/js/auromail.js"
+],
 " Rescan": [
 "frontend/js/app.js"
 ],
@@ -267,6 +288,9 @@
 ],
 " Saved here; resolvers that asked before still hold the old answer for up to an hour.": [
 "frontend/js/app.js"
+],
+" Send": [
+"frontend/js/auromail.js"
 ],
 " Set up": [
 "frontend/js/app.js"
@@ -489,6 +513,9 @@
 ],
 " · {0} times": [
 "frontend/js/app.js"
+],
+" · {0} unread": [
+"frontend/js/auromail.js"
 ],
 " · {0}{1} since last run": [
 "frontend/js/ops.js"
@@ -1133,6 +1160,9 @@
 "A match is recorded under Bans. Auto-ban is off, so nobody is banned.": [
 "frontend/js/extras.js"
 ],
+"A message can go to at most {0} addresses": [
+"backend/auromail.py"
+],
 "A minimal command line. Fine for scripts, spartan for people.": [
 "frontend/js/app.js"
 ],
@@ -1539,6 +1569,7 @@
 ],
 "Address": [
 "frontend/js/app.js",
+"frontend/js/auromail.js",
 "frontend/js/extras.js",
 "frontend/js/mail.js"
 ],
@@ -1666,6 +1697,7 @@
 ],
 "All": [
 "frontend/js/app.js",
+"frontend/js/auromail.js",
 "frontend/js/extras.js",
 "frontend/js/mail.js",
 "frontend/js/ops.js"
@@ -1687,6 +1719,9 @@
 ],
 "All domains ({0})": [
 "frontend/js/mail.js"
+],
+"All emails": [
+"frontend/js/auromail.js"
 ],
 "All good, nothing needs you": [
 "frontend/js/ops.js"
@@ -1830,6 +1865,9 @@
 "Also answer on <b>www.</b>": [
 "frontend/js/app.js"
 ],
+"Also delete its DNS zone ": [
+"frontend/js/app.js"
+],
 "Also delete its anonymous volumes, can't be undone": [
 "frontend/js/ops.js"
 ],
@@ -1850,6 +1888,9 @@
 "frontend/js/app.js"
 ],
 "Also remove the site that was created for it?": [
+"frontend/js/app.js"
+],
+"Also: {0}": [
 "frontend/js/app.js"
 ],
 "Always allow (whitelist)": [
@@ -1980,6 +2021,9 @@
 ],
 "Answer": [
 "frontend/js/app.js"
+],
+"Answered": [
+"frontend/js/auromail.js"
 ],
 "Answers": [
 "frontend/js/app.js",
@@ -2393,6 +2437,9 @@
 "At your registrar's DNS, create this record so the domain points at this server:": [
 "frontend/js/app.js"
 ],
+"At your registrar, register the nameservers with their addresses (also called glue, host records or personal DNS): {0}": [
+"frontend/js/app.js"
+],
 "Attack reports": [
 "frontend/js/ops.js"
 ],
@@ -2424,6 +2471,10 @@
 "frontend/js/app.js"
 ],
 "August": [
+"frontend/js/app.js"
+],
+"AuroMail": [
+"frontend/index.html",
 "frontend/js/app.js"
 ],
 "Aurora VPN ({0})": [
@@ -2861,6 +2912,9 @@
 "BigQuery's bq tool isn't installed (it comes with the Google Cloud CLI)": [
 "backend/cloudapps.py"
 ],
+"Blank = made for you": [
+"frontend/js/auromail.js"
+],
 "Block attacks": [
 "frontend/js/extras.js",
 "frontend/js/nginx.js"
@@ -3160,6 +3214,7 @@
 "Cancel": [
 "backend/slackbot.py",
 "frontend/js/app.js",
+"frontend/js/auromail.js",
 "frontend/js/caddy.js",
 "frontend/js/nginx.js"
 ],
@@ -3202,6 +3257,9 @@
 "Caught by": [
 "frontend/js/app.js",
 "frontend/js/extras.js"
+],
+"Cc": [
+"frontend/js/auromail.js"
 ],
 "Certbot (Let's Encrypt)": [
 "backend/requires.py"
@@ -3406,6 +3464,9 @@
 ],
 "Checked every 6 hours.": [
 "frontend/js/ops.js"
+],
+"Checked for new mail": [
+"frontend/js/auromail.js"
 ],
 "Checked {0} · {1} · {2} s{3}": [
 "frontend/js/ops.js"
@@ -3670,12 +3731,19 @@
 ],
 "Close": [
 "frontend/js/app.js",
+"frontend/js/auromail.js",
 "frontend/js/caddy.js",
 "frontend/js/nginx.js",
 "frontend/js/ops.js"
 ],
 "Close idle clients after (s)": [
 "backend/appconfig.py"
+],
+"Closed": [
+"frontend/js/auromail.js"
+],
+"Closed, nothing more to do": [
+"frontend/js/auromail.js"
 ],
 "Closed: not reachable from the internet": [
 "frontend/js/app.js"
@@ -3956,6 +4024,12 @@
 "Controlling another server needs your password again. It counts for ten minutes.": [
 "frontend/js/ops.js"
 ],
+"Conversation with": [
+"frontend/js/auromail.js"
+],
+"Conversations": [
+"frontend/js/auromail.js"
+],
 "Convert": [
 "frontend/js/app.js"
 ],
@@ -3997,6 +4071,7 @@
 ],
 "Copy": [
 "frontend/js/app.js",
+"frontend/js/auromail.js",
 "frontend/js/cloud.js",
 "frontend/js/extras.js",
 "frontend/js/mail.js",
@@ -4016,6 +4091,7 @@
 ],
 "Copy failed": [
 "frontend/js/app.js",
+"frontend/js/auromail.js",
 "frontend/js/extras.js",
 "frontend/js/mail.js",
 "frontend/js/ops.js"
@@ -4399,6 +4475,9 @@
 ],
 "Create local site": [
 "frontend/js/app.js"
+],
+"Create mailbox": [
+"frontend/js/auromail.js"
 ],
 "Create many accounts from a file": [
 "frontend/js/mail.js"
@@ -4799,6 +4878,9 @@
 "Databases stay on disk but nothing can use them until it is reinstalled.": [
 "frontend/js/app.js"
 ],
+"Date": [
+"frontend/js/auromail.js"
+],
 "Day": [
 "frontend/js/extras.js",
 "frontend/js/ops.js"
@@ -4882,6 +4964,7 @@
 ],
 "Delete": [
 "frontend/js/app.js",
+"frontend/js/auromail.js",
 "frontend/js/extras.js",
 "frontend/js/mail.js",
 "frontend/js/ops.js"
@@ -4900,6 +4983,12 @@
 ],
 "Delete all deferred": [
 "frontend/js/mail.js"
+],
+"Delete all spam": [
+"frontend/js/auromail.js"
+],
+"Delete all spam?": [
+"frontend/js/auromail.js"
 ],
 "Delete folder site /{0}": [
 "frontend/js/app.js"
@@ -4940,6 +5029,9 @@
 "Delete the {0} email account(s) on {1} first": [
 "backend/mail.py"
 ],
+"Delete this message for good?": [
+"frontend/js/auromail.js"
+],
 "Delete user \"{0}\"?{1}": [
 "frontend/js/app.js"
 ],
@@ -4963,6 +5055,9 @@
 ],
 "Delete {0} {1}?": [
 "frontend/js/app.js"
+],
+"Delete {0}?": [
+"frontend/js/auromail.js"
 ],
 "Delete {0}? Sign-in stops at once and new mail to it is refused.": [
 "frontend/js/mail.js"
@@ -5423,6 +5518,9 @@
 "Dozens of": [
 "frontend/js/app.js"
 ],
+"Drafts": [
+"frontend/js/auromail.js"
+],
 "Drop": [
 "frontend/js/app.js"
 ],
@@ -5634,6 +5732,12 @@
 "Empty hides the lighttpd version.": [
 "backend/appconfig.py"
 ],
+"Empty the Trash": [
+"frontend/js/auromail.js"
+],
+"Empty the Trash?": [
+"frontend/js/auromail.js"
+],
 "Empty the database first (recommended, leftovers can clash with the dump)": [
 "frontend/js/app.js"
 ],
@@ -5779,6 +5883,9 @@
 "Enter a name": [
 "frontend/js/app.js"
 ],
+"Enter a name and a domain for the mailbox": [
+"frontend/js/auromail.js"
+],
 "Enter a name first": [
 "frontend/js/app.js"
 ],
@@ -5911,6 +6018,9 @@
 ],
 "Enter where to forward to, for example 3000, localhost:3000 or http://127.0.0.1:3000": [
 "backend/proxysites.py"
+],
+"Enter who the message is for": [
+"backend/auromail.py"
 ],
 "Enter your authenticator code to continue.": [
 "frontend/js/app.js"
@@ -6619,6 +6729,9 @@
 "Fix all {0}": [
 "frontend/js/ops.js"
 ],
+"Fix it": [
+"frontend/js/app.js"
+],
 "Fix permissions": [
 "frontend/js/app.js",
 "frontend/js/extras.js",
@@ -6929,6 +7042,7 @@
 ],
 "From": [
 "frontend/js/app.js",
+"frontend/js/auromail.js",
 "frontend/js/mail.js",
 "frontend/js/ops.js"
 ],
@@ -7800,7 +7914,8 @@
 "frontend/js/app.js"
 ],
 "Inbox": [
-"frontend/js/app.js"
+"frontend/js/app.js",
+"frontend/js/auromail.js"
 ],
 "Include sub-folders": [
 "frontend/js/app.js"
@@ -7962,6 +8077,9 @@
 ],
 "Install it to protect SSH, this panel, OpenVPN, FTP, web logins and MariaDB from password guessing.": [
 "frontend/js/app.js"
+],
+"Install it under Email, then come back here to read and write mail.": [
+"frontend/js/auromail.js"
 ],
 "Install now": [
 "frontend/js/app.js"
@@ -8660,6 +8778,9 @@
 "Leave empty: AuroraPanel finds it, or, if nothing serves that folder yet, makes it a local site at /": [
 "frontend/js/app.js"
 ],
+"Leave the password blank and a strong one is made for you and shown once.": [
+"frontend/js/auromail.js"
+],
 "Lenient, only obvious attacks": [
 "frontend/js/extras.js"
 ],
@@ -8911,6 +9032,7 @@
 ],
 "Loading…": [
 "frontend/js/app.js",
+"frontend/js/auromail.js",
 "frontend/js/caddy.js",
 "frontend/js/cloud.js",
 "frontend/js/extras.js",
@@ -9214,6 +9336,7 @@
 "backend/app.py"
 ],
 "Mailboxes": [
+"frontend/js/auromail.js",
 "frontend/js/mail.js"
 ],
 "Mailboxes elsewhere, read through this server's webmail. Only the server settings live here; the password is typed in webmail and never kept on this server, so nothing to steal if the panel is ever compromised.": [
@@ -9507,11 +9630,18 @@
 "frontend/js/app.js",
 "frontend/js/mail.js"
 ],
+"Message deleted": [
+"frontend/js/auromail.js"
+],
 "Message for the sender": [
 "frontend/js/mail.js"
 ],
 "Messages": [
+"frontend/js/auromail.js",
 "frontend/js/mail.js"
+],
+"Messages can be moved to the Inbox, Spam or the Trash": [
+"backend/auromail.py"
 ],
 "Messages deleted": [
 "frontend/js/mail.js"
@@ -9665,6 +9795,9 @@
 "frontend/js/app.js",
 "frontend/js/ops.js"
 ],
+"Move the message to the Trash first": [
+"backend/auromail.py"
+],
 "Move to folder": [
 "frontend/js/mail.js"
 ],
@@ -9680,11 +9813,23 @@
 "Moved": [
 "frontend/js/app.js"
 ],
+"Moved back to the Inbox": [
+"frontend/js/auromail.js"
+],
 "Moved permanently": [
 "frontend/js/extras.js"
 ],
+"Moved to Spam": [
+"frontend/js/auromail.js"
+],
 "Moved to recycle bin": [
 "frontend/js/app.js"
+],
+"Moved to the Inbox": [
+"frontend/js/auromail.js"
+],
+"Moved to the Trash": [
+"frontend/js/auromail.js"
 ],
 "Moved {0} item{1} into {2}": [
 "frontend/js/app.js"
@@ -9891,6 +10036,12 @@
 ],
 "New mail from {0}": [
 "frontend/js/app.js"
+],
+"New mailbox": [
+"frontend/js/auromail.js"
+],
+"New message": [
+"frontend/js/auromail.js"
 ],
 "New panel certificate": [
 "backend/secreport.py",
@@ -10165,6 +10316,9 @@
 "No content": [
 "frontend/js/extras.js"
 ],
+"No conversations yet.": [
+"frontend/js/auromail.js"
+],
 "No copies yet": [
 "frontend/js/ops.js"
 ],
@@ -10303,11 +10457,20 @@
 "No mail domains yet": [
 "frontend/js/mail.js"
 ],
+"No mail with that person in this mailbox": [
+"backend/auromail.py"
+],
 "No mail yet.": [
 "frontend/js/app.js"
 ],
 "No mailbox on this server yet": [
 "frontend/js/app.js"
+],
+"No mailbox {0} on this server": [
+"backend/auromail.py"
+],
+"No mailboxes yet. Create the first one above.": [
+"frontend/js/auromail.js"
 ],
 "No mailing lists": [
 "frontend/js/mail.js"
@@ -10637,6 +10800,9 @@
 "Nobody has visited this site yet.": [
 "frontend/js/extras.js"
 ],
+"Nobody here. Every conversation is under All.": [
+"frontend/js/auromail.js"
+],
 "Nobody in this period.": [
 "frontend/js/extras.js"
 ],
@@ -10815,6 +10981,9 @@
 "Not set up on this server yet. The first account you turn it on for sets it up: libpam-google-authenticator is installed and sshd is told to ask for codes.": [
 "frontend/js/app.js"
 ],
+"Not spam": [
+"frontend/js/auromail.js"
+],
 "Not watched while the firewall is off.": [
 "frontend/js/extras.js"
 ],
@@ -10865,6 +11034,9 @@
 ],
 "Nothing here.": [
 "frontend/js/app.js"
+],
+"Nothing here. Every message is under All.": [
+"frontend/js/auromail.js"
 ],
 "Nothing in this account and region. Create one in the provider's console.": [
 "frontend/js/cloud.js"
@@ -11353,6 +11525,7 @@
 ],
 "Open": [
 "frontend/js/app.js",
+"frontend/js/auromail.js",
 "frontend/js/cloud.js",
 "frontend/js/ops.js"
 ],
@@ -11364,6 +11537,9 @@
 ],
 "Open Deliverability: SPF, DKIM, DMARC and reverse DNS (PTR) must all be green.": [
 "frontend/js/mail.js"
+],
+"Open Email": [
+"frontend/js/auromail.js"
 ],
 "Open InstaWAFF": [
 "frontend/js/app.js"
@@ -11403,6 +11579,9 @@
 ],
 "Open connections": [
 "frontend/js/app.js"
+],
+"Open full message": [
+"frontend/js/auromail.js"
 ],
 "Open history": [
 "frontend/js/ops.js"
@@ -11546,6 +11725,9 @@
 ],
 "Operations/s": [
 "frontend/js/extras.js"
+],
+"Optional": [
+"frontend/js/auromail.js"
 ],
 "Optional address lock and expiry": [
 "frontend/js/app.js"
@@ -11894,6 +12076,7 @@
 "Password": [
 "frontend/index.html",
 "frontend/js/app.js",
+"frontend/js/auromail.js",
 "frontend/js/extras.js",
 "frontend/js/mail.js",
 "frontend/js/ops.js"
@@ -11928,6 +12111,7 @@
 ],
 "Password copied": [
 "frontend/js/app.js",
+"frontend/js/auromail.js",
 "frontend/js/mail.js"
 ],
 "Password for this user": [
@@ -12241,6 +12425,9 @@
 "Pick one of the ban lengths": [
 "backend/instaban.py"
 ],
+"Pick someone on the left to read the conversation.": [
+"frontend/js/auromail.js"
+],
 "Pick the domain the subdomain belongs to": [
 "backend/apps.py"
 ],
@@ -12349,6 +12536,9 @@
 "frontend/js/app.js",
 "frontend/js/mail.js",
 "frontend/js/ops.js"
+],
+"Port 53 (UDP and TCP) must reach this server. Hosting providers often have a firewall of their own: open it there too.": [
+"frontend/js/app.js"
 ],
 "Port 53/{0} is in use on {1} (its own DNS server?) — Pi-hole/AdGuard need it": [
 "backend/dockerapps.py"
@@ -12855,6 +13045,7 @@
 "frontend/js/app.js"
 ],
 "Quota": [
+"frontend/js/auromail.js",
 "frontend/js/mail.js"
 ],
 "Quota in MB (0 = unlimited)": [
@@ -12949,6 +13140,9 @@
 "Read DNS zone files": [
 "backend/permissions.py"
 ],
+"Read and answer mail right here": [
+"frontend/js/mail.js"
+],
 "Read and send mail in the browser at /webmail — the modern Elastic look, works on phones.": [
 "backend/requires.py"
 ],
@@ -12962,6 +13156,9 @@
 ],
 "Read only, plus what another panel's Servers page sends: restart or start a service, install updates, update AuroraPanel, ban and unban addresses.": [
 "frontend/js/app.js"
+],
+"Read, write and answer the mail of every mailbox on this server. No mailbox password needed.": [
+"frontend/js/auromail.js"
 ],
 "Reading backup…": [
 "frontend/js/app.js"
@@ -13484,6 +13681,12 @@
 "Renewing soon": [
 "frontend/js/ops.js"
 ],
+"Reopen": [
+"frontend/js/auromail.js"
+],
+"Reopened": [
+"frontend/js/auromail.js"
+],
 "Repair": [
 "frontend/js/app.js"
 ],
@@ -13510,6 +13713,9 @@
 ],
 "Replies go to the list": [
 "frontend/js/mail.js"
+],
+"Reply": [
+"frontend/js/auromail.js"
 ],
 "Reply to the same sender at most every … hours": [
 "frontend/js/mail.js"
@@ -13766,6 +13972,7 @@
 ],
 "Restore": [
 "frontend/js/app.js",
+"frontend/js/auromail.js",
 "frontend/js/ops.js"
 ],
 "Restore / import": [
@@ -14327,6 +14534,9 @@
 "Save and publish": [
 "frontend/js/app.js"
 ],
+"Save as draft": [
+"frontend/js/auromail.js"
+],
 "Save changes": [
 "frontend/js/app.js"
 ],
@@ -14384,6 +14594,9 @@
 "Saved and checked": [
 "frontend/js/caddy.js",
 "frontend/js/nginx.js"
+],
+"Saved in Drafts": [
+"frontend/js/auromail.js"
 ],
 "Saved on this server so backups run unattended, but keep a copy elsewhere: without it, the off-site copies can't be opened.": [
 "frontend/js/ops.js"
@@ -14543,6 +14756,9 @@
 ],
 "Search packages…": [
 "frontend/js/app.js"
+],
+"Search people…": [
+"frontend/js/auromail.js"
 ],
 "Search phrases": [
 "frontend/js/extras.js"
@@ -14765,6 +14981,9 @@
 "Sending and receiving": [
 "frontend/js/mail.js"
 ],
+"Sending is switched off for {0}": [
+"backend/auromail.py"
+],
 "Sends to": [
 "frontend/js/ops.js"
 ],
@@ -14772,7 +14991,8 @@
 "frontend/js/extras.js"
 ],
 "Sent": [
-"frontend/js/app.js"
+"frontend/js/app.js",
+"frontend/js/auromail.js"
 ],
 "Sent by this server's mail system.": [
 "frontend/js/ops.js"
@@ -14788,6 +15008,9 @@
 ],
 "Sent to the mailing list": [
 "frontend/js/mail.js"
+],
+"Sent to {0}": [
+"frontend/js/auromail.js"
 ],
 "Sent {0}: {1}": [
 "frontend/js/app.js"
@@ -15119,6 +15342,9 @@
 "Show log": [
 "frontend/js/app.js"
 ],
+"Show more": [
+"frontend/js/auromail.js"
+],
 "Show only this visitor": [
 "frontend/js/extras.js"
 ],
@@ -15374,10 +15600,16 @@
 "Space used by each mailbox": [
 "frontend/js/mail.js"
 ],
+"Spam": [
+"frontend/js/auromail.js"
+],
 "Spam Filters": [
 "frontend/index.html",
 "frontend/js/app.js",
 "frontend/js/mail.js"
+],
+"Spam deleted": [
+"frontend/js/auromail.js"
 ],
 "Spam score": [
 "frontend/js/mail.js"
@@ -15621,6 +15853,7 @@
 ],
 "Subject": [
 "frontend/js/app.js",
+"frontend/js/auromail.js",
 "frontend/js/mail.js"
 ],
 "Subject tag": [
@@ -15923,6 +16156,9 @@
 "That archive wasn't made by the Backup Wizard — use Restore on the Backups page": [
 "backend/backups.py"
 ],
+"That attachment isn't in this message": [
+"backend/auromail.py"
+],
 "That backup is in use right now — wait for the job to finish": [
 "backend/backups.py"
 ],
@@ -16003,11 +16239,17 @@
 "That isn't an IP address": [
 "backend/metrics.py"
 ],
+"That mailbox isn't on one of your websites' domains": [
+"backend/auromail.py"
+],
 "That matches normal traffic; real visitors would be banned": [
 "backend/instaban.py"
 ],
 "That matches ordinary browsers or tools; pick something only a scanner sends": [
 "backend/instaban.py"
+],
+"That message is no longer in this folder": [
+"backend/auromail.py"
 ],
 "That name belongs to another panel user": [
 "backend/app.py"
@@ -16378,6 +16620,12 @@
 "The look a browser gets the first time it opens this panel. The moon button in the header switches it for this browser only.": [
 "frontend/js/app.js"
 ],
+"The mail server didn't take the message: {0}": [
+"backend/auromail.py"
+],
+"The mail server isn't set up yet": [
+"frontend/js/auromail.js"
+],
 "The mail server isn't set up yet — open Email to install it": [
 "backend/mail.py"
 ],
@@ -16390,6 +16638,9 @@
 ],
 "The message is HTML": [
 "frontend/js/mail.js"
+],
+"The message is empty": [
+"backend/auromail.py"
 ],
 "The message was too large for the receiver": [
 "frontend/js/mail.js"
@@ -16513,6 +16764,9 @@
 ],
 "The receiving server's exact answer": [
 "frontend/js/mail.js"
+],
+"The record is saved in this server's zone, but {0} uses nameservers somewhere else, so nobody sees it and the grade stays the same. Add this TXT record at your DNS provider, or point the domain's nameservers at this server.": [
+"frontend/js/app.js"
 ],
 "The record, tag by tag": [
 "frontend/js/app.js"
@@ -16685,6 +16939,9 @@
 "Then run": [
 "frontend/js/app.js"
 ],
+"Then set them as the nameservers of {0}. It can take up to 48 hours to show everywhere.": [
+"frontend/js/app.js"
+],
 "Then watch it in Track Delivery.": [
 "frontend/js/mail.js"
 ],
@@ -16772,6 +17029,9 @@
 "This folder is empty": [
 "frontend/js/cloud.js"
 ],
+"This folder is empty.": [
+"frontend/js/auromail.js"
+],
 "This image starts a shell rather than a service, so “Keep it running” is on: the container stays up and you can open a shell inside it from the list.": [
 "frontend/js/ops.js"
 ],
@@ -16783,6 +17043,9 @@
 ],
 "This is a simple backup (contains: {0}). Restore it from the Backup page.": [
 "frontend/js/app.js"
+],
+"This is its password for mail apps and webmail. It is shown only now, so keep it somewhere safe.": [
+"frontend/js/auromail.js"
 ],
 "This is one of Apache's two built-in sites (": [
 "frontend/js/app.js"
@@ -16813,6 +17076,15 @@
 ],
 "This machine's own name — no DNS name points to it yet.": [
 "backend/mail.py"
+],
+"This message has no plain text. Open it to read it.": [
+"frontend/js/auromail.js"
+],
+"This message is shown in a locked frame: scripts never run, and pictures from the internet are not loaded.": [
+"frontend/js/auromail.js"
+],
+"This message is too large to open here, use a mail app for it": [
+"backend/auromail.py"
 ],
 "This month": [
 "frontend/js/extras.js"
@@ -16930,6 +17202,9 @@
 "This user logs in with a certificate only — change the login type to use a password": [
 "backend/openvpn.py"
 ],
+"This zone isn't live yet: {0} doesn't use its nameservers": [
+"frontend/js/app.js"
+],
 "Threads": [
 "backend/appconfig.py",
 "frontend/js/app.js"
@@ -17014,6 +17289,7 @@
 "frontend/js/ops.js"
 ],
 "To": [
+"frontend/js/auromail.js",
 "frontend/js/mail.js"
 ],
 "To (abuse contact)": [
@@ -17119,6 +17395,12 @@
 ],
 "Transfer stall timeout (s)": [
 "backend/ftp.py"
+],
+"Trash": [
+"frontend/js/auromail.js"
+],
+"Trash emptied": [
+"frontend/js/auromail.js"
 ],
 "Trash item is a symlink; refusing to restore it": [
 "backend/files.py"
@@ -17593,6 +17875,9 @@
 "Unknown fix": [
 "backend/secreport.py"
 ],
+"Unknown folder": [
+"backend/auromail.py"
+],
 "Unknown group": [
 "backend/permissions.py"
 ],
@@ -17624,6 +17909,9 @@
 "Unknown mailbox": [
 "backend/mail.py"
 ],
+"Unknown message": [
+"backend/auromail.py"
+],
 "Unknown mode": [
 "backend/waf.py"
 ],
@@ -17639,6 +17927,9 @@
 ],
 "Unknown permission group": [
 "backend/panelusers.py"
+],
+"Unknown person": [
+"backend/auromail.py"
 ],
 "Unknown plan": [
 "backend/schedules.py"
@@ -17707,6 +17998,7 @@
 ],
 "Unlimited": [
 "frontend/js/app.js",
+"frontend/js/auromail.js",
 "frontend/js/mail.js",
 "frontend/js/ops.js"
 ],
@@ -18308,6 +18600,9 @@
 ],
 "WOFF2 font": [
 "frontend/js/app.js"
+],
+"Waiting for an answer": [
+"frontend/js/auromail.js"
 ],
 "Waiting for disk": [
 "frontend/js/app.js"
@@ -18915,7 +19210,11 @@
 "backend/schedules.py"
 ],
 "Write": [
+"frontend/js/auromail.js",
 "frontend/js/extras.js"
+],
+"Write an answer…": [
+"frontend/js/auromail.js"
 ],
 "Write every change to disk": [
 "backend/appconfig.py"
@@ -18997,6 +19296,9 @@
 ],
 "You're {0} from now on": [
 "frontend/js/app.js"
+],
+"You:": [
+"frontend/js/auromail.js"
 ],
 "Your DMARC record": [
 "frontend/js/app.js"
@@ -19103,6 +19405,9 @@
 "frontend/js/app.js"
 ],
 "Zone records for ": [
+"frontend/js/app.js"
+],
+"Zone repaired": [
 "frontend/js/app.js"
 ],
 "Zone serial": [
@@ -19873,6 +20178,7 @@
 ],
 "example.com": [
 "frontend/js/app.js",
+"frontend/js/auromail.js",
 "frontend/js/mail.js"
 ],
 "example.com www.example.com": [
@@ -20448,6 +20754,7 @@
 "backend/backups.py"
 ],
 "name": [
+"frontend/js/auromail.js",
 "frontend/js/extras.js",
 "frontend/js/mail.js"
 ],
@@ -20615,6 +20922,9 @@
 "not banned": [
 "frontend/js/app.js",
 "frontend/js/extras.js"
+],
+"not checked, the dnsutils package is missing": [
+"frontend/js/app.js"
 ],
 "not connected": [
 "frontend/js/ops.js"
@@ -21582,6 +21892,9 @@
 "vsftpd refused the new settings, so they were undone. {0}": [
 "backend/ftp.py"
 ],
+"waiting for an answer": [
+"frontend/js/auromail.js"
+],
 "waiting for confirmation": [
 "frontend/js/app.js"
 ],
@@ -21833,6 +22146,9 @@
 "{0} app{1} installed": [
 "frontend/js/app.js"
 ],
+"{0} attachment{1}": [
+"frontend/js/auromail.js"
+],
 "{0} attempts": [
 "frontend/js/app.js"
 ],
@@ -21852,6 +22168,9 @@
 ],
 "{0} blocked": [
 "frontend/js/extras.js"
+],
+"{0} can hold addresses only, separated by commas": [
+"backend/auromail.py"
 ],
 "{0} can't be isolated — give the site its own folder first": [
 "backend/isolate.py"
@@ -21876,6 +22195,7 @@
 "frontend/js/ops.js"
 ],
 "{0} created": [
+"frontend/js/auromail.js",
 "frontend/js/mail.js"
 ],
 "{0} days": [
@@ -21886,6 +22206,7 @@
 ],
 "{0} deleted": [
 "frontend/js/app.js",
+"frontend/js/auromail.js",
 "frontend/js/extras.js"
 ],
 "{0} deleted, backup in {1}": [
@@ -21960,6 +22281,9 @@
 "{0} has a CNAME plus other records — a CNAME must be the only record for a name": [
 "backend/dnszones.py"
 ],
+"{0} has no address, so this zone can't answer. The panel can add it.": [
+"frontend/js/app.js"
+],
 "{0} has no certificate yet.\n\nA self-signed certificate will be created so HTTPS works now (browsers will warn). You can switch to a free Let's Encrypt certificate in Manage.\n\nContinue?": [
 "frontend/js/app.js"
 ],
@@ -21994,8 +22318,14 @@
 "{0} image(s) in {1}": [
 "frontend/js/app.js"
 ],
+"{0} in Spam of {1} will be deleted for good.": [
+"frontend/js/auromail.js"
+],
 "{0} in queue": [
 "frontend/js/ops.js"
+],
+"{0} in the Trash of {1} will be deleted for good.": [
+"frontend/js/auromail.js"
 ],
 "{0} in the last 7 days": [
 "backend/abuse.py"
@@ -22145,6 +22475,9 @@
 "{0} is on this server at ": [
 "frontend/js/app.js"
 ],
+"{0} is one of this zone's nameservers and needs an address. Edit the record to change it, or delete the NS record for {1} first.": [
+"backend/dnszones.py"
+],
 "{0} is outside the {1} zone": [
 "backend/dnszones.py"
 ],
@@ -22156,6 +22489,9 @@
 ],
 "{0} is reached over plain http, so it can be watched but not controlled. Turn on Panel HTTPS there (Security → Panel HTTPS) first.": [
 "backend/servers.py"
+],
+"{0} is ready": [
+"frontend/js/auromail.js"
 ],
 "{0} is ready as soon as it's unpacked.": [
 "frontend/js/app.js"
@@ -22425,6 +22761,12 @@
 "{0} still has {1} email account{2}. Delete {3} first.": [
 "frontend/js/app.js"
 ],
+"{0} still receives email on this server, and that needs the zone.": [
+"frontend/js/app.js"
+],
+"{0} stops receiving mail and can no longer sign in. Its {1} in the inbox and its other folders are moved to the server's trash folder.": [
+"frontend/js/auromail.js"
+],
 "{0} that should stay private can be reached from the internet": [
 "frontend/js/app.js"
 ],
@@ -22458,6 +22800,9 @@
 "{0} unbanned": [
 "frontend/js/app.js",
 "frontend/js/extras.js"
+],
+"{0} unread": [
+"frontend/js/auromail.js"
 ],
 "{0} updated": [
 "frontend/js/app.js",
@@ -22710,6 +23055,9 @@
 "· next {0} ({1})": [
 "frontend/js/app.js"
 ],
+"“{0}” in {1} isn't an email address": [
+"backend/auromail.py"
+],
 "“{0}” is recreated as {1}/{2}, files with the same name are replaced, other files are left alone.": [
 "frontend/js/app.js"
 ],
@@ -22746,6 +23094,9 @@
 ],
 "“{0}” isn't an email address": [
 "backend/mail.py"
+],
+"“{0}” will be deleted and cannot be brought back.": [
+"frontend/js/auromail.js"
 ],
 "” (already right), “badauth” (wrong key), “abuse” (too often, wait 30 s).": [
 "frontend/js/extras.js"

@@ -42,7 +42,7 @@ PACKAGES = {
     "php-apcu": ["php-pecl-apcu"], "php-opcache": [], "php-json": [], "php-readline": ["php-cli"],
     "mariadb-client": ["mariadb"], "default-mysql-server": ["mariadb-server"], "mysql-server": ["mariadb-server"],
     "postgresql": ["postgresql-server", "postgresql-contrib"],
-    "bind9": ["bind"], "bind9-utils": ["bind-utils"], "dnsutils": ["bind-utils"],
+    "bind9": ["bind"], "bind9-utils": ["bind-utils"], "bind9-dnsutils": ["bind-utils"], "dnsutils": ["bind-utils"],
     "cron": ["cronie"], "libnginx-mod-http-modsecurity": ["nginx-mod-modsecurity"], "libapache2-mod-security2": ["mod_security"], "modsecurity-crs": ["mod_security_crs"],
     "testssl.sh": ["testssl"], "ufw": ["firewalld"],
     "dovecot-core": ["dovecot"], "dovecot-imapd": [], "dovecot-pop3d": [], "dovecot-lmtpd": [],

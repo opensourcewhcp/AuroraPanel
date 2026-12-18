@@ -13,6 +13,7 @@ import sys
 import threading
 import subprocess
 import time
+from urllib.parse import quote
 from pathlib import Path
 
 from fastapi import (
@@ -74,6 +75,7 @@ class _GZipFrontend(GZipMiddleware):
 
 app.add_middleware(_GZipFrontend, minimum_size=1024)
 from . import caddysites, nginxsites, nginxwaf  # noqa: E402
+from . import auromail  # noqa: E402
 
 
 
@@ -2444,11 +2446,12 @@ class SiteRemoveBody(BaseModel):
     server_name: str
     delete_files: bool = False  # also delete the document root
     backup: bool = False        # archive the document root under Backups first
+    delete_zone: bool = False   # also delete the DNS zone of the same name
 
 
 @app.post("/api/sites/remove")
 def api_site_remove(body: SiteRemoveBody, user: str = auth.CurrentUser):
-    return _site_call(sites.remove_site, body.server_name, body.delete_files, body.backup)
+    return _site_call(sites.remove_site, body.server_name, body.delete_files, body.backup, body.delete_zone)
 
 
 class FolderSiteBody(BaseModel):
@@ -2541,6 +2544,11 @@ def api_dns_zone_create(body: ZoneCreateBody, user: str = auth.CurrentUser):
 @app.post("/api/dns/zone/delete")
 def api_dns_zone_delete(body: ZoneDomainBody, user: str = auth.CurrentUser):
     return _zone_call(dnszones.delete_zone, body.domain)
+
+
+@app.post("/api/dns/zone/repair")
+def api_dns_zone_repair(body: ZoneDomainBody, user: str = auth.CurrentUser):
+    return _zone_call(dnszones.repair_zone, body.domain)
 
 
 @app.post("/api/dns/record/add")
@@ -2641,7 +2649,10 @@ def api_zone(name: str, user: str = auth.CurrentUser):
 
 @app.post("/api/domains/bind/install")
 def api_bind_install(user: str = auth.CurrentUser):
-    return {"job": domains.bind_install().id}
+    try:
+        return {"job": domains.bind_install().id}
+    except requires.RequiresError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 # --------------------------------------------------------------------------- #
@@ -3474,6 +3485,96 @@ def api_abuse_report(body: AbuseBody, user: str = auth.CurrentUser):
 @app.post("/api/mail/test")
 def api_mail_test(body: MailValueBody, user: str = auth.CurrentUser):
     return _mail(mail.send_test, body.to, body.sender)
+
+
+# --------------------------------------------------------------------------- #
+# AuroMail: read and answer this server's mailboxes inside the panel
+# --------------------------------------------------------------------------- #
+def _auromail(fn, *a, **k):
+    try:
+        return fn(*a, **k)
+    except (auromail.AuroMailError, mail.MailError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+class AuroMailIdsBody(BaseModel):
+    address: str
+    folder: str = "inbox"
+    ids: list[str] = []
+    to: str = ""
+    everything: bool = False
+    closed: bool = True
+
+
+class AuroMailWriteBody(BaseModel):
+    address: str
+    to: str = ""
+    cc: str = ""
+    subject: str = ""
+    body: str = ""
+    draft_id: str | None = None
+    reply_folder: str = ""
+    reply_id: str = ""
+
+
+@app.get("/api/auromail")
+def api_auromail(user: str = auth.CurrentUser):
+    return _auromail(auromail.mailboxes)
+
+
+@app.get("/api/auromail/list")
+def api_auromail_list(address: str, folder: str = "inbox", status: str = "all", offset: int = 0, user: str = auth.CurrentUser):
+    return _auromail(auromail.list_messages, address, folder, status, offset)
+
+
+@app.get("/api/auromail/people")
+def api_auromail_people(address: str, user: str = auth.CurrentUser):
+    return _auromail(auromail.people, address)
+
+
+@app.get("/api/auromail/thread")
+def api_auromail_thread(address: str, contact: str, user: str = auth.CurrentUser):
+    return _auromail(auromail.thread, address, contact)
+
+
+@app.get("/api/auromail/message")
+def api_auromail_message(address: str, folder: str, id: str, user: str = auth.CurrentUser):
+    return _auromail(auromail.get_message, address, folder, id)
+
+
+@app.get("/api/auromail/attachment")
+def api_auromail_attachment(address: str, folder: str, id: str, n: int, user: str = auth.CurrentUser):
+    name, data = _auromail(auromail.attachment, address, folder, id, n)
+    # Always a download, never shown by the browser: an attachment is a stranger's file.
+    return Response(data, media_type="application/octet-stream",
+                    headers={"Content-Disposition": "attachment; filename*=UTF-8''" + quote(name, safe=""),
+                             "Content-Security-Policy": "default-src 'none'; sandbox"})
+
+
+@app.post("/api/auromail/move")
+def api_auromail_move(body: AuroMailIdsBody, user: str = auth.CurrentUser):
+    return _auromail(auromail.move, body.address, body.folder, body.ids, body.to)
+
+
+@app.post("/api/auromail/delete")
+def api_auromail_delete(body: AuroMailIdsBody, user: str = auth.CurrentUser):
+    return _auromail(auromail.delete, body.address, body.folder, body.ids, body.everything)
+
+
+@app.post("/api/auromail/closed")
+def api_auromail_closed(body: AuroMailIdsBody, user: str = auth.CurrentUser):
+    return _auromail(auromail.set_closed, body.address, body.ids, body.closed)
+
+
+@app.post("/api/auromail/draft")
+def api_auromail_draft(body: AuroMailWriteBody, user: str = auth.CurrentUser):
+    return _auromail(auromail.save_draft, body.address, body.to, body.cc, body.subject, body.body, body.draft_id)
+
+
+@app.post("/api/auromail/send")
+def api_auromail_send(body: AuroMailWriteBody, user: str = auth.CurrentUser):
+    reply = {"folder": body.reply_folder or "inbox", "id": body.reply_id} if body.reply_id else None
+    return _auromail(auromail.send, body.address, body.to, body.cc, body.subject, body.body, reply, body.draft_id)
 
 
 # --------------------------------------------------------------------------- #
