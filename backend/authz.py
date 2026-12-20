@@ -31,7 +31,7 @@ SITE_BASE = [
 # viewers would quietly let them read the whole panel.
 RETIRED_ALLOW = re.compile(r"^/api/(me|status)$")
 # Viewers can read every page, but not these (secrets, file contents, downloads, a shell).
-VIEWER_DENY_GET = re.compile(r"^/api/(files/(read|download)|backups/[^/]+/download|backups/download|metrics/download|"
+VIEWER_DENY_GET = re.compile(r"^/api/(files/(read|download|view)|backups/[^/]+/download|backups/download|metrics/download|"
                              r"schedules/plans/[^/]+/passphrase|docker/apps/[^/]+/secret|ddns-hosts/[^/]+/key|"
                              r"mail/accounts/mobileconfig|auromail|tokens|apitokens|role-caps|perm-groups|terminal|sysapps/[^/]+/file|wptoolkit)")
 VIEWER_ALLOW_POST = re.compile(r"^/api/(logout|me/password)$")

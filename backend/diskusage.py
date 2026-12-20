@@ -8,6 +8,9 @@ from __future__ import annotations
 import os
 import platform
 import subprocess
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 IS_LINUX = platform.system() == "Linux"
@@ -123,3 +126,109 @@ def _list_children(target: Path) -> list[Path]:
     except OSError as exc:
         raise DiskUsageError(str(exc)) from exc
     return children
+
+
+# --------------------------------------------------------------------------- #
+#  Progressive scan: answers at once, sizes arrive folder by folder
+# --------------------------------------------------------------------------- #
+# The old way measured every child in one du call and answered when the last one was done; on "/"
+# that also walked every other drive mounted below it. A scan stays on one filesystem (other
+# drives show up as their own row), measures a few folders at a time, and is kept for a while so
+# going back to a folder is instant.
+SCAN_TTL = 600
+SCAN_KEEP = 40
+SCAN_WORKERS = 4
+_scans: dict[str, dict] = {}
+_scans_lock = threading.Lock()
+_pool = ThreadPoolExecutor(max_workers=SCAN_WORKERS, thread_name_prefix="aurora-du")
+
+
+def _du_one(path: str) -> int:
+    """Disk space one folder takes, without crossing into other filesystems."""
+    if IS_LINUX:
+        try:
+            out = subprocess.run(["du", "-sx", "--block-size=1", "--", path], capture_output=True, text=True, timeout=1800)
+            first = out.stdout.partition("\t")[0].strip()
+            return int(first) if first.isdigit() else 0
+        except (subprocess.SubprocessError, OSError):
+            return 0
+    return _walk_size(Path(path))
+
+
+def _measure(state: dict, entry: dict) -> None:
+    try:
+        entry["size"] = _du_one(entry["path"])
+    finally:
+        with _scans_lock:
+            entry["pending"] = False
+            state["pending"] -= 1
+            if state["pending"] <= 0:
+                state["finished"] = time.time()
+
+
+def _start_scan(target: Path) -> dict:
+    try:
+        dev = target.stat().st_dev
+    except OSError as exc:
+        raise DiskUsageError(str(exc)) from exc
+    state = {"path": str(target), "parent": str(target.parent) if target != target.parent else None,
+             "started": time.time(), "finished": None, "pending": 0, "entries": [], "elsewhere": []}
+    todo = []
+    for child in _list_children(target):
+        try:
+            st = child.lstat()
+        except OSError:
+            continue
+        is_dir = os.path.isdir(child) and not os.path.islink(child)
+        entry = {"name": child.name, "path": str(child), "is_dir": is_dir, "size": 0, "pending": False}
+        if is_dir:
+            try:
+                other = child.stat().st_dev != dev
+            except OSError:
+                other = False
+            if other:  # another drive, or a folder that lives in memory (/proc, /sys, /run): not this disk's space
+                state["elsewhere"].append(str(child))
+                continue
+            entry["pending"] = True
+            todo.append(entry)
+        else:
+            entry["size"] = getattr(st, "st_blocks", 0) * 512 or st.st_size
+        state["entries"].append(entry)
+    state["pending"] = len(todo)
+    if not todo:
+        state["finished"] = time.time()
+    for entry in todo:
+        _pool.submit(_measure, state, entry)
+    return state
+
+
+def scan(path: str, refresh: bool = False) -> dict:
+    """What a folder's children take on disk. Returns straight away; ask again while done is false."""
+    target = _safe_dir(path)
+    key = str(target)
+    now = time.time()
+    with _scans_lock:
+        state = _scans.get(key)
+        stale = state and state["finished"] and (refresh or now - state["finished"] > SCAN_TTL)
+        if state is None or stale:
+            state = None
+    if state is None:
+        state = _start_scan(target)
+        with _scans_lock:
+            _scans[key] = state
+            if len(_scans) > SCAN_KEEP:
+                for old in sorted((k for k, v in _scans.items() if v["finished"]), key=lambda k: _scans[k]["finished"])[:len(_scans) - SCAN_KEEP]:
+                    del _scans[old]
+    with _scans_lock:
+        entries = sorted((dict(e) for e in state["entries"]), key=lambda e: (e["pending"], -e["size"], e["name"].lower()))
+        done = state["finished"] is not None
+        out = {"path": state["path"], "parent": state["parent"], "done": done, "pending": max(0, state["pending"]),
+               "total": sum(e["size"] for e in entries), "entries": entries, "elsewhere": list(state["elsewhere"]),
+               "age": int(now - state["finished"]) if done else 0}
+    try:
+        st = os.statvfs(key)
+        out["filesystem"] = {"total": st.f_blocks * st.f_frsize, "free": st.f_bavail * st.f_frsize,
+                             "used": (st.f_blocks - st.f_bfree) * st.f_frsize}
+    except (OSError, AttributeError):
+        out["filesystem"] = None
+    return out

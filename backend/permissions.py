@@ -26,7 +26,7 @@ from . import config
 CAPABILITIES: dict[str, dict[str, dict]] = {
     "site": {
         "files":         {"label": "File Manager", "default": True,
-                          "get": r"/api/files/(list|read|download)", "post": r"/api/files/(write|delete|mkdir|upload)"},
+                          "get": r"/api/files/(list|read|download|view)", "post": r"/api/files/(write|delete|mkdir|upload)"},
         "files_archive": {"label": "Create and extract zip archives", "default": False,
                           "post": r"/api/files/(zip|unzip)"},
         "mail_accounts": {"label": "Manage mail accounts", "default": True,
@@ -38,7 +38,7 @@ CAPABILITIES: dict[str, dict[str, dict]] = {
         "dns_zones":   {"label": "Read DNS zone files", "default": False, "get": r"/api/domains/zone"},
         "apache_conf": {"label": "Read Apache config (.htaccess, indexes, MIME, error pages, handlers)", "default": False,
                         "get": r"/api/apache/(htaccess|indexes|mime|errors|handlers)"},
-        "disk_usage":  {"label": "See disk usage", "default": True, "get": r"/api/diskusage"},
+        "disk_usage":  {"label": "See disk usage", "default": True, "get": r"/api/diskusage(/scan)?"},
     },
 }
 

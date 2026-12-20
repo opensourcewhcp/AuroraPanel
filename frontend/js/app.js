@@ -259,6 +259,15 @@
     clock: '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/>',
     login: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/>',
     plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+    hdd: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="3" y1="14" x2="21" y2="14"/><line x1="7" y1="17" x2="7.01" y2="17"/><line x1="11" y1="17" x2="11.01" y2="17"/>',
+    usb: '<rect x="8" y="9" width="8" height="12" rx="2"/><path d="M10 9V4h4v5"/><line x1="12" y1="13" x2="12" y2="17"/>',
+    sdcard: '<path d="M7 3h8l4 4v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><line x1="9" y1="7" x2="9" y2="10"/><line x1="12" y1="7" x2="12" y2="10"/>',
+    chip: '<rect x="3" y="8" width="18" height="8" rx="2"/><line x1="7" y1="12" x2="7.01" y2="12"/><path d="M11 12h6"/>',
+    eject: '<path d="M12 5l7 9H5z"/><line x1="5" y1="19" x2="19" y2="19"/>',
+    trash: '<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/>',
+    eraser: '<path d="M20 20H9l-5-5a2 2 0 0 1 0-3l8-8a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-8 8"/><line x1="8" y1="11" x2="14" y2="17"/>',
+    grow: '<line x1="4" y1="6" x2="4" y2="18"/><path d="M4 12h16"/><path d="M15 7l5 5-5 5"/>',
+    tag: '<path d="M3 12V4h8l10 10-8 8z"/><line x1="7.5" y1="8.5" x2="7.51" y2="8.5"/>',
     server: '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><line x1="7" y1="7.5" x2="7.01" y2="7.5"/><line x1="7" y1="16.5" x2="7.01" y2="16.5"/>',
     warning: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
     visitors: '<circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 9.5-4.9"/><polyline points="14 20 17 16 19 18 22 13"/>',
@@ -424,7 +433,7 @@
     visitors: "visitors", errors: "errors", bandwidth: "gauge", rawaccess: "rawlog", analytics: "chart", resources: "dashboard",
     ssh: "key", caddy: "globe", nginx: "globe", ipblocker: "ban", ssl: "lock", panelhttps: "lock", tokens: "token", hotlink: "link", secreport: "listing",
     leech: "trap", instawaff: "shield", modsec: "shield", instaban: "trap", security: "phone", fixperms: "home", virus: "virus", globalsec: "shield",
-    files: "folder", shadow: "shadow", disk: "disk", backups: "backup", cron: "cron", indexes: "indexes",
+    files: "folder", shadow: "shadow", disk: "disk", disks: "hdd", backups: "backup", cron: "cron", indexes: "indexes",
     errorpages: "error", handlers: "handler", mime: "mime", dns: "dns",
     appmgr: "packages", sysapps: "services", phpver: "brick", password: "lock", accountprefs: "services",
     contact: "phone", language: "globe", wordpress: "wordpress", appstore: "apps", app: "apps", apphub: "apps",
@@ -1007,7 +1016,7 @@
   // ======================================================================
   const TITLES = {
     dashboard: "Dashboard", terminal: "Terminal", services: "Services", processes: "Processes",
-    packages: "Packages", cron: "Cron Jobs", files: "File Manager", shadow: "Shadow Copies", disk: "Disk Usage",
+    packages: "Packages", cron: "Cron Jobs", files: "File Manager", shadow: "Shadow Copies", disk: "Disk Usage", disks: "Disk Manager",
     backups: "Backups", network: "Interfaces & Wi-Fi", firewall: "Firewall", users: "Users", security: "Security", panelhttps: "Panel HTTPS",
     indexes: "Indexes", mime: "MIME Types", errorpages: "Error Pages", handlers: "Apache Handlers",
     virus: "Virus Scanner", dns: "Track DNS",
@@ -1089,7 +1098,8 @@
       packages: viewPackages,
       cron: viewCron,
       files: viewFiles,
-      disk: viewDisk,
+      disk: (r) => storViews().viewDiskUsage(r),
+      disks: (r) => storViews().viewDisks(r),
       backups: viewBackups,
       network: viewNetwork,
       firewall: viewFirewall,
@@ -1366,6 +1376,7 @@
       { label: "Images", icon: "image", view: "images" },
       { label: "Directory Privacy", icon: "lock", view: "dirprivacy" },
       { label: "Disk Usage", icon: "disk", view: "disk" },
+      { label: "Disk Manager", icon: "hdd", view: "disks" },
       { label: "Web Disk", icon: "disk", view: "webdisk" },
       { label: "FTP Accounts", icon: "folder", view: "ftpaccounts" },
       { label: "Backup", icon: "backup", view: "backups" },
@@ -1912,14 +1923,14 @@
   // ---- Storage (vacuum-style stats) ----
   function renderStorageCard(c, disks) {
     const rd = rootDisk(disks) || {};
-    const totalAll = disks.reduce((s, d) => s + d.total, 0);
+    const totalAll = disks.reduce((s, d) => s + (d.duplicate ? 0 : d.total), 0);  // a linked folder is not extra space
     c.innerHTML = `${bcHead("backup", `Storage · ${disks.length} mount${disks.length === 1 ? "" : "s"}`, rd.device || "n/a")}
       <div class="stat3">
         <div><span>${I("disk", 12)} Used</span><b>${fmtBytes(rd.used)}</b></div>
         <div><span>${I("folder", 12)} Free</span><b>${fmtBytes(rd.free)}</b></div>
         <div><span>${I("database", 12)} All disks</span><b>${fmtBytes(totalAll)}</b></div>
       </div>
-      <div class="bc-foot">${rbtn("folder", "files", "File manager")}${rbtn("disk", "disk", "Disk usage")}${rbtn("backup", "backups", "Backups")}<span class="grow"></span>${tuneBtn("disk", "Disk usage")}</div>`;
+      <div class="bc-foot">${rbtn("folder", "files", "File manager")}${rbtn("disk", "disk", "Disk usage")}${rbtn("backup", "backups", "Backups")}<span class="grow"></span>${rbtn("gear", "disks", "Disk Manager: mount, format and partition drives", "rbtn-tune rbtn-gear")}</div>`;
   }
 
   // ---- Terminal shortcut ----
@@ -2251,7 +2262,10 @@
       ]),
       el("button", { class: "btn btn-sm", id: "fm-zip-btn", text: "🗜 Zip selected", onclick: fmZipSelected }),
       el("button", { class: "btn btn-sm btn-ghost", text: "🗑 Recycle Bin", onclick: fmRecycleBin }),
-      el("label", { class: "muted", style: "display:flex;align-items:center;gap:7px;margin-left:auto;font-size:13px" }, [
+      el("div", { class: "fm-splitpick", title: "Show 2, 3 or 4 file windows side by side and drag files between them" }, [
+        el("span", { class: "muted", text: "Windows" }),
+        el("div", { class: "cw-seg cw-seg-sm", id: "fm-splitseg" }, [1, 2, 3, 4].map((n) => el("button", { type: "button", "data-n": n, text: String(n), onclick: () => fmLayout(n) })))]),
+      el("label", { class: "muted", style: "display:flex;align-items:center;gap:7px;font-size:13px" }, [
         el("input", { type: "checkbox", id: "fm-hidden", style: "width:auto", onchange: () => { fmState.showHidden = $("#fm-hidden").checked; fmLoad(fmState.cwd); } }),
         "Show hidden",
       ]),
@@ -2272,17 +2286,79 @@
         el("button", { class: "btn btn-sm btn-ghost", text: "✕ Clear", onclick: fmClearSel }),
       ]),
     ]);
-    root.append(pathBar, bar, bulkBar, crumb, el("p", { class: "fm-tip muted", text: "Ctrl or Shift + click selects more · double-click a name or press F2 to rename · drag items onto a folder (or Up) to move them · drop files or folders from your computer to upload." }), zone);
+    // Every drive as a tile: one click opens it. Website managers only see their own sites' folders, so no tiles for them.
+    fmState.tiles = state.role !== "site" && storViews().tiles ? storViews().tiles({ compact: true, onPick: (m) => fmLoad(m.mountpoint) }) : null;
+    if (fmState.tiles) { root.append(fmState.tiles.node); fmState.tiles.load().then(() => fmState.tiles && fmState.tiles.setActive(fmState.cwd)); }
+    // With several windows open the first one gets the same frame as the others: a head, the path, the list, a foot.
+    const mainCol = el("div", { class: "fm-pane fm-pane-main" }, [
+      el("div", { class: "fp-head fm-main-head" }, [icon("folder", 15), el("b", { text: "Main window" }), el("span", { class: "muted", text: "the buttons above work on this one" })]),
+      crumb, zone, el("div", { class: "fp-foot muted", id: "fm-foot" })]);
+    const split = el("div", { class: "fm-split n1" });
+    root.append(pathBar, bar, bulkBar, el("p", { class: "fm-tip muted", text: "Ctrl or Shift + click selects more · double-click a name or press F2 to rename · drag items onto a folder, onto Up or into another window to move them (hold Ctrl to copy) · drop files or folders from your computer to upload." }), split);
+
+    // ---- 2, 3 or 4 windows side by side. The first is the full File Manager; the others browse, open files
+    // and take part in drag and drop. How many, where each one was and how wide they are is remembered.
+    const SPLIT_KEY = "aurora.fm.split";
+    let lay = { n: 1, paths: [], w: [] };
+    try { lay = { ...lay, ...JSON.parse(localStorage.getItem(SPLIT_KEY) || "{}") }; } catch (e) { /* first visit */ }
+    const saveLay = () => { try { localStorage.setItem(SPLIT_KEY, JSON.stringify(lay)); } catch (e) { /* private window */ } };
+    fmState.panes = [];
+    fmLayout = (n) => {
+      const SV = storViews();
+      n = SV.filePane ? Math.max(1, Math.min(4, n | 0)) : 1;
+      lay.n = n;
+      fmState.panes.length = Math.min(fmState.panes.length, n - 1);
+      while (fmState.panes.length < n - 1) {
+        const p = SV.filePane({
+          start: lay.paths[fmState.panes.length] || fmState.cwd, mounts: () => (fmState.tiles ? fmState.tiles.mounts() : []),
+          openFile: fmOpenFile, showHidden: () => fmState.showHidden, refreshAll: () => fmLoad(fmState.cwd),
+          onChange: (path) => { const i = fmState.panes.indexOf(p); if (i >= 0) { lay.paths[i] = path; saveLay(); } },
+          onClose: () => { const i = fmState.panes.indexOf(p); if (i < 0) return; fmState.panes.splice(i, 1); lay.paths.splice(i, 1); fmLayout(fmState.panes.length + 1); },
+        });
+        fmState.panes.push(p);
+      }
+      // Two columns with one divider to drag. 3 windows: two on top, the third across the bottom. 4: two by two.
+      lay.w = [lay.w[0] > 0 ? lay.w[0] : 1, lay.w[1] > 0 ? lay.w[1] : 1];
+      const nodes = fmState.panes.map((p) => p.node);
+      const setCols = () => { split.style.gridTemplateColumns = n === 1 ? "" : `minmax(0, ${lay.w[0]}fr) 14px minmax(0, ${lay.w[1]}fr)`; };
+      split.replaceChildren(mainCol);
+      mainCol.style.gridArea = n === 1 ? "" : "1 / 1";
+      if (n > 1) {
+        const g = el("div", { class: "fm-gutter", title: "Drag to resize" });
+        g.addEventListener("pointerdown", (ev) => {
+          ev.preventDefault(); g.setPointerCapture(ev.pointerId); g.classList.add("on");
+          const x0 = ev.clientX, a0 = lay.w[0], b0 = lay.w[1], unit = split.clientWidth / (a0 + b0);
+          const move = (e) => { const d = Math.max(-(a0 - 0.3), Math.min(b0 - 0.3, (e.clientX - x0) / unit)); lay.w = [a0 + d, b0 - d]; setCols(); };
+          const stop = () => { g.classList.remove("on"); g.removeEventListener("pointermove", move); g.removeEventListener("pointerup", stop); g.removeEventListener("pointercancel", stop); saveLay(); };
+          g.addEventListener("pointermove", move); g.addEventListener("pointerup", stop); g.addEventListener("pointercancel", stop);
+        });
+        const areas = n === 3 ? ["1 / 3", "2 / 1 / 3 / 4"] : ["1 / 3", "2 / 1", "2 / 3"];
+        nodes.forEach((c, i) => { c.style.gridArea = areas[i]; });
+        split.append(g, ...nodes);
+      }
+      setCols();
+      split.className = `fm-split n${n}`;
+      document.querySelectorAll("#fm-splitseg button").forEach((b) => b.classList.toggle("active", +b.dataset.n === n));
+      saveLay();
+    };
+    (state.cleanups = state.cleanups || []).push(() => { fmState.panes = []; fmLayout = () => {}; });
 
     // Drag-and-drop upload.
     let dragDepth = 0;
     zone.addEventListener("dragenter", (e) => { e.preventDefault(); if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) { dragDepth++; zone.classList.add("dragging"); } });
-    zone.addEventListener("dragover", (e) => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = "copy"; });
+    zone.addEventListener("dragover", (e) => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = [...e.dataTransfer.types].includes("application/x-aurora-files") && !e.ctrlKey ? "move" : "copy"; });
     zone.addEventListener("dragleave", (e) => { e.preventDefault(); if (--dragDepth <= 0) { dragDepth = 0; zone.classList.remove("dragging"); } });
     zone.addEventListener("drop", async (e) => {
       e.preventDefault(); dragDepth = 0; zone.classList.remove("dragging");
       const dt = e.dataTransfer;
       if (!dt) return;
+      if ([...dt.types].includes("application/x-aurora-files")) {
+        const src = dt.getData("application/x-aurora-src");
+        let names = [];
+        try { names = JSON.parse(dt.getData("application/x-aurora-files") || "[]"); } catch (err) { return; }
+        if (src && src !== fmState.cwd) storViews().transfer(src, names, fmState.cwd, e.ctrlKey, () => fmLoad(fmState.cwd));
+        return;
+      }
       // Folders dropped from the computer: walk them so their files keep their place inside.
       const entries = [...(dt.items || [])].map((it) => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
       if (entries.some((x) => x.isDirectory)) return fmUploadFiles(await fmWalkEntries(entries));
@@ -2300,10 +2376,13 @@
     $("#fm-up").addEventListener("click", () => { if (fmState.parent != null) fmLoad(fmState.parent); });
     state.refreshHandler = () => fmLoad(fmState.cwd);
     if (typeof state.viewArg === "string" && state.viewArg.startsWith("/")) fmState.cwd = state.viewArg;  // opened at a folder (My Websites → Files)
-    fmLoad(fmState.cwd);
+    const wantN = lay.n;
+    fmLayout(1);  // the main window has to be on the page before its first listing
+    fmLoad(fmState.cwd).then(() => fmLayout(wantN));
   }
 
-  const fmState = { cwd: "", parent: null, showHidden: false, selected: new Set() };
+  const fmState = { cwd: "", parent: null, showHidden: false, selected: new Set(), panes: [] };
+  let fmLayout = () => {};
 
   async function fmLoad(path) {
     await guardedLoad(async () => {
@@ -2320,6 +2399,8 @@
       fmState.parent = data.parent;
       fmState.selected = new Set();
       $("#fm-path").value = data.cwd;
+      if (fmState.tiles) fmState.tiles.setActive(data.cwd);
+      (fmState.panes || []).forEach((p) => p.refresh());
       // Each segment is clickable; the ones outside the allowed folders are plain text.
       const crumbs = $("#fm-crumb"); crumbs.innerHTML = "";
       const parts = data.cwd.split("/").filter(Boolean);
@@ -2328,9 +2409,9 @@
       else if (top) crumbs.append(el("a", { href: "#", text: "/", title: "Open /", onclick: (e) => { e.preventDefault(); fmLoad("/"); } }));
       parts.forEach((p, i) => {
         const full = "/" + parts.slice(0, i + 1).join("/");
-        const open = (data.roots || []).some((r) => full === r || full.startsWith(r + "/"));
+        const open = (data.roots || []).some((r) => r === "/" || full === r || full.startsWith(r + "/"));  // "/" allowed: every folder is
         crumbs.append(i === 0 && top ? "" : el("span", { class: "muted", text: "/" }),
-          i === parts.length - 1 ? el("b", { text: p }) : open ? el("a", { href: "#", text: p, onclick: (e) => { e.preventDefault(); fmLoad(full); } }) : el("span", { class: "muted", text: p }));
+          i === parts.length - 1 ? el("b", { text: p }) : open ? el("a", { href: "#", raw: true, text: p, title: `Open ${full}`, onclick: (e) => { e.preventDefault(); fmLoad(full); } }) : el("span", { class: "muted", text: p }));
       });
       const roots = $("#fm-roots"); roots.innerHTML = "";
       (data.roots || []).forEach((r) => roots.append(el("button", { class: `btn btn-sm btn-ghost${data.cwd === r ? " active" : ""}`, text: r, title: `Open ${r}`, onclick: () => fmLoad(r) })));
@@ -2340,6 +2421,7 @@
       body.innerHTML = "";
       let entries = data.entries;
       if (!fmState.showHidden) entries = entries.filter((e) => !e.is_hidden);
+      if ($("#fm-foot")) $("#fm-foot").textContent = `${entries.length} item${entries.length === 1 ? "" : "s"}`;
       if (!entries.length) { body.append(el("p", { class: "empty", text: fmState.showHidden ? "Empty folder" : "Empty (or only hidden files, tick “Show hidden”)" })); return; }
       fmState.order = entries.map((e) => e.name);
       fmState.entries = Object.fromEntries(entries.map((e) => [e.name, e]));
@@ -2354,7 +2436,7 @@
         const nameEl = el("span", { class: `fm-name ${e.is_dir ? "dir" : ""}`, title: "Click to open, double-click to rename",
           onclick: (ev) => { if (ev.ctrlKey || ev.metaKey || ev.shiftKey || label.querySelector("input")) return; ev.stopPropagation(); clearTimeout(openT); openT = setTimeout(() => e.is_dir ? fmLoad(e.path) : fmOpenFile(e), 260); },
           ondblclick: (ev) => { ev.stopPropagation(); clearTimeout(openT); fmRenameInline(e, label); } }, [
-          el("span", { class: "fm-ico" }, icon(e.is_dir ? "folder" : (/\.zip$/i.test(e.name) ? "backup" : "mime"), 15)),
+          el("span", { class: "fm-ico" }, icon(e.is_dir ? "folder" : /\.zip$/i.test(e.name) ? "backup" : ({ video: "play", audio: "play", image: "image" })[fmMediaKind(e.name)] || "mime", 15)),
           label,
         ]);
         const nameCell = el("td", {}, nameEl);
@@ -2364,7 +2446,8 @@
             if (ev.target.closest && ev.target.closest("input")) { ev.preventDefault(); return; }
             if (!fmState.selected.has(e.name)) { fmState.selected = new Set([e.name]); fmState.anchor = e.name; fmSyncSel(); }
             ev.dataTransfer.setData("application/x-aurora-files", JSON.stringify([...fmState.selected]));
-            ev.dataTransfer.effectAllowed = "move";
+            ev.dataTransfer.setData("application/x-aurora-src", fmState.cwd);
+            ev.dataTransfer.effectAllowed = "copyMove";
             tr.classList.add("dragging");
           },
           ondragend: () => tr.classList.remove("dragging") });
@@ -2439,7 +2522,7 @@
     if (!node || node.dataset.fmDrop) return;
     node.dataset.fmDrop = "1";
     const ours = (ev) => [...((ev.dataTransfer && ev.dataTransfer.types) || [])].includes("application/x-aurora-files");
-    node.addEventListener("dragover", (ev) => { if (!ours(ev) || node.disabled) return; ev.preventDefault(); ev.stopPropagation(); ev.dataTransfer.dropEffect = "move"; node.classList.add("fm-drop-on"); });
+    node.addEventListener("dragover", (ev) => { if (!ours(ev) || node.disabled) return; ev.preventDefault(); ev.stopPropagation(); ev.dataTransfer.dropEffect = ev.ctrlKey ? "copy" : "move"; node.classList.add("fm-drop-on"); });
     node.addEventListener("dragleave", () => node.classList.remove("fm-drop-on"));
     node.addEventListener("drop", async (ev) => {
       if (!ours(ev)) return;
@@ -2448,18 +2531,9 @@
       if (target == null) return;
       let names = [];
       try { names = JSON.parse(ev.dataTransfer.getData("application/x-aurora-files") || "[]"); } catch (e) { return; }
-      names = names.filter((n) => fmJoin(fmState.cwd, n) !== target);
-      if (!names.length) return;
-      try {
-        let r = await API.filesMove(fmState.cwd, names, target, false);
-        let did = (r.moved || []).length;
-        if (r.clashed && r.clashed.length && confirmInline(`${r.clashed.length} item${r.clashed.length > 1 ? "s" : ""} already exist there. Overwrite?`)) {
-          r = await API.filesMove(fmState.cwd, r.clashed, target, true); did += (r.moved || []).length;
-        }
-        if (did) toast(`Moved ${did} item${did > 1 ? "s" : ""} into ${label}`, "good");
-      } catch (e) { toast(e.message, "bad"); }
+      const src = ev.dataTransfer.getData("application/x-aurora-src") || fmState.cwd;
       fmState.selected = new Set();
-      fmLoad(fmState.cwd);
+      storViews().transfer(src, names, target, ev.ctrlKey, () => fmLoad(fmState.cwd));
     });
   }
   function fmRenameByName(name) {
@@ -2749,24 +2823,90 @@
     }
   }
 
-  async function fmOpenFile(entry) {
-    try {
-      const data = await API.filesRead(entry.path);
-      const ta = el("textarea", { class: "editor", spellcheck: "false" });
-      ta.value = data.content;
-      openModal(entry.name, ta, [
-        el("button", { class: "btn btn-primary", text: "Save", onclick: async (ev) => {
-          try {
-            await API.filesWrite(entry.path, ta.value);
-            toast("Saved", "good");
-            closeModal();
-          } catch (err) { toast(err.message, "bad"); }
-        } }),
-      ]);
-    } catch (err) {
-      // Non-text or too large, offer download instead.
-      toast(err.message + ", use ↓ to download", "bad");
+  // What the browser can show by itself: videos and music play, pictures open, right in the page.
+  const FM_MEDIA = { video: /\.(mp4|m4v|webm|ogv|mov|mkv)$/i, audio: /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac)$/i, image: /\.(png|jpe?g|gif|webp|avif|bmp|ico|svg)$/i };
+  const fmMediaKind = (name) => Object.keys(FM_MEDIA).find((k) => FM_MEDIA[k].test(name)) || "";
+  function fmPlay(entry) {
+    const kind = fmMediaKind(entry.name);
+    // The other files of the same kind in this folder, in the order shown, for Previous and Next.
+    const peers = (fmState.order || []).map((n) => fmState.entries[n]).filter((x) => x && !x.is_dir && fmMediaKind(x.name) === kind);
+    let at = Math.max(0, peers.findIndex((x) => x.name === entry.name));
+    if (!peers.length) peers.push(entry);
+    const stage = el("div", { class: `fm-media k-${kind}` });
+    const info = el("span", { class: "fm-media-info muted" });
+    const prev = el("button", { class: "btn", text: "← Previous", onclick: () => show(at - 1) });
+    const next = el("button", { class: "btn", text: "Next →", onclick: () => show(at + 1) });
+    const dl = el("a", { class: "btn", text: "↓ Download" });
+    const failed = (cur) => { stage.innerHTML = ""; stage.append(el("div", { class: "fm-media-fail" }, [icon("warning", 26),
+      el("b", { text: "This browser can't play this file" }), el("span", { class: "muted", text: "Its format is not one browsers understand. Download it and open it with a player on your computer." }),
+      el("a", { class: "btn btn-primary", href: API.downloadUrl(cur.path), text: "↓ Download" })])); };
+    function show(i) {
+      at = Math.max(0, Math.min(peers.length - 1, i));
+      const cur = peers[at], url = API.downloadUrl(cur.path);
+      stage.innerHTML = "";
+      const node = kind === "video" ? el("video", { src: url, controls: "", autoplay: "", playsinline: "", preload: "metadata" })
+        : kind === "audio" ? el("audio", { src: url, controls: "", autoplay: "", preload: "metadata" })
+        : el("img", { src: url, alt: cur.name });
+      node.addEventListener("error", () => failed(cur));
+      if (kind !== "image") node.addEventListener("ended", () => { if (at < peers.length - 1) show(at + 1); });  // plays on through the folder
+      if (kind === "audio") stage.append(el("span", { class: "fm-media-disc" }, icon("play", 30)));
+      stage.append(node);
+      const h = document.querySelector("#modal .modal-head h3"); if (h) h.textContent = cur.name;
+      info.textContent = `${at + 1} of ${peers.length} · ${fmtBytes(cur.size)}`;
+      prev.disabled = at === 0; next.disabled = at === peers.length - 1;
+      dl.href = url;
     }
+    openModal(entry.name, stage, [info, prev, next, dl]);
+    const box = document.querySelector("#modal .modal"); if (box) box.classList.add("modal-media");
+    show(at);
+  }
+
+  function fmPdf(entry) {
+    const url = `/api/files/view?path=${encodeURIComponent(entry.path)}`;
+    openModal(entry.name, el("iframe", { class: "fm-pdf", src: url, title: entry.name }), [
+      el("span", { class: "fm-media-info muted", text: fmtBytes(entry.size) }),
+      el("a", { class: "btn", href: url, target: "_blank", rel: "noopener", text: "Open in a new tab" }),
+      el("a", { class: "btn", href: API.downloadUrl(entry.path), text: "↓ Download" })]);
+    const box = document.querySelector("#modal .modal"); if (box) box.classList.add("modal-media", "modal-doc");
+  }
+
+  // A text file opens to read. Edit turns it into an editor with Save; an HTML page can also be previewed.
+  async function fmOpenFile(entry) {
+    if (fmMediaKind(entry.name)) return fmPlay(entry);
+    if (/\.pdf$/i.test(entry.name)) return fmPdf(entry);
+    let data;
+    try { data = await API.filesRead(entry.path); }
+    catch (err) { toast(err.message + ", use ↓ to download", "bad"); return; }  // not text, or too large
+    const isHtml = /\.(html?|xhtml)$/i.test(entry.name);
+    let text = data.content, saved = data.content, mode = "view";
+    const stage = el("div", { class: "fm-doc" });
+    const ta = el("textarea", { class: "editor fm-doc-edit", spellcheck: "false", oninput: () => { text = ta.value; sync(); } });
+    const save = el("button", { class: "btn btn-primary", text: "Save", onclick: async () => {
+      save.disabled = true;
+      try { await API.filesWrite(entry.path, text); saved = text; toast("Saved", "good"); }
+      catch (err) { toast(err.message, "bad"); }
+      sync();
+    } });
+    const state2 = el("span", { class: "fm-media-info muted" });
+    const sync = () => { const dirty = text !== saved; save.hidden = mode !== "edit" && !dirty; save.disabled = !dirty; state2.textContent = dirty ? "Changed, not saved yet" : `${text.split("\n").length} lines`; };
+    const modes = [["view", "View"], ["edit", "Edit"], ...(isHtml ? [["preview", "Preview"]] : [])];
+    const seg = el("div", { class: "cw-seg cw-seg-sm fm-doc-seg" }, modes.map(([k, l]) => el("button", { type: "button", "data-k": k, text: l, onclick: () => show(k) })));
+    function show(k) {
+      mode = k;
+      seg.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.k === k));
+      stage.innerHTML = "";
+      if (k === "edit") { ta.value = text; stage.append(ta); ta.focus(); }
+      else if (k === "preview") {
+        // Shown in a locked box: its scripts never run and it can't reach the panel.
+        const frame = el("iframe", { class: "fm-doc-preview", sandbox: "", title: "Preview" });
+        frame.srcdoc = text;
+        stage.append(frame, el("p", { class: "dm-hint", text: "A preview of the page's own HTML and styles. Scripts are switched off, and pictures or styles it loads from other files may be missing." }));
+      } else stage.append(el("pre", { class: "fm-doc-view", raw: true, text: text || "(empty file)" }));
+      sync();
+    }
+    openModal(entry.name, el("div", { class: "fm-doc-wrap" }, [seg, stage]), [state2, save, el("a", { class: "btn", href: API.downloadUrl(entry.path), text: "↓ Download" })]);
+    const box = document.querySelector("#modal .modal"); if (box) box.classList.add("modal-doc");
+    show("view");
   }
 
   async function fmDelete(entry) {
@@ -3882,46 +4022,6 @@
   // ======================================================================
   //  Disk usage
   // ======================================================================
-  const duState = { path: "/" };
-  function viewDisk(root) {
-    const crumb = el("div", { class: "breadcrumb", id: "du-crumb" });
-    const bar = el("div", { class: "toolbar" }, [
-      el("button", { class: "btn btn-sm", id: "du-up", text: "↑ Up" }),
-      el("input", { id: "du-path", type: "text", style: "flex:1;min-width:220px", placeholder: "/absolute/path" }),
-      el("button", { class: "btn btn-sm", text: "Go", onclick: () => duLoad($("#du-path").value.trim() || "/") }),
-    ]);
-    const body = el("div", { id: "du-body" }, el("div", { class: "loading", text: "Scanning…" }));
-    root.append(bar, crumb, body);
-    $("#du-up").addEventListener("click", () => { if (duState.parent) duLoad(duState.parent); });
-    state.refreshHandler = () => duLoad(duState.path);
-    duLoad(duState.path);
-  }
-  async function duLoad(path) {
-    await guardedLoad(async () => {
-      const body = $("#du-body"); body.innerHTML = '<div class="loading">Scanning…</div>';
-      let data;
-      try { data = await API.diskUsage(path); }
-      catch (e) { body.innerHTML = ""; body.append(el("p", { class: "empty", text: e.message })); return; }
-      duState.path = data.path; duState.parent = data.parent;
-      $("#du-path").value = data.path;
-      $("#du-crumb").innerHTML = `<b>${esc(data.path)}</b>, total ${esc(fmtBytes(data.total))}`;
-      $("#du-up").disabled = !data.parent;
-      body.innerHTML = "";
-      if (!data.entries.length) { body.append(el("p", { class: "empty", text: "Empty." })); return; }
-      const max = data.entries[0].size || 1;
-      const rows = data.entries.map((e) => el("tr", {}, [
-        el("td", {}, el("span", { class: `fm-name ${e.is_dir ? "dir" : ""}`, onclick: () => e.is_dir && duLoad(e.path) }, [
-          el("span", { class: "fm-ico", text: e.is_dir ? "🗀" : "🗎" }), e.name])),
-        el("td", { text: fmtBytes(e.size) }),
-        el("td", {}, el("div", { class: "meter", style: "width:160px;margin:0" }, el("span", { style: `width:${(e.size / max * 100).toFixed(1)}%` }))),
-      ]));
-      body.append(el("div", { class: "table-wrap" }, el("table", {}, [
-        el("thead", {}, el("tr", {}, ["Name", "Size", ""].map((h) => el("th", { text: h })))),
-        el("tbody", {}, rows),
-      ])));
-    });
-  }
-
   // ======================================================================
   //  Backups
   // ======================================================================
@@ -3978,20 +4078,35 @@
     function drawCreate() {
       createBody.innerHTML = "";
       if (mode === "folder") {
-        const src = el("input", { type: "text", placeholder: `${(data && data.home) || sysHome()}  (folder to back up)` });
+        const src = el("input", { type: "text", class: "cw-mono", spellcheck: "false", placeholder: "Pick a drive below, or type a folder" });
         const label = el("input", { type: "text", placeholder: "name (optional)", maxlength: 60 });
-        const quick = el("div", { class: "bk-quick" }, [data && data.home, "/var/www", "/etc"].filter(Boolean).map((p) =>
-          el("button", { type: "button", class: "bk-chip", text: p, onclick: () => { src.value = p; src.focus(); } })));
+        const warn = el("div", { class: "dm-note warn", hidden: true }, [icon("warning", 16), el("span", {})]);
         const go = btn("Back up folder", async () => {
           const s = src.value.trim();
-          if (!s) { toast("Type the folder to back up", "bad"); src.focus(); return; }
+          if (!s) { toast("Pick the folder to back up", "bad"); src.focus(); return; }
           go.disabled = true;
-          try { await API.backupCreate(s, label.value.trim()); toast("Backup started", "good"); src.value = ""; label.value = ""; poll(true); }
+          try { await API.backupCreate(s, label.value.trim()); toast("Backup started", "good"); label.value = ""; poll(true); }
           catch (e) { toast(e.message, "bad"); }
           go.disabled = false;
         }, "btn-primary");
         src.addEventListener("keydown", (e) => { if (e.key === "Enter") go.click(); });
-        createBody.append(el("div", { class: "bk-row" }, [src, label, go]), quick,
+        // The folder you are looking at is the one that gets backed up. A whole drive bigger than the room
+        // left where backups are kept can't fit: say so before it runs for an hour and fails.
+        const picked = (path, m) => {
+          src.value = path;
+          const SV = storViews();
+          const dest = data && SV.mountFor ? SV.mountFor(picker.mounts(), data.dir) : null;
+          const whole = m && path === m.mountpoint;
+          go.disabled = path === "/";
+          const text = path === "/" ? "Pick a folder inside the system disk. The whole system can't be packed into one archive."
+            : whole && dest && m.mountpoint !== dest.mountpoint && m.used > dest.free ? `This whole drive holds ${fmtBytes(m.used)}, but there is only ${fmtBytes(dest.free)} free where backups are kept (${data.dir}). Pick a folder inside it.` : "";
+          warn.hidden = !text; warn.lastChild.textContent = text;
+        };
+        const picker = storViews().folderPicker({ start: (data && data.home) || sysHome(), onChange: picked });
+        const quick = el("div", { class: "bk-quick" }, [el("span", { class: "muted", text: "Shortcuts" }), ...[data && data.home, "/var/www", "/etc"].filter(Boolean).map((p) =>
+          el("button", { type: "button", class: "bk-chip", text: p, onclick: () => picker.open(p) }))]);
+        createBody.append(el("div", { class: "bk-step", text: "1. Pick the drive and the folder" }), picker.node, quick, warn,
+          el("div", { class: "bk-step", text: "2. Back it up" }), el("div", { class: "bk-row" }, [src, label, go]),
           el("p", { class: "dm-hint", text: "Packs the folder into a .tar.gz. Restoring puts it back in the same place (or anywhere you pick)." }));
       } else if (mode === "database") {
         const dbs = (data && data.databases) || { mysql: [], pgsql: [] };
@@ -11011,6 +11126,13 @@
         requireCard, jobPanel, ...(extraViews()._ui || {}), el });
     }
     return OPSV || {};
+  }
+
+  // ---- Drive tiles, Disk Usage and the Disk Manager (frontend/js/storage.js) ----
+  let STORV = null;
+  function storViews() {
+    if (!STORV && window.AuroraStorage) STORV = window.AuroraStorage({ el, icon, btn, pill, sw, toast, API, navigate, state, openModal, closeModal, fmtBytes });
+    return STORV || {};
   }
 
   // ---- Cloud Apps (frontend/js/cloud.js) ----

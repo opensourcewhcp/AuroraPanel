@@ -569,6 +569,9 @@
 "(an IP address can't get a Let's Encrypt certificate, use a domain name for that)": [
 "frontend/js/app.js"
 ],
+"(empty file)": [
+"frontend/js/app.js"
+],
 "(empty)": [
 "frontend/js/app.js",
 "frontend/js/extras.js",
@@ -759,6 +762,9 @@
 ", {0} lifting within the hour": [
 "frontend/js/app.js"
 ],
+", {0} partition{1}": [
+"frontend/js/storage.js"
+],
 ", {0} skipped": [
 "frontend/js/extras.js"
 ],
@@ -857,6 +863,9 @@
 "1. Pick a provider   2. Paste what it gave you   3. Save": [
 "frontend/js/app.js"
 ],
+"1. Pick the drive and the folder": [
+"frontend/js/app.js"
+],
 "1. Scan the code": [
 "frontend/js/app.js"
 ],
@@ -887,6 +896,9 @@
 "2-digit": [
 "frontend/js/app.js",
 "frontend/js/extras.js"
+],
+"2. Back it up": [
+"frontend/js/app.js"
 ],
 "2. Pick the backup": [
 "frontend/js/ops.js"
@@ -1100,6 +1112,9 @@
 "A domain name, or a local name like mysite.test": [
 "frontend/js/app.js"
 ],
+"A drive over 2 TB needs a GPT partition table": [
+"backend/storage.py"
+],
 "A few random words beat a short, complicated password.": [
 "frontend/js/app.js"
 ],
@@ -1166,6 +1181,12 @@
 "A minimal command line. Fine for scripts, spartan for people.": [
 "frontend/js/app.js"
 ],
+"A name may only use letters, digits, spaces, dot, dash and underscore": [
+"backend/storage.py"
+],
+"A name on {0} can be {1} characters at most": [
+"backend/storage.py"
+],
 "A name whose DNS points to this server (e.g. a subdomain in the Zone Editor). AutoSSL then gives it HTTPS.": [
 "frontend/js/ops.js"
 ],
@@ -1178,11 +1199,17 @@
 "A one-time code from your phone on top of your password, for the owner login.": [
 "frontend/js/ops.js"
 ],
+"A partition needs at least 8 MB": [
+"backend/storage.py"
+],
 "A path like /404.html is relative to the website's root; a full https:// address sends the visitor elsewhere.": [
 "frontend/js/app.js"
 ],
 "A planner hint, not an allocation — about 1/2 of RAM.": [
 "backend/appconfig.py"
+],
+"A preview of the page's own HTML and styles. Scripts are switched off, and pictures or styles it loads from other files may be missing.": [
+"frontend/js/app.js"
 ],
 "A private / local network address": [
 "frontend/js/extras.js"
@@ -1273,6 +1300,9 @@
 ],
 "A zone already exists for that domain": [
 "backend/dnszones.py"
+],
+"A {0} filesystem can't be grown here": [
+"backend/storage.py"
 ],
 "AAAA record needs a valid IPv6 address": [
 "backend/dnszones.py"
@@ -1996,6 +2026,9 @@
 ],
 "Another certificate request is still running. Try again in a minute.": [
 "backend/autossl.py"
+],
+"Another disk operation is running, wait for it to finish": [
+"backend/storage.py"
 ],
 "Another domain…": [
 "frontend/js/mail.js"
@@ -2988,6 +3021,9 @@
 "Bring back": [
 "frontend/js/ops.js"
 ],
+"Browse": [
+"frontend/js/storage.js"
+],
 "Browse the App Installer": [
 "frontend/js/app.js"
 ],
@@ -3005,6 +3041,10 @@
 ],
 "Brute-force attempts will no longer be banned until you turn it back on. Addresses banned so far are released.": [
 "frontend/js/app.js"
+],
+"Btrfs": [
+"backend/storage.py",
+"frontend/js/storage.js"
 ],
 "Bucket": [
 "frontend/js/ops.js"
@@ -3205,11 +3245,20 @@
 "Can't scan? Enter the secret by hand:": [
 "frontend/js/app.js"
 ],
+"Can't write a partition table here": [
+"backend/storage.py"
+],
 "Can't write to {0}: {1}": [
 "backend/schedules.py"
 ],
 "Can't {0} {1} into itself": [
 "backend/files.py"
+],
+"Can't {0} {1}: it is swap space in use": [
+"backend/storage.py"
+],
+"Can't {0} {1}: {2}": [
+"backend/storage.py"
 ],
 "Cancel": [
 "backend/slackbot.py",
@@ -3364,6 +3413,9 @@
 "Changed since · {0}": [
 "frontend/js/ops.js"
 ],
+"Changed, not saved yet": [
+"frontend/js/app.js"
+],
 "Changes are checked before they're applied, if the app rejects them, the previous config is restored automatically.": [
 "frontend/js/app.js"
 ],
@@ -3416,6 +3468,9 @@
 "Check again": [
 "frontend/js/app.js"
 ],
+"Check and repair": [
+"frontend/js/storage.js"
+],
 "Check another domain or host": [
 "frontend/js/app.js"
 ],
@@ -3435,6 +3490,9 @@
 "Check one port in detail": [
 "frontend/js/app.js"
 ],
+"Check only": [
+"frontend/js/storage.js"
+],
 "Check port": [
 "frontend/js/app.js"
 ],
@@ -3452,6 +3510,9 @@
 ],
 "Check this port": [
 "frontend/js/app.js"
+],
+"Check {0}": [
+"frontend/js/storage.js"
 ],
 "Check {0} {1}": [
 "frontend/js/app.js"
@@ -3497,6 +3558,9 @@
 ],
 "Checking every name…": [
 "frontend/js/ops.js"
+],
+"Checking needs {0}, which is not installed": [
+"backend/storage.py"
 ],
 "Checking system packages": [
 "frontend/js/app.js"
@@ -3684,6 +3748,9 @@
 "Click to confirm": [
 "frontend/js/ops.js"
 ],
+"Click to manage": [
+"frontend/js/storage.js"
+],
 "Click to open, double-click to rename": [
 "frontend/js/app.js"
 ],
@@ -3738,6 +3805,9 @@
 ],
 "Close idle clients after (s)": [
 "backend/appconfig.py"
+],
+"Close this window": [
+"frontend/js/storage.js"
 ],
 "Closed": [
 "frontend/js/auromail.js"
@@ -4049,7 +4119,8 @@
 "frontend/js/app.js",
 "frontend/js/extras.js",
 "frontend/js/mail.js",
-"frontend/js/ops.js"
+"frontend/js/ops.js",
+"frontend/js/storage.js"
 ],
 "Copied {0}{1}": [
 "frontend/js/nginx.js"
@@ -4168,6 +4239,9 @@
 ],
 "Could not install Python 3.12 for the Google Cloud CLI: {0}": [
 "backend/requires.py"
+],
+"Could not mount {0}: {1}": [
+"backend/storage.py"
 ],
 "Could not read the client key": [
 "backend/openvpn.py"
@@ -4506,6 +4580,9 @@
 "Create or clone a repository": [
 "frontend/js/app.js"
 ],
+"Create partition": [
+"frontend/js/storage.js"
+],
 "Create plan": [
 "frontend/js/ops.js"
 ],
@@ -4639,7 +4716,7 @@
 "Ctrl": [
 "frontend/js/ops.js"
 ],
-"Ctrl or Shift + click selects more · double-click a name or press F2 to rename · drag items onto a folder (or Up) to move them · drop files or folders from your computer to upload.": [
+"Ctrl or Shift + click selects more · double-click a name or press F2 to rename · drag items onto a folder, onto Up or into another window to move them (hold Ctrl to copy) · drop files or folders from your computer to upload.": [
 "frontend/js/app.js"
 ],
 "Current": [
@@ -5048,7 +5125,8 @@
 "frontend/js/app.js"
 ],
 "Delete {0}": [
-"frontend/js/app.js"
+"frontend/js/app.js",
+"frontend/js/storage.js"
 ],
 "Delete {0} record {1}?": [
 "frontend/js/app.js"
@@ -5148,7 +5226,8 @@
 "Details": [
 "frontend/js/app.js",
 "frontend/js/cloud.js",
-"frontend/js/ops.js"
+"frontend/js/ops.js",
+"frontend/js/storage.js"
 ],
 "Details · {0} line{1}": [
 "frontend/js/app.js"
@@ -5173,6 +5252,9 @@
 ],
 "Deutsch": [
 "frontend/js/app.js"
+],
+"Device": [
+"frontend/js/storage.js"
 ],
 "Devices": [
 "frontend/js/extras.js",
@@ -5265,10 +5347,18 @@
 "frontend/js/ops.js"
 ],
 "Disk": [
-"frontend/js/ops.js"
+"frontend/js/ops.js",
+"frontend/js/storage.js"
 ],
 "Disk I/O": [
 "frontend/js/extras.js"
+],
+"Disk Manager": [
+"frontend/index.html",
+"frontend/js/app.js"
+],
+"Disk Manager: mount, format and partition drives": [
+"frontend/js/app.js"
 ],
 "Disk Usage": [
 "frontend/index.html",
@@ -5283,6 +5373,9 @@
 "Disk usage": [
 "frontend/js/app.js",
 "frontend/js/mail.js"
+],
+"Disks can only be managed on Linux": [
+"backend/storage.py"
 ],
 "Dismiss": [
 "frontend/js/app.js"
@@ -5521,6 +5614,15 @@
 "Drafts": [
 "frontend/js/auromail.js"
 ],
+"Drag to resize": [
+"frontend/js/app.js"
+],
+"Drive": [
+"frontend/js/storage.js"
+],
+"Drives can't be read on this system.": [
+"frontend/js/storage.js"
+],
 "Drop": [
 "frontend/js/app.js"
 ],
@@ -5639,6 +5741,9 @@
 "Either fails": [
 "frontend/js/app.js"
 ],
+"Eject": [
+"frontend/js/storage.js"
+],
 "Email": [
 "frontend/index.html",
 "frontend/js/app.js",
@@ -5729,6 +5834,9 @@
 "Empty folder": [
 "frontend/js/app.js"
 ],
+"Empty folder. Drop files here.": [
+"frontend/js/storage.js"
+],
 "Empty hides the lighttpd version.": [
 "backend/appconfig.py"
 ],
@@ -5739,9 +5847,6 @@
 "frontend/js/auromail.js"
 ],
 "Empty the database first (recommended, leftovers can clash with the dump)": [
-"frontend/js/app.js"
-],
-"Empty.": [
 "frontend/js/app.js"
 ],
 "Enable": [
@@ -6040,6 +6145,15 @@
 "Environment variables": [
 "frontend/js/ops.js"
 ],
+"Erase disk": [
+"frontend/js/storage.js"
+],
+"Erase the whole drive and start over": [
+"frontend/js/storage.js"
+],
+"Erase {0}": [
+"frontend/js/storage.js"
+],
 "Error": [
 "frontend/js/app.js"
 ],
@@ -6124,6 +6238,9 @@
 "Every day at {0}": [
 "frontend/js/app.js",
 "frontend/js/ops.js"
+],
+"Every drive in this server and how it is divided. Mount a drive to use it, or format, split and erase drives that are not running the system.": [
+"frontend/js/storage.js"
 ],
 "Every email account gets a calendar and an address book that sync with phones and computers (CalDAV / CardDAV).": [
 "frontend/js/mail.js"
@@ -6251,6 +6368,12 @@
 "Everything needed to rebuild this server's sites: your home folder, the web root, all databases and the server configuration (Apache/PHP/MariaDB/VPN/FTP/fail2ban/panel settings).": [
 "frontend/js/app.js"
 ],
+"Everything on this drive ({0}{1}) is erased for good. It starts over as one empty drive.": [
+"frontend/js/storage.js"
+],
+"Everything on {0} ({1}{2}) is erased for good.": [
+"frontend/js/storage.js"
+],
 "Everything running on this server, in one place. Open an app, jump to its tools, or add something new in a click.": [
 "frontend/js/app.js"
 ],
@@ -6339,6 +6462,9 @@
 ],
 "Extra hostnames for this site, press Enter after each.": [
 "frontend/js/app.js"
+],
+"Extra memory on disk, not a place for files.": [
+"backend/storage.py"
 ],
 "Extra settings": [
 "frontend/js/caddy.js",
@@ -6443,7 +6569,8 @@
 "frontend/js/ops.js"
 ],
 "Failing": [
-"frontend/js/app.js"
+"frontend/js/app.js",
+"frontend/js/storage.js"
 ],
 "Failing mail goes to spam (p=quarantine).": [
 "backend/dmarc.py"
@@ -6570,6 +6697,9 @@
 "Files: open {0} in the File Manager": [
 "frontend/js/app.js"
 ],
+"Filesystem": [
+"frontend/js/storage.js"
+],
 "Filesystem {0}": [
 "frontend/js/app.js"
 ],
@@ -6639,6 +6769,9 @@
 "Find an extension…": [
 "frontend/js/app.js"
 ],
+"Find drives": [
+"frontend/js/storage.js"
+],
 "Finder → Go → Connect to Server (⌘K) → {0}": [
 "frontend/js/app.js"
 ],
@@ -6658,7 +6791,8 @@
 "frontend/js/app.js"
 ],
 "Finished": [
-"frontend/js/app.js"
+"frontend/js/app.js",
+"frontend/js/storage.js"
 ],
 "Finished, but its parent hasn't collected it yet. Harmless unless they pile up": [
 "frontend/js/app.js"
@@ -6817,6 +6951,9 @@
 "Folder sites": [
 "frontend/js/app.js"
 ],
+"Folder to mount it on": [
+"frontend/js/storage.js"
+],
 "Folders": [
 "frontend/js/app.js"
 ],
@@ -6925,7 +7062,14 @@
 "frontend/js/app.js"
 ],
 "Format": [
-"frontend/js/app.js"
+"frontend/js/app.js",
+"frontend/js/storage.js"
+],
+"Format as": [
+"frontend/js/storage.js"
+],
+"Format {0}": [
+"frontend/js/storage.js"
 ],
 "Forum name": [
 "frontend/js/app.js"
@@ -6979,6 +7123,9 @@
 "Found on {0}": [
 "frontend/js/ops.js"
 ],
+"Found {0}": [
+"frontend/js/storage.js"
+],
 "Frameworks": [
 "backend/appcatalog.py"
 ],
@@ -6986,7 +7133,8 @@
 "frontend/js/app.js"
 ],
 "Free": [
-"frontend/js/app.js"
+"frontend/js/app.js",
+"frontend/js/storage.js"
 ],
 "Free HTTPS certificates for your domains, renewed automatically.": [
 "backend/requires.py"
@@ -7002,6 +7150,12 @@
 ],
 "Free non-profit DNS; the dedyn.io name comes with a token.": [
 "backend/ddns.py"
+],
+"Free space": [
+"frontend/js/storage.js"
+],
+"Free space · {0}": [
+"frontend/js/storage.js"
 ],
 "Free text, SPF, DKIM, DMARC, site verification…": [
 "frontend/js/app.js"
@@ -7108,6 +7262,12 @@
 ],
 "Fully set up here, admin account included.": [
 "frontend/js/app.js"
+],
+"GB": [
+"frontend/js/storage.js"
+],
+"GPT, the modern standard (recommended)": [
+"frontend/js/storage.js"
 ],
 "Gateway (router)": [
 "frontend/js/app.js"
@@ -7356,6 +7516,12 @@
 "Grouped": [
 "frontend/js/extras.js"
 ],
+"Grow by {0}": [
+"frontend/js/storage.js"
+],
+"Grow {0}": [
+"frontend/js/storage.js"
+],
 "Guessing paths": [
 "frontend/js/extras.js"
 ],
@@ -7486,6 +7652,9 @@
 ],
 "Header…": [
 "frontend/js/mail.js"
+],
+"Healthy": [
+"frontend/js/storage.js"
 ],
 "Height": [
 "frontend/js/app.js"
@@ -7795,6 +7964,9 @@
 "If it should exist, create it in Email Accounts or add a Forwarder.": [
 "frontend/js/mail.js"
 ],
+"If the drive is unplugged the server still starts normally.": [
+"frontend/js/storage.js"
+],
 "If the panel still works, click Keep. Otherwise it's put back automatically in <b>{0}s</b>.": [
 "frontend/js/app.js"
 ],
@@ -7897,6 +8069,9 @@
 ],
 "In the queue": [
 "frontend/js/mail.js"
+],
+"In use by the system": [
+"frontend/js/storage.js"
 ],
 "In your subscription open Access control (IAM), Add role assignment, give the app Contributor (or Reader), and for files also Storage Blob Data Contributor.": [
 "frontend/js/cloud.js"
@@ -8443,6 +8618,9 @@
 "It bans an address by itself after repeated wrong passwords on SSH, mail, FTP or this panel, and lets it back in after a while.": [
 "frontend/js/app.js"
 ],
+"It did not work": [
+"frontend/js/storage.js"
+],
 "It failed: {0}": [
 "frontend/js/nginx.js"
 ],
@@ -8479,6 +8657,9 @@
 "Its card fills in as soon as it answers.": [
 "frontend/js/ops.js"
 ],
+"Its format is not one browsers understand. Download it and open it with a player on your computer.": [
+"frontend/js/app.js"
+],
 "Its name now": [
 "frontend/js/mail.js"
 ],
@@ -8514,6 +8695,9 @@
 ],
 "July": [
 "frontend/js/app.js"
+],
+"Jump to a drive": [
+"frontend/js/storage.js"
 ],
 "Jump to any tool…": [
 "frontend/js/app.js"
@@ -8601,6 +8785,9 @@
 ],
 "Keeps the firewall matching this list. Off = you manage the firewall yourself.": [
 "backend/appconfig.py"
+],
+"Kept by Windows, leave it as it is": [
+"frontend/js/storage.js"
 ],
 "Kept on this server only, readable by root, and never shown again or written to the Activity Log.": [
 "frontend/js/cloud.js"
@@ -8744,6 +8931,9 @@
 "Leave as is": [
 "frontend/js/app.js"
 ],
+"Leave empty and the panel picks the folder shown. It is created if it is missing.": [
+"frontend/js/storage.js"
+],
 "Leave empty for /var/www/": [
 "frontend/js/caddy.js",
 "frontend/js/nginx.js"
@@ -8777,6 +8967,9 @@
 ],
 "Leave empty: AuroraPanel finds it, or, if nothing serves that folder yet, makes it a local site at /": [
 "frontend/js/app.js"
+],
+"Leave it unformatted for now.": [
+"frontend/js/storage.js"
 ],
 "Leave the password blank and a strong one is made for you and shown once.": [
 "frontend/js/auromail.js"
@@ -8904,6 +9097,9 @@
 "Link speed": [
 "frontend/js/app.js"
 ],
+"Linked folder": [
+"frontend/js/storage.js"
+],
 "Linked from": [
 "frontend/js/extras.js"
 ],
@@ -8912,6 +9108,15 @@
 ],
 "Linux / other": [
 "frontend/js/app.js"
+],
+"Linux. Good with very large files.": [
+"backend/storage.py"
+],
+"Linux. Snapshots and checksums.": [
+"backend/storage.py"
+],
+"Linux. The best choice for a drive that stays on this server.": [
+"backend/storage.py"
 ],
 "List address": [
 "frontend/js/mail.js"
@@ -9164,6 +9369,9 @@
 "Longest ban": [
 "frontend/js/app.js"
 ],
+"Look for drives again: one that was ejected and powered down, or one just plugged in that did not show up": [
+"frontend/js/storage.js"
+],
 "Look inside": [
 "frontend/js/ops.js"
 ],
@@ -9176,6 +9384,9 @@
 ],
 "Looking around the network…": [
 "frontend/js/app.js"
+],
+"Looking at the drives…": [
+"frontend/js/storage.js"
 ],
 "Looking at the server's packages…": [
 "frontend/js/app.js"
@@ -9198,6 +9409,12 @@
 "Looking up…": [
 "frontend/js/app.js"
 ],
+"Looking…": [
+"frontend/js/storage.js"
+],
+"Looks the filesystem over for damage, for example after a power cut or a drive pulled out without ejecting. Checking only reads. Repairing fixes what it finds.": [
+"frontend/js/storage.js"
+],
 "Lookup": [
 "frontend/js/app.js"
 ],
@@ -9218,6 +9435,12 @@
 ],
 "MAC": [
 "frontend/js/app.js"
+],
+"MB": [
+"frontend/js/storage.js"
+],
+"MBR, for old computers and some cameras (up to 2 TB)": [
+"frontend/js/storage.js"
 ],
 "MIME Types": [
 "frontend/index.html",
@@ -9369,6 +9592,9 @@
 "frontend/js/app.js"
 ],
 "Main site · /var/www/html": [
+"frontend/js/app.js"
+],
+"Main window": [
 "frontend/js/app.js"
 ],
 "Maintenance": [
@@ -9580,6 +9806,15 @@
 "May": [
 "frontend/js/app.js"
 ],
+"Measure again": [
+"frontend/js/storage.js"
+],
+"Measuring, {0} of {1} done": [
+"frontend/js/storage.js"
+],
+"Measuring…": [
+"frontend/js/storage.js"
+],
 "Medium": [
 "frontend/js/ops.js"
 ],
@@ -9781,6 +10016,27 @@
 "Most viewed pages": [
 "frontend/js/extras.js"
 ],
+"Mount": [
+"frontend/js/storage.js"
+],
+"Mount it every time the server starts": [
+"frontend/js/storage.js"
+],
+"Mount it first, so the panel knows where it goes": [
+"backend/storage.py"
+],
+"Mount it first, this filesystem grows while it is in use": [
+"backend/storage.py"
+],
+"Mount {0}": [
+"frontend/js/storage.js"
+],
+"Mounted at": [
+"frontend/js/storage.js"
+],
+"Mounting connects the drive to a folder. Its files then show up in that folder, in the File Manager and everywhere else.": [
+"frontend/js/storage.js"
+],
 "Move": [
 "frontend/js/app.js"
 ],
@@ -9811,7 +10067,8 @@
 "frontend/js/app.js"
 ],
 "Moved": [
-"frontend/js/app.js"
+"frontend/js/app.js",
+"frontend/js/storage.js"
 ],
 "Moved back to the Inbox": [
 "frontend/js/auromail.js"
@@ -9830,9 +10087,6 @@
 ],
 "Moved to the Trash": [
 "frontend/js/auromail.js"
-],
-"Moved {0} item{1} into {2}": [
-"frontend/js/app.js"
 ],
 "Moved {0} item{1} to the Recycle Bin": [
 "frontend/js/app.js"
@@ -9865,18 +10119,25 @@
 "NAT for clients": [
 "frontend/js/app.js"
 ],
+"NVMe drive": [
+"frontend/js/storage.js"
+],
 "Name": [
 "frontend/js/app.js",
 "frontend/js/cloud.js",
 "frontend/js/extras.js",
 "frontend/js/mail.js",
-"frontend/js/ops.js"
+"frontend/js/ops.js",
+"frontend/js/storage.js"
 ],
 "Name (for your list)": [
 "frontend/js/app.js"
 ],
 "Name is required (max 60 chars)": [
 "backend/apitokens.py"
+],
+"Name of {0}": [
+"frontend/js/storage.js"
 ],
 "Name server": [
 "frontend/js/app.js"
@@ -9892,6 +10153,9 @@
 ],
 "Name suggested from the file, pick an existing database or type any new name.": [
 "frontend/js/app.js"
+],
+"Name, optional": [
+"frontend/js/storage.js"
 ],
 "Name: letters, digits, . _ - (max 64)": [
 "backend/gitvc.py"
@@ -9926,6 +10190,9 @@
 "Needed for the cgi-script handler. Off: CGI files are sent as plain text.": [
 "frontend/js/app.js"
 ],
+"Needed to start the server": [
+"frontend/js/storage.js"
+],
 "Needed when a user's own folder is writable.": [
 "backend/ftp.py"
 ],
@@ -9953,6 +10220,9 @@
 "Needs the mail server (Email section), or use Telegram/webhook.": [
 "frontend/js/ops.js"
 ],
+"Needs the {0} package. Install it from Packages.": [
+"frontend/js/storage.js"
+],
 "Neither traceroute nor tracepath is installed (apt install traceroute)": [
 "backend/netdiag.py"
 ],
@@ -9974,6 +10244,9 @@
 ],
 "Network services · open ports, SSH, FTP, DNS": [
 "backend/secreport.py"
+],
+"Network share": [
+"frontend/js/storage.js"
 ],
 "Network-wide ad and tracker blocking: point your router's DNS at it and every device is covered.": [
 "backend/dockerapps.py"
@@ -10047,6 +10320,12 @@
 "backend/secreport.py",
 "frontend/js/app.js",
 "frontend/js/ops.js"
+],
+"New partition": [
+"frontend/js/storage.js"
+],
+"New partition on {0}": [
+"frontend/js/storage.js"
 ],
 "New password": [
 "frontend/index.html",
@@ -10376,6 +10655,15 @@
 "No domains yet. Add a website with a real domain name (Domains) or a mail domain (Email), or type any domain on the left.": [
 "frontend/js/app.js"
 ],
+"No drive or partition called {0}": [
+"backend/storage.py"
+],
+"No drives are visible here. Inside a container the drives belong to the host.": [
+"frontend/js/storage.js"
+],
+"No drives found.": [
+"frontend/js/storage.js"
+],
 "No email accounts": [
 "frontend/js/mail.js"
 ],
@@ -10397,6 +10685,9 @@
 "No failed units": [
 "frontend/js/app.js"
 ],
+"No filesystem": [
+"frontend/js/storage.js"
+],
 "No filters yet": [
 "frontend/js/mail.js"
 ],
@@ -10414,6 +10705,9 @@
 ],
 "No folder sites match.": [
 "frontend/js/app.js"
+],
+"No folders inside. This folder itself is selected.": [
+"frontend/js/storage.js"
 ],
 "No forwarders": [
 "frontend/js/mail.js"
@@ -10504,6 +10798,9 @@
 ],
 "No networks found.": [
 "frontend/js/app.js"
+],
+"No new drives. One that was unplugged has to be plugged in again.": [
+"frontend/js/storage.js"
 ],
 "No open issues": [
 "frontend/js/ops.js"
@@ -11455,6 +11752,9 @@
 "Only FTP accounts may log in": [
 "backend/ftp.py"
 ],
+"Only PDF documents open here, download this file instead": [
+"backend/app.py"
+],
 "Only addresses on the list can post, discussion lists.": [
 "frontend/js/mail.js"
 ],
@@ -11502,6 +11802,9 @@
 "Only the FTP accounts below": [
 "frontend/js/app.js"
 ],
+"Only the name changes, the files stay as they are.": [
+"frontend/js/storage.js"
+],
 "Only the owner account can be renamed here": [
 "backend/app.py"
 ],
@@ -11527,7 +11830,8 @@
 "frontend/js/app.js",
 "frontend/js/auromail.js",
 "frontend/js/cloud.js",
-"frontend/js/ops.js"
+"frontend/js/ops.js",
+"frontend/js/storage.js"
 ],
 "Open /": [
 "frontend/js/app.js"
@@ -11587,7 +11891,11 @@
 "frontend/js/ops.js"
 ],
 "Open in File Manager": [
-"frontend/js/ops.js"
+"frontend/js/ops.js",
+"frontend/js/storage.js"
+],
+"Open in a new tab": [
+"frontend/js/app.js"
 ],
 "Open it with UPnP": [
 "frontend/js/ops.js"
@@ -11659,6 +11967,9 @@
 "Open this URL from the network whose IP should be used, a browser, a script, or a router. The record moves to the caller's public IP. Add &ip=… to set an address yourself.": [
 "frontend/js/extras.js"
 ],
+"Open this folder": [
+"frontend/js/storage.js"
+],
 "Open to all": [
 "frontend/js/ops.js"
 ],
@@ -11678,7 +11989,8 @@
 "frontend/js/mail.js"
 ],
 "Open {0}": [
-"frontend/js/app.js"
+"frontend/js/app.js",
+"frontend/js/storage.js"
 ],
 "Open {0} automatically (UPnP)": [
 "frontend/js/app.js"
@@ -12043,8 +12355,17 @@
 "Parent is not a directory": [
 "backend/files.py"
 ],
+"Part of LVM, RAID or encryption": [
+"frontend/js/storage.js"
+],
 "Partial": [
 "frontend/js/extras.js"
+],
+"Partition created": [
+"frontend/js/storage.js"
+],
+"Partition table": [
+"frontend/js/storage.js"
 ],
 "Partly protected": [
 "frontend/js/app.js"
@@ -12363,6 +12684,12 @@
 "Pick a domain or subdomain": [
 "frontend/js/app.js"
 ],
+"Pick a drive below, or type a folder": [
+"frontend/js/app.js"
+],
+"Pick a drive to see which folders fill it. Click a folder to look inside.": [
+"frontend/js/storage.js"
+],
 "Pick a file or folder on this server": [
 "backend/cloudapps.py",
 "backend/connectors.py"
@@ -12374,11 +12701,20 @@
 "Pick a folder inside one of your sites, /var/www, /srv or /home/<user>": [
 "backend/webaccess.py"
 ],
+"Pick a folder inside the system disk. The whole system can't be packed into one archive.": [
+"frontend/js/app.js"
+],
 "Pick a folder of its own for the site, e.g. /var/www/{0}": [
 "backend/sites.py"
 ],
 "Pick a folder or an image": [
 "frontend/js/app.js"
+],
+"Pick a partition to delete": [
+"backend/storage.py"
+],
+"Pick a partition to grow": [
+"backend/storage.py"
 ],
 "Pick a region, for example us-east-1 or eu-central-1": [
 "backend/cloudapps.py"
@@ -12388,6 +12724,9 @@
 ],
 "Pick a site configuration file": [
 "backend/appconfig.py"
+],
+"Pick a size up to {0} {1}": [
+"frontend/js/storage.js"
 ],
 "Pick a template above, or build a schedule and add your command.": [
 "frontend/js/app.js"
@@ -12433,6 +12772,9 @@
 ],
 "Pick the fixes to apply": [
 "frontend/js/ops.js"
+],
+"Pick the folder to back up": [
+"frontend/js/app.js"
 ],
 "Pick the folder to restore into": [
 "backend/backups.py"
@@ -12775,6 +13117,9 @@
 ],
 "Problems from the web server, PHP, mail, database, DNS and the system, sorted into categories, with repeats grouped and a hint for what to do about each.": [
 "frontend/js/extras.js"
+],
+"Problems were found{0}": [
+"backend/storage.py"
 ],
 "Problems: {0}": [
 "frontend/js/mail.js"
@@ -13160,6 +13505,9 @@
 "Read, write and answer the mail of every mailbox on this server. No mailbox password needed.": [
 "frontend/js/auromail.js"
 ],
+"Read-only": [
+"frontend/js/storage.js"
+],
 "Reading backup…": [
 "frontend/js/app.js"
 ],
@@ -13496,7 +13844,8 @@
 "Reload": [
 "frontend/js/app.js",
 "frontend/js/caddy.js",
-"frontend/js/nginx.js"
+"frontend/js/nginx.js",
+"frontend/js/storage.js"
 ],
 "Reload from disk": [
 "frontend/js/app.js"
@@ -13534,6 +13883,12 @@
 ],
 "Remote mail exchanger": [
 "frontend/js/mail.js"
+],
+"Removable": [
+"frontend/js/storage.js"
+],
+"Removable drive": [
+"frontend/js/storage.js"
 ],
 "Remove": [
 "frontend/js/app.js",
@@ -13666,6 +14021,9 @@
 "Renamed to {0}, now {1}": [
 "frontend/js/app.js"
 ],
+"Renaming needs {0}, which is not installed": [
+"backend/storage.py"
+],
 "Renew": [
 "frontend/js/ops.js"
 ],
@@ -13710,6 +14068,9 @@
 ],
 "Replace the copy with the normal link, the way <code>a2ensite</code> makes it.": [
 "frontend/js/app.js"
+],
+"Replace them": [
+"frontend/js/storage.js"
 ],
 "Replies go to the list": [
 "frontend/js/mail.js"
@@ -14355,6 +14716,9 @@
 "S3 storage": [
 "frontend/js/ops.js"
 ],
+"SD card": [
+"frontend/js/storage.js"
+],
 "SELinux is stopping Nginx from reaching your reverse proxy apps, so visitors get a 502 error.": [
 "frontend/js/nginx.js"
 ],
@@ -14559,7 +14923,8 @@
 "frontend/js/ops.js"
 ],
 "Save name": [
-"frontend/js/mail.js"
+"frontend/js/mail.js",
+"frontend/js/storage.js"
 ],
 "Save quota": [
 "frontend/js/mail.js"
@@ -15134,6 +15499,9 @@
 "Set an error page": [
 "frontend/js/app.js"
 ],
+"Set it up": [
+"frontend/js/storage.js"
+],
 "Set it up to manage the file list here": [
 "frontend/js/app.js"
 ],
@@ -15308,12 +15676,18 @@
 "Shell, {0}": [
 "frontend/js/ops.js"
 ],
+"Shortcuts": [
+"frontend/js/app.js"
+],
 "Should be": [
 "frontend/js/mail.js"
 ],
 "Show": [
 "frontend/js/app.js",
 "frontend/js/extras.js"
+],
+"Show 2, 3 or 4 file windows side by side and drag files between them": [
+"frontend/js/app.js"
 ],
 "Show a file list for folders without an index page.": [
 "frontend/js/app.js"
@@ -15392,6 +15766,9 @@
 ],
 "Shown in the list (optional)": [
 "frontend/js/ops.js"
+],
+"Shown next to the drive, here and on other computers.": [
+"frontend/js/storage.js"
 ],
 "Shown on these pages, for example Work drive": [
 "frontend/js/cloud.js"
@@ -15504,7 +15881,11 @@
 "frontend/js/app.js",
 "frontend/js/extras.js",
 "frontend/js/mail.js",
-"frontend/js/ops.js"
+"frontend/js/ops.js",
+"frontend/js/storage.js"
+],
+"Size, {0}": [
+"frontend/js/storage.js"
 ],
 "Skip DNS lookups for clients": [
 "backend/appconfig.py"
@@ -15574,6 +15955,9 @@
 ],
 "Something is already being installed in {0}": [
 "backend/apps.py"
+],
+"Something is already mounted at {0}": [
+"backend/storage.py"
 ],
 "Something went wrong, see the log": [
 "frontend/js/ops.js"
@@ -15692,6 +16076,9 @@
 "Start {0}": [
 "frontend/js/app.js"
 ],
+"Start-up files": [
+"frontend/js/storage.js"
+],
 "Started": [
 "frontend/js/ops.js"
 ],
@@ -15702,7 +16089,8 @@
 "Starting…": [
 "frontend/js/app.js",
 "frontend/js/cloud.js",
-"frontend/js/ops.js"
+"frontend/js/ops.js",
+"frontend/js/storage.js"
 ],
 "Starts with": [
 "frontend/js/ops.js"
@@ -15897,8 +16285,10 @@
 "frontend/js/ops.js"
 ],
 "Swap": [
+"backend/storage.py",
 "frontend/js/app.js",
-"frontend/js/extras.js"
+"frontend/js/extras.js",
+"frontend/js/storage.js"
 ],
 "Swap {0}%": [
 "frontend/js/app.js"
@@ -15983,6 +16373,9 @@
 ],
 "System default sites can only be enabled/disabled, use Force HTTPS or switch the file list": [
 "backend/sites.py"
+],
+"System disk": [
+"frontend/js/storage.js"
 ],
 "System journal ({0})": [
 "frontend/js/app.js"
@@ -16224,6 +16617,9 @@
 "That is a website, not a reverse proxy created here. Manage it under Domains.": [
 "backend/proxysites.py"
 ],
+"That is not a device name": [
+"backend/storage.py"
+],
 "That isn't a WordPress site on this server": [
 "backend/wptoolkit.py"
 ],
@@ -16299,6 +16695,9 @@
 ],
 "That sign-in expired or was replaced. Press Connect to start again": [
 "backend/connectors.py"
+],
+"That space is not free any more, reload the page": [
+"backend/storage.py"
 ],
 "That target doesn't look right. Use a port, host:port, or a full http(s):// URL": [
 "backend/proxysites.py"
@@ -16590,6 +16989,9 @@
 "The folder site has no folder to delete": [
 "backend/sites.py"
 ],
+"The folder to mount on must be a full path, like /mnt/data": [
+"backend/storage.py"
+],
 "The full email address, and the account's password, for both incoming and outgoing.": [
 "frontend/js/mail.js"
 ],
@@ -16657,6 +17059,12 @@
 "The name you sign in with. Change it any time: you stay signed in here, other browsers sign in again with the new name. The Linux account and panel users are not touched.": [
 "frontend/js/app.js"
 ],
+"The new partition did not appear": [
+"backend/storage.py"
+],
+"The new partition did not appear, look at the drive again": [
+"backend/storage.py"
+],
 "The newest copy equals the file as it is now": [
 "frontend/js/ops.js"
 ],
@@ -16684,6 +17092,12 @@
 "The page must live inside this folder": [
 "backend/apache.py"
 ],
+"The panel can only look here: it is not running as root, or sfdisk and wipefs are missing.": [
+"frontend/js/storage.js"
+],
+"The panel has to run as root to change disks": [
+"backend/storage.py"
+],
 "The panel installs Docker for you, then any container is one click away.": [
 "frontend/js/app.js"
 ],
@@ -16707,6 +17121,12 @@
 ],
 "The panel you're using": [
 "frontend/js/ops.js"
+],
+"The partition and everything on it ({0}{1}) is removed. Its space becomes free space on the drive.": [
+"frontend/js/storage.js"
+],
+"The partition table is gpt or dos": [
+"backend/storage.py"
 ],
 "The password can't contain line breaks or “:”": [
 "backend/mail.py"
@@ -16807,6 +17227,9 @@
 "The server rejected the new port, nothing was changed:\n{0}": [
 "backend/webports.py"
 ],
+"The server runs from this disk, so its partitions are protected here.": [
+"frontend/js/storage.js"
+],
 "The server's answer below says why.": [
 "frontend/js/mail.js"
 ],
@@ -16845,6 +17268,12 @@
 ],
 "The subscription ID is a GUID like 0b1c2d3e-4f50-6172-8394-a5b6c7d8e9f0": [
 "backend/cloudapps.py"
+],
+"The system disk can't be ejected": [
+"backend/storage.py"
+],
+"The system disk can't be erased, the server is running from it": [
+"backend/storage.py"
 ],
 "The test asks an outside service (portchecker.io, then ifconfig.co) to connect to this server's public address on each TCP port. UDP has no handshake an outside tester can see, so it is proven only once a VPN client connects from the internet.": [
 "frontend/js/app.js"
@@ -16924,6 +17353,9 @@
 "Then": [
 "frontend/js/mail.js"
 ],
+"Then format it as": [
+"frontend/js/storage.js"
+],
 "Then forward ports 80/443 on your router to this Pi, and issue an SSL cert (Security → SSL/TLS). ": [
 "frontend/js/app.js"
 ],
@@ -16944,6 +17376,9 @@
 ],
 "Then watch it in Track Delivery.": [
 "frontend/js/mail.js"
+],
+"There is no free space right behind this partition": [
+"backend/storage.py"
 ],
 "There's a zone for it on this server, but the domain's nameservers are elsewhere, records installed here won't be seen until the nameservers point here.": [
 "frontend/js/mail.js"
@@ -17002,6 +17437,9 @@
 "This archive was made by the Backup Wizard — pick what to restore from it instead": [
 "backend/backups.py"
 ],
+"This browser can't play this file": [
+"frontend/js/app.js"
+],
 "This container has no web port — reach it on the local network or a public port instead": [
 "backend/dockerapps.py"
 ],
@@ -17023,14 +17461,30 @@
 "This domain redirects, so it shows no files": [
 "frontend/js/app.js"
 ],
+"This drive already has its four partitions, the most its old style (MBR) table holds": [
+"backend/storage.py"
+],
+"This drive is empty: it has no partitions yet.": [
+"frontend/js/storage.js"
+],
 "This file contains the device's private key, treat it like a password.": [
 "frontend/js/app.js"
+],
+"This filesystem can't be checked here": [
+"backend/storage.py"
+],
+"This filesystem can't be renamed here": [
+"backend/storage.py"
+],
+"This filesystem has no UUID, it can't be mounted at start": [
+"backend/storage.py"
 ],
 "This folder is empty": [
 "frontend/js/cloud.js"
 ],
 "This folder is empty.": [
-"frontend/js/auromail.js"
+"frontend/js/auromail.js",
+"frontend/js/storage.js"
 ],
 "This image starts a shell rather than a service, so “Keep it running” is on: the container stays up and you can open a shell inside it from the list.": [
 "frontend/js/ops.js"
@@ -17055,6 +17509,9 @@
 ],
 "This is one of Apache's two built-in sites ({0}{1}). Both answer on this server's address, so they show the same name. They can't be removed (Apache falls back to them), and the rest of their settings are read-only, but you can turn them on or off, switch the directory listing{2}": [
 "frontend/js/app.js"
+],
+"This is swap space in use, so it can't be changed here.": [
+"frontend/js/storage.js"
 ],
 "This is the HTTPS site, use Force HTTPS on the default (http) site.": [
 "frontend/js/app.js"
@@ -17157,6 +17614,9 @@
 "This server receives and stores the domain's mail, even if MX records point elsewhere.": [
 "frontend/js/mail.js"
 ],
+"This server runs from it": [
+"frontend/js/storage.js"
+],
 "This server's IP": [
 "frontend/js/mail.js"
 ],
@@ -17201,6 +17661,9 @@
 ],
 "This user logs in with a certificate only — change the login type to use a password": [
 "backend/openvpn.py"
+],
+"This whole drive holds {0}, but there is only {1} free where backups are kept ({2}). Pick a folder inside it.": [
+"frontend/js/app.js"
 ],
 "This zone isn't live yet: {0} doesn't use its nameservers": [
 "frontend/js/app.js"
@@ -17694,8 +18157,9 @@
 "Type or pick a handler": [
 "frontend/js/app.js"
 ],
-"Type the folder to back up": [
-"frontend/js/app.js"
+"Type {0} to confirm": [
+"backend/storage.py",
+"frontend/js/storage.js"
 ],
 "Types set in this folder": [
 "frontend/js/app.js"
@@ -17736,6 +18200,9 @@
 ],
 "URL copied": [
 "frontend/js/mail.js"
+],
+"USB drive": [
+"frontend/js/storage.js"
 ],
 "Ukrainian": [
 "frontend/js/app.js"
@@ -17872,6 +18339,9 @@
 "Unknown extension package": [
 "backend/phpsettings.py"
 ],
+"Unknown filesystem": [
+"backend/storage.py"
+],
 "Unknown fix": [
 "backend/secreport.py"
 ],
@@ -18002,6 +18472,15 @@
 "frontend/js/mail.js",
 "frontend/js/ops.js"
 ],
+"Unmount everything on it, so it is safe to unplug. It stays listed here until you pull it out.": [
+"frontend/js/storage.js"
+],
+"Unmount it first, a filesystem in use can't be checked reliably": [
+"backend/storage.py"
+],
+"Unmount it first, this filesystem can only be renamed while it is not in use": [
+"backend/storage.py"
+],
 "Unpack": [
 "frontend/js/app.js"
 ],
@@ -18048,7 +18527,8 @@
 "frontend/js/mail.js"
 ],
 "Up one folder": [
-"frontend/js/cloud.js"
+"frontend/js/cloud.js",
+"frontend/js/storage.js"
 ],
 "Up to date · {0}": [
 "frontend/js/ops.js"
@@ -18295,6 +18775,9 @@
 "Used for": [
 "frontend/js/app.js"
 ],
+"Used to start a computer from this drive": [
+"frontend/js/storage.js"
+],
 "Used · {0} free": [
 "frontend/js/app.js"
 ],
@@ -18395,6 +18878,9 @@
 ],
 "Uses extra space: every version is a full copy. The caps below (versions per file, days, total MB) keep it bounded; big files over the per-file limit are skipped. The first snapshot copies the whole site once.": [
 "frontend/js/ops.js"
+],
+"Uses free space on {0} ({1} available). Nothing that is already on the drive is touched.": [
+"frontend/js/storage.js"
 ],
 "Uses that protection's ban time and repeat-offender rules": [
 "frontend/js/app.js"
@@ -18503,6 +18989,7 @@
 "frontend/js/extras.js"
 ],
 "View": [
+"frontend/js/app.js",
 "frontend/js/extras.js"
 ],
 "View all": [
@@ -18516,6 +19003,9 @@
 ],
 "Viewer": [
 "frontend/js/ops.js"
+],
+"Virtual": [
+"frontend/js/storage.js"
 ],
 "Virus Scanner": [
 "frontend/index.html",
@@ -19109,6 +19599,9 @@
 "Windows 10/11": [
 "frontend/js/app.js"
 ],
+"Windows. Read and write on Linux, read only on macOS.": [
+"backend/storage.py"
+],
 "Windows: C:\\Windows\\System32\\drivers\\etc\\hosts   ·   macOS/Linux: /etc/hosts   (edit as administrator/root)": [
 "frontend/js/app.js"
 ],
@@ -19197,11 +19690,21 @@
 "Working directory must be an existing absolute path": [
 "backend/appmanager.py"
 ],
+"Working on the drive": [
+"frontend/js/storage.js"
+],
 "Working on your containers": [
 "frontend/js/ops.js"
 ],
 "Working…": [
-"frontend/js/app.js"
+"frontend/js/app.js",
+"frontend/js/storage.js"
+],
+"Works everywhere, but no file over 4 GB. For small sticks and cards.": [
+"backend/storage.py"
+],
+"Works on Windows, macOS and Linux. Good for a drive you carry around.": [
+"backend/storage.py"
 ],
 "Works: {0}:{1} reaches this server": [
 "frontend/js/app.js"
@@ -19536,6 +20039,9 @@
 "always": [
 "frontend/js/ops.js"
 ],
+"an item with this name": [
+"frontend/js/storage.js"
+],
 "and it will confirm automatically. Otherwise everything is put back in": [
 "frontend/js/app.js"
 ],
@@ -19547,6 +20053,12 @@
 ],
 "and the password was shown at the end of the install.\n        Lost it? On the server run": [
 "frontend/index.html"
+],
+"and {0} more": [
+"frontend/js/storage.js"
+],
+"another drive": [
+"frontend/js/storage.js"
 ],
 "another server": [
 "frontend/js/mail.js"
@@ -20487,6 +20999,9 @@
 "in use": [
 "frontend/js/app.js"
 ],
+"in use as swap": [
+"frontend/js/storage.js"
+],
 "inactive": [
 "frontend/js/app.js",
 "frontend/js/ops.js"
@@ -20553,6 +21068,9 @@
 ],
 "issuewild": [
 "frontend/js/app.js"
+],
+"items with these names": [
+"frontend/js/storage.js"
 ],
 "its token level ({0}) is newer than this panel: update this panel first": [
 "frontend/js/ops.js"
@@ -20634,6 +21152,9 @@
 "frontend/js/app.js",
 "frontend/js/ops.js"
 ],
+"linked": [
+"frontend/js/storage.js"
+],
 "listening port": [
 "frontend/js/ops.js"
 ],
@@ -20713,6 +21234,9 @@
 "matches": [
 "frontend/js/app.js",
 "frontend/js/mail.js"
+],
+"minmax(0, {0}fr) 14px minmax(0, {1}fr)": [
+"frontend/js/app.js"
 ],
 "minute": [
 "frontend/js/app.js"
@@ -20943,6 +21467,9 @@
 "frontend/js/extras.js",
 "frontend/js/ops.js"
 ],
+"not mounted": [
+"frontend/js/storage.js"
+],
 "not protected": [
 "frontend/js/extras.js"
 ],
@@ -20973,6 +21500,9 @@
 ],
 "not tested yet": [
 "frontend/js/app.js"
+],
+"not used by any partition": [
+"frontend/js/storage.js"
 ],
 "not visible": [
 "frontend/js/app.js"
@@ -21649,6 +22179,9 @@
 "superuser, always has access": [
 "frontend/js/app.js"
 ],
+"swap": [
+"frontend/js/storage.js"
+],
 "switched off": [
 "frontend/js/extras.js"
 ],
@@ -21690,6 +22223,9 @@
 ],
 "that receive mail here": [
 "frontend/js/mail.js"
+],
+"the buttons above work on this one": [
+"frontend/js/app.js"
 ],
 "the list came back incomplete": [
 "backend/geoban.py"
@@ -21795,6 +22331,9 @@
 ],
 "under": [
 "frontend/js/mail.js"
+],
+"unformatted": [
+"frontend/js/storage.js"
 ],
 "unknown": [
 "frontend/js/app.js"
@@ -22042,9 +22581,6 @@
 "{0}  (absolute path to scan)": [
 "frontend/js/app.js"
 ],
-"{0}  (folder to back up)": [
-"frontend/js/app.js"
-],
 "{0}  →  example.com/{1}": [
 "frontend/js/app.js"
 ],
@@ -22118,6 +22654,9 @@
 ],
 "{0} already has the normal layout": [
 "frontend/js/app.js"
+],
+"{0} already has {1}. Replace what is there, or close this to keep both sides as they are.": [
+"frontend/js/storage.js"
 ],
 "{0} also holds these sites, so they get the same login:\n\n{1}\n\nContinue?": [
 "frontend/js/app.js"
@@ -22275,17 +22814,26 @@
 "{0} forgotten": [
 "frontend/js/ops.js"
 ],
+"{0} free": [
+"frontend/js/storage.js"
+],
 "{0} free options": [
 "frontend/js/cloud.js"
 ],
 "{0} has a CNAME plus other records — a CNAME must be the only record for a name": [
 "backend/dnszones.py"
 ],
+"{0} has a line written by hand in /etc/fstab. Change it there.": [
+"backend/storage.py"
+],
 "{0} has no address, so this zone can't answer. The panel can add it.": [
 "frontend/js/app.js"
 ],
 "{0} has no certificate yet.\n\nA self-signed certificate will be created so HTTPS works now (browsers will warn). You can switch to a free Let's Encrypt certificate in Manage.\n\nContinue?": [
 "frontend/js/app.js"
+],
+"{0} has no filesystem to mount, format it first": [
+"backend/storage.py"
 ],
 "{0} has no home folder, so there is nowhere to keep the secret": [
 "backend/sshtwofa.py"
@@ -22384,6 +22932,12 @@
 "{0} is a system folder, not deleting it": [
 "backend/sites.py"
 ],
+"{0} is a system folder, pick a folder inside it, like /mnt/data": [
+"backend/storage.py"
+],
+"{0} is a whole drive, pick one of its partitions": [
+"backend/storage.py"
+],
 "{0} is already a Dynamic DNS host": [
 "backend/ddnshosts.py"
 ],
@@ -22398,6 +22952,9 @@
 ],
 "{0} is already installed in {1}": [
 "backend/apps.py"
+],
+"{0} is already mounted at {1}": [
+"backend/storage.py"
 ],
 "{0} is already on this server at {1}, installed outside this panel (by hand or by another control panel). The panel leaves it alone, so two copies never fight over the same port.": [
 "backend/sysapps.py"
@@ -22417,6 +22974,9 @@
 ],
 "{0} is back": [
 "frontend/js/ops.js"
+],
+"{0} is formatted as one volume without partitions. Erase it to split it up.": [
+"backend/storage.py"
 ],
 "{0} is inside {1}'s folder {2}, not deleting it": [
 "backend/sites.py"
@@ -22448,6 +23008,12 @@
 "{0} is not a folder": [
 "backend/backups.py"
 ],
+"{0} is not a removable drive": [
+"backend/storage.py"
+],
+"{0} is not an empty folder. Its files would be hidden while the drive is mounted there.": [
+"backend/storage.py"
+],
 "{0} is not available": [
 "backend/phpsettings.py"
 ],
@@ -22459,6 +23025,9 @@
 ],
 "{0} is not installed": [
 "backend/netdiag.py"
+],
+"{0} is not mounted": [
+"backend/storage.py"
 ],
 "{0} is on port 80": [
 "frontend/js/app.js"
@@ -22560,8 +23129,8 @@
 "{0} item{1} already exist in that folder. Overwrite {2}?": [
 "frontend/js/app.js"
 ],
-"{0} item{1} already exist there. Overwrite?": [
-"frontend/js/app.js"
+"{0} item{1} already there": [
+"frontend/js/storage.js"
 ],
 "{0} itself doesn't point to this server — fix its DNS first": [
 "backend/autossl.py"
@@ -22602,6 +23171,9 @@
 ],
 "{0} needs the host network (to find devices at home), so it's reached at http://": [
 "frontend/js/ops.js"
+],
+"{0} needs the {1} package, install it from Packages first": [
+"backend/storage.py"
 ],
 "{0} needs {1}": [
 "frontend/js/app.js"
@@ -22707,6 +23279,9 @@
 "frontend/js/mail.js",
 "frontend/js/ops.js"
 ],
+"{0} repairs are not done here, the check only looks": [
+"backend/storage.py"
+],
 "{0} requests": [
 "frontend/js/extras.js"
 ],
@@ -22734,6 +23309,9 @@
 "{0} selected": [
 "frontend/js/mail.js"
 ],
+"{0} selected · drag to another window to move, hold Ctrl to copy": [
+"frontend/js/storage.js"
+],
 "{0} server": [
 "frontend/js/app.js"
 ],
@@ -22748,6 +23326,9 @@
 ],
 "{0} shares PHP again": [
 "frontend/js/ops.js"
+],
+"{0} shows the folder {1}, it shares that drive's space": [
+"frontend/js/storage.js"
 ],
 "{0} signs in over SSH with the password alone again. The secret is deleted; turning it back on makes a new one.": [
 "frontend/js/app.js"
@@ -22766,6 +23347,12 @@
 ],
 "{0} stops receiving mail and can no longer sign in. Its {1} in the inbox and its other folders are moved to the server's trash folder.": [
 "frontend/js/auromail.js"
+],
+"{0} system folder{1} (like /proc and /sys) live in memory, take no disk space and are left out.": [
+"frontend/js/storage.js"
+],
+"{0} takes over the {1} of free space right behind it and becomes {2}. Nothing on it is erased, and it can stay in use meanwhile.": [
+"frontend/js/storage.js"
 ],
 "{0} that should stay private can be reached from the internet": [
 "frontend/js/app.js"
@@ -22857,7 +23444,8 @@
 "frontend/js/app.js"
 ],
 "{0} {1} item{2} to {3}": [
-"frontend/js/app.js"
+"frontend/js/app.js",
+"frontend/js/storage.js"
 ],
 "{0} {1}. It takes a minute or two.": [
 "backend/cloudapps.py"
@@ -22937,8 +23525,14 @@
 "{0}, generated passwords": [
 "frontend/js/ops.js"
 ],
+"{0}, open it": [
+"frontend/js/storage.js"
+],
 "{0}, reloading": [
 "frontend/js/app.js"
+],
+"{0}, so it can't be unmounted, formatted or deleted here.": [
+"frontend/js/storage.js"
 ],
 "{0}, use ↓ to download": [
 "frontend/js/app.js"
@@ -23126,6 +23720,9 @@
 "← Back to domains": [
 "frontend/js/app.js"
 ],
+"← Previous": [
+"frontend/js/app.js"
+],
 "← Zone Editor": [
 "frontend/js/app.js"
 ],
@@ -23133,6 +23730,9 @@
 "frontend/js/mail.js"
 ],
 "↑ Up": [
+"frontend/js/app.js"
+],
+"↓ Download": [
 "frontend/js/app.js"
 ],
 "↓ In": [

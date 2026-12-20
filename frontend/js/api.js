@@ -128,6 +128,23 @@ const API = (() => {
 
     // disk usage
     diskUsage: (path) => request("GET", `/api/diskusage?path=${encodeURIComponent(path)}`),
+    diskScan: (path, refresh) => request("GET", `/api/diskusage/scan?path=${encodeURIComponent(path)}${refresh ? "&refresh=true" : ""}`),
+
+    // disk manager
+    storageDisks: () => request("GET", "/api/storage/disks"),
+    storageHealth: (device) => request("GET", `/api/storage/health?device=${encodeURIComponent(device)}`),
+    storageMount: (device, mountpoint, at_start) => request("POST", "/api/storage/mount", { device, mountpoint, at_start }),
+    storageUnmount: (device) => request("POST", "/api/storage/unmount", { device }),
+    storageAtStart: (device, on) => request("POST", "/api/storage/at-start", { device, on }),
+    storageRescan: () => request("POST", "/api/storage/rescan", {}),
+    storageEject: (device) => request("POST", "/api/storage/eject", { device }),
+    storageLabel: (device, label) => request("POST", "/api/storage/label", { device, label }),
+    storageFormat: (device, fstype, label, confirm) => request("POST", "/api/storage/format", { device, fstype, label, confirm }),
+    storageErase: (device, table, fstype, label, confirm) => request("POST", "/api/storage/erase", { device, table, fstype, label, confirm }),
+    storagePartCreate: (device, start, size, fstype, label) => request("POST", "/api/storage/partition", { device, start, size, fstype, label }),
+    storagePartDelete: (device, confirm) => request("POST", "/api/storage/partition/delete", { device, confirm }),
+    storageGrow: (device) => request("POST", "/api/storage/grow", { device }),
+    storageCheck: (device, repair) => request("POST", "/api/storage/check", { device, repair }),
 
     // backups
     backups: () => request("GET", "/api/backups"),

@@ -12,7 +12,7 @@ from backend.app import app
 
 PUBLIC = {"/", "/index.html", "/api/status", "/api/login", "/api/logout", "/api/net/confirm"}  # that last one is signed per server: see test_ella_soc.py
 # Slow (scans the whole disk), or reaches out to the internet.
-SKIP_CALL = {"/api/diskusage", "/api/inodes", "/api/about/update", "/api/files/download", "/api/backups/download"}
+SKIP_CALL = {"/api/diskusage", "/api/diskusage/scan", "/api/inodes", "/api/about/update", "/api/files/download", "/api/backups/download"}
 
 ROUTES = sorted({(m, r.path) for r in app.routes if getattr(r, "methods", None) and r.path.startswith("/api/")
                  for m in r.methods if m in ("GET", "POST", "PUT", "DELETE")})

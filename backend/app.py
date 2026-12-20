@@ -31,7 +31,7 @@ from . import (
     abuse, alerts, cloudapps, connectors, slackbot, antivirus, audit, authz, autossl, dockerapps, isolate, migrate, panelusers, servers, wptoolkit, schedules, tasks, updates, apache, apacheport, apitokens, appmanager, auth, backups, config, cron,
     apps, databases, diskusage, dmarc, dnszones, domains, fail2ban, netmgr, sites, files, firewall, ipblocker, jobs,
     metrics, modsecurity, netdiag, waf, packages, permissions, perms, phpmgr, services, sslcerts, sshaccess,
-    proxysites, secreport, shadow, sysapps, system_info, terminal, twofa, users,
+    proxysites, secreport, shadow, storage, sysapps, system_info, terminal, twofa, users,
     appconfig, ddns, ddnshosts, ftp, gitvc, guard, images, ipsec, webaccess, netmon, openvpn, mail, panelhttps, phpsettings, portcheck, problems, requires, version, vpncommon, wireguard,
 )
 
@@ -279,6 +279,11 @@ async def _no_stale_frontend(request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "same-origin"
+    if response.headers.get("X-Aurora-Inline") == "pdf" and response.headers.get("content-type", "").startswith("application/pdf"):
+        # A PDF the File Manager shows in its own page: the panel itself may frame it, nobody else.
+        del response.headers["X-Aurora-Inline"]
+        response.headers["Content-Security-Policy"] = "default-src 'none'; object-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'"
+        response.headers["X-Frame-Options"] = "SAMEORIGIN"
     return response
 
 
@@ -632,7 +637,11 @@ def api_problems_dismiss(body: ProblemDismissBody, user: str = auth.CurrentUser)
 
 @app.get("/api/system/disks")
 def api_disks(user: str = auth.CurrentUser):
-    return {"disks": system_info.disks()}
+    try:
+        return {"disks": storage.mounts()}
+    except Exception as quiet_exc:  # noqa: BLE001, an odd mount table: the plain list still answers
+        problems.quiet(quiet_exc)
+        return {"disks": system_info.disks()}
 
 
 @app.get("/api/system/network")
@@ -1056,6 +1065,22 @@ def api_files_download(path: str, user: str = auth.CurrentUser):
     return FileResponse(target, filename=target.name)
 
 
+@app.get("/api/files/view")
+def api_files_view(path: str, user: str = auth.CurrentUser):
+    """A PDF shown inside the File Manager. Only real PDFs: nothing a browser could run as a page is ever served inline."""
+    try:
+        target = files.resolve_for_download(path)
+        with open(target, "rb") as fh:
+            head = fh.read(1024)
+    except (files.FileError, OSError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    if target.suffix.lower() != ".pdf" or b"%PDF-" not in head:
+        raise HTTPException(status_code=400, detail="Only PDF documents open here, download this file instead")
+    r = FileResponse(target, media_type="application/pdf", filename=target.name, content_disposition_type="inline")
+    r.headers["X-Aurora-Inline"] = "pdf"
+    return r
+
+
 # --------------------------------------------------------------------------- #
 # Background jobs (shared by packages + backups)
 # --------------------------------------------------------------------------- #
@@ -1361,6 +1386,109 @@ def api_diskusage(path: str = "/", user: str = auth.CurrentUser):
         return diskusage.children_sizes(path)
     except diskusage.DiskUsageError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.get("/api/diskusage/scan")
+def api_diskusage_scan(path: str = "/", refresh: bool = False, user: str = auth.CurrentUser):
+    try:
+        return diskusage.scan(path, refresh)
+    except diskusage.DiskUsageError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+# --------------------------------------------------------------------------- #
+# Disk Manager
+# --------------------------------------------------------------------------- #
+class StorageBody(BaseModel):
+    device: str = ""
+    mountpoint: str = ""
+    at_start: bool = False
+    on: bool = False
+    label: str = ""
+    fstype: str = ""
+    table: str = "gpt"
+    confirm: str = ""
+    start: int = 0
+    size: int = 0
+    repair: bool = False
+
+
+def _storage(fn):
+    try:
+        r = fn()
+    except storage.StorageError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {"job": r.id} if isinstance(r, jobs.Job) else r
+
+
+@app.get("/api/storage/disks")
+def api_storage_disks(user: str = auth.CurrentUser):
+    return storage.overview()
+
+
+@app.get("/api/storage/health")
+def api_storage_health(device: str = "", user: str = auth.CurrentUser):
+    return _storage(lambda: storage.health(device))
+
+
+@app.post("/api/storage/mount")
+def api_storage_mount(body: StorageBody, user: str = auth.CurrentUser):
+    return _storage(lambda: storage.mount(body.device, body.mountpoint, body.at_start))
+
+
+@app.post("/api/storage/unmount")
+def api_storage_unmount(body: StorageBody, user: str = auth.CurrentUser):
+    return _storage(lambda: storage.unmount(body.device))
+
+
+@app.post("/api/storage/at-start")
+def api_storage_at_start(body: StorageBody, user: str = auth.CurrentUser):
+    return _storage(lambda: storage.set_at_start(body.device, body.on))
+
+
+@app.post("/api/storage/eject")
+def api_storage_eject(body: StorageBody, user: str = auth.CurrentUser):
+    return _storage(lambda: storage.eject(body.device))
+
+
+@app.post("/api/storage/rescan")
+def api_storage_rescan(user: str = auth.CurrentUser):
+    return _storage(storage.rescan)
+
+
+@app.post("/api/storage/label")
+def api_storage_label(body: StorageBody, user: str = auth.CurrentUser):
+    return _storage(lambda: storage.set_label(body.device, body.label))
+
+
+@app.post("/api/storage/format")
+def api_storage_format(body: StorageBody, user: str = auth.CurrentUser):
+    return _storage(lambda: storage.format_volume(body.device, body.fstype, body.label, body.confirm))
+
+
+@app.post("/api/storage/erase")
+def api_storage_erase(body: StorageBody, user: str = auth.CurrentUser):
+    return _storage(lambda: storage.erase_disk(body.device, body.table, body.fstype, body.label, body.confirm))
+
+
+@app.post("/api/storage/partition")
+def api_storage_partition(body: StorageBody, user: str = auth.CurrentUser):
+    return _storage(lambda: storage.create_partition(body.device, body.start, body.size, body.fstype, body.label))
+
+
+@app.post("/api/storage/partition/delete")
+def api_storage_partition_delete(body: StorageBody, user: str = auth.CurrentUser):
+    return _storage(lambda: storage.delete_partition(body.device, body.confirm))
+
+
+@app.post("/api/storage/grow")
+def api_storage_grow(body: StorageBody, user: str = auth.CurrentUser):
+    return _storage(lambda: storage.grow(body.device))
+
+
+@app.post("/api/storage/check")
+def api_storage_check(body: StorageBody, user: str = auth.CurrentUser):
+    return _storage(lambda: storage.check(body.device, body.repair))
 
 
 # --------------------------------------------------------------------------- #
