@@ -648,7 +648,9 @@ def create_site(settings: dict) -> dict:
     if s["ssl"] == "selfsigned":
         _ensure_selfsigned(s)
     _apply(conf, render(s), s["enabled"], _needed_mods(s))
-    return {"ok": True, "server_name": s["server_name"], "docroot": s["docroot"]}
+    # A new site is the moment someone uploads PHP: make sure Apache runs it instead of showing it.
+    from . import phpserve
+    return {"ok": True, "server_name": s["server_name"], "docroot": s["docroot"], "php": phpserve.repair_quietly()}
 
 
 def save_site(original_name: str, settings: dict) -> dict:

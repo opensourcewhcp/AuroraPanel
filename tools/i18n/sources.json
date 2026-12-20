@@ -92,6 +92,9 @@
 " Check for new mail": [
 "frontend/js/auromail.js"
 ],
+" Cloudflare answers for this name and hides where it points, so the panel can't check it from outside.": [
+"frontend/js/app.js"
+],
 " Create": [
 "frontend/js/extras.js",
 "frontend/js/mail.js"
@@ -235,6 +238,9 @@
 " Nothing to fix in one click": [
 "frontend/js/ops.js"
 ],
+" Now there: {0}": [
+"frontend/js/app.js"
+],
 " Open": [
 "frontend/js/app.js"
 ],
@@ -242,6 +248,12 @@
 "frontend/js/mail.js"
 ],
 " Open admin": [
+"frontend/js/app.js"
+],
+" Proxy: off (DNS only).": [
+"frontend/js/app.js"
+],
+" Proxy: your choice.": [
 "frontend/js/app.js"
 ],
 " Record": [
@@ -343,6 +355,9 @@
 " and gzipped": [
 "frontend/js/extras.js"
 ],
+" and paste it here. It is kept on this server only, readable by root. ": [
+"frontend/js/app.js"
+],
 " and the database {0} is DELETED": [
 "frontend/js/app.js"
 ],
@@ -375,6 +390,9 @@
 ],
 " is": [
 "frontend/js/extras.js"
+],
+" is run by {0}. Add the records below there.": [
+"frontend/js/app.js"
 ],
 " of logs": [
 "frontend/js/extras.js"
@@ -583,6 +601,9 @@
 "(guessed)": [
 "frontend/js/app.js"
 ],
+"(hides this server's address. Mail records are never proxied. Set SSL/TLS to Full in Cloudflare)": [
+"frontend/js/app.js"
+],
 "(hover: hover) and (min-width: 761px)": [
 "frontend/js/app.js"
 ],
@@ -598,6 +619,9 @@
 ],
 "(no sender)": [
 "frontend/js/mail.js"
+],
+"(only the ones that point at this server)": [
+"frontend/js/app.js"
 ],
 "(optional)": [
 "frontend/js/app.js"
@@ -777,10 +801,16 @@
 "-NoProfile -Command \"Invoke-RestMethod '{0}'\"": [
 "frontend/js/extras.js"
 ],
+". Add the records below there ({0}). ": [
+"frontend/js/app.js"
+],
 ". For this Pi's own address (": [
 "frontend/js/app.js"
 ],
 ". For this server's own address (": [
+"frontend/js/app.js"
+],
+". Its records live in the Zone Editor. ": [
 "frontend/js/app.js"
 ],
 ".. (up one level)": [
@@ -1223,6 +1253,9 @@
 "A real address (not @…local). Empty is fine: certificates still renew automatically, you just won't get Let's Encrypt's reminder emails.": [
 "frontend/js/app.js"
 ],
+"A record left behind keeps the name pointing at this server, which is how names get taken over later.": [
+"frontend/js/app.js"
+],
 "A record needs a valid IPv4 address": [
 "backend/dnszones.py"
 ],
@@ -1580,6 +1613,9 @@
 "Add the subdomain in DNS (Zone Editor → A record) or your computer's hosts file.": [
 "frontend/js/app.js"
 ],
+"Add them to Cloudflare for me": [
+"frontend/js/app.js"
+],
 "Add this deploy key to the repository (GitHub: Settings → Deploy keys → Add; GitLab: Settings → Repository → Deploy keys), then use the SSH clone URL (git@github.com:me/site.git).": [
 "frontend/js/app.js"
 ],
@@ -1777,6 +1813,9 @@
 "All network traffic": [
 "frontend/js/extras.js"
 ],
+"All records are in place": [
+"frontend/js/app.js"
+],
 "All rules match": [
 "frontend/js/mail.js"
 ],
@@ -1924,6 +1963,9 @@
 "frontend/js/nginx.js"
 ],
 "Also never ban": [
+"frontend/js/app.js"
+],
+"Also remove its website records at Cloudflare ": [
 "frontend/js/app.js"
 ],
 "Also remove the site that was created for it?": [
@@ -3291,6 +3333,9 @@
 "Cannot read .htaccess: {0}": [
 "backend/apache.py"
 ],
+"Cannot run pg_dump as the postgres role": [
+"backend/databases.py"
+],
 "Cannot run psql as the postgres role": [
 "backend/databases.py"
 ],
@@ -3529,6 +3574,9 @@
 "Checked for new mail": [
 "frontend/js/auromail.js"
 ],
+"Checked straight at the domain's nameservers, so a record you just added shows at once.": [
+"frontend/js/app.js"
+],
 "Checked {0} · {1} · {2} s{3}": [
 "frontend/js/ops.js"
 ],
@@ -3596,6 +3644,9 @@
 ],
 "Choose 7, 14, 30, 60, 90, 180 or 365 days": [
 "backend/metrics.py"
+],
+"Choose a file first": [
+"frontend/js/app.js"
 ],
 "Choose a folder for the backups, e.g. /mnt/usb/backups": [
 "backend/schedules.py"
@@ -3833,8 +3884,40 @@
 "Cloudflare 1.1.1.1": [
 "frontend/js/app.js"
 ],
+"Cloudflare API token": [
+"frontend/js/app.js"
+],
+"Cloudflare already had every record": [
+"frontend/js/app.js"
+],
+"Cloudflare can't be reached: {0}": [
+"backend/dnssetup.py"
+],
+"Cloudflare disconnected, the token is deleted from this server": [
+"frontend/js/app.js"
+],
+"Cloudflare gave an answer the panel can't read": [
+"backend/dnssetup.py"
+],
+"Cloudflare is connected": [
+"frontend/js/app.js"
+],
+"Cloudflare says this token is not active": [
+"backend/dnssetup.py"
+],
+"Cloudflare: ": [
+"frontend/js/app.js"
+],
+"Cloudflare: removed {0}": [
+"frontend/js/app.js"
+],
 "Cloudflare: {0}": [
-"backend/ddns.py"
+"backend/ddns.py",
+"backend/dnssetup.py",
+"frontend/js/app.js"
+],
+"Cloudflare: {0} record{1} written": [
+"frontend/js/app.js"
 ],
 "Code from the app": [
 "frontend/js/app.js"
@@ -3960,6 +4043,9 @@
 "frontend/js/app.js",
 "frontend/js/cloud.js"
 ],
+"Connect Cloudflare first: paste an API token": [
+"backend/dnssetup.py"
+],
 "Connect Devices": [
 "frontend/js/mail.js"
 ],
@@ -3968,6 +4054,9 @@
 ],
 "Connect an account to manage it from this server.": [
 "frontend/js/cloud.js"
+],
+"Connect and add the records": [
+"frontend/js/app.js"
 ],
 "Connect another": [
 "frontend/js/cloud.js"
@@ -4151,6 +4240,9 @@
 "Copy URL": [
 "frontend/js/mail.js"
 ],
+"Copy all as a zone file": [
+"frontend/js/app.js"
+],
 "Copy command": [
 "frontend/js/app.js"
 ],
@@ -4226,6 +4318,9 @@
 "frontend/js/app.js"
 ],
 "Could not be read": [
+"frontend/js/app.js"
+],
+"Could not copy": [
 "frontend/js/app.js"
 ],
 "Could not create the secret file (is it a symlink?)": [
@@ -4472,6 +4567,9 @@
 "frontend/js/app.js"
 ],
 "Create a self-signed certificate &amp; force HTTPS": [
+"frontend/js/app.js"
+],
+"Create a token": [
 "frontend/js/app.js"
 ],
 "Create a website or a folder site under Domains first, Shadow keeps a history of its files.": [
@@ -4840,7 +4938,22 @@
 "DNS & WHOIS check": [
 "frontend/js/app.js"
 ],
+"DNS for ": [
+"frontend/js/app.js"
+],
 "DNS for this domain is hosted elsewhere: saving shows the record to add at your DNS provider.": [
+"frontend/js/app.js"
+],
+"DNS for {0} is at {1}, so no zone is needed here. After creating, you get the exact records to add there": [
+"frontend/js/app.js"
+],
+"DNS for {0} is at {1}, so no zone is needed here. After creating, you get the exact records to add there{2}": [
+"frontend/js/app.js"
+],
+"DNS for {0} is at {1}. After deleting, remove its A and www records there too: a record left behind keeps the name pointing at this server.": [
+"frontend/js/app.js"
+],
+"DNS for {0} is run by {1}. After creating, you get the exact records to add there.": [
 "frontend/js/app.js"
 ],
 "DNS for {0} is served by {1}, add these records there (registrar, Cloudflare…).": [
@@ -4862,9 +4975,13 @@
 "frontend/js/app.js"
 ],
 "DNS records": [
+"frontend/js/app.js",
 "frontend/js/mail.js"
 ],
 "DNS records and zones are not touched: remove them in the Zone Editor if the name is gone for good.": [
+"frontend/js/app.js"
+],
+"DNS records for {0}": [
 "frontend/js/app.js"
 ],
 "DNS served by this server · {0}": [
@@ -5358,6 +5475,9 @@
 "Disconnect": [
 "frontend/js/cloud.js"
 ],
+"Disconnect Cloudflare": [
+"frontend/js/app.js"
+],
 "Disconnected. You can also remove the access in your Google account.": [
 "frontend/js/cloud.js"
 ],
@@ -5742,6 +5862,9 @@
 "Edit the list and thresholds": [
 "frontend/js/extras.js"
 ],
+"Edit zone DNS": [
+"frontend/js/app.js"
+],
 "Edit {0}": [
 "frontend/js/app.js",
 "frontend/js/caddy.js",
@@ -5996,6 +6119,9 @@
 ],
 "Enter a domain name like example.com or mail.example.com": [
 "frontend/js/app.js"
+],
+"Enter a domain name, like example.com": [
+"backend/dnssetup.py"
 ],
 "Enter a domain or subdomain such as blog.example.com": [
 "backend/nginxsites.py"
@@ -6460,11 +6586,15 @@
 "backend/apitokens.py"
 ],
 "Export": [
+"frontend/js/app.js",
 "frontend/js/extras.js"
 ],
 "Export CSV": [
 "frontend/js/extras.js",
 "frontend/js/ops.js"
+],
+"Exporting {0}: the download starts in a moment": [
+"frontend/js/app.js"
 ],
 "Expose a local app at a domain": [
 "frontend/js/app.js"
@@ -8045,6 +8175,7 @@
 "backend/appconfig.py"
 ],
 "Import": [
+"frontend/js/app.js",
 "frontend/js/extras.js",
 "frontend/js/ops.js"
 ],
@@ -8053,6 +8184,9 @@
 ],
 "Import finished": [
 "frontend/js/ops.js"
+],
+"Import into {0}": [
+"frontend/js/app.js"
 ],
 "Import list": [
 "frontend/js/extras.js"
@@ -8069,16 +8203,25 @@
 "Import-Certificate -FilePath \"$env:USERPROFILE\\Downloads\\{0}\" -CertStoreLocation Cert:\\LocalMachine\\Root": [
 "frontend/js/app.js"
 ],
+"Imported into {0}": [
+"frontend/js/app.js"
+],
 "Importing…": [
 "frontend/js/ops.js"
 ],
 "In": [
 "frontend/js/extras.js"
 ],
+"In Cloudflare, create an API token with the template ": [
+"frontend/js/app.js"
+],
 "In Microsoft Authenticator: + → Other account (Google, Facebook, etc.) → scan. Google Authenticator, Authy and 1Password work the same way.": [
 "frontend/js/app.js"
 ],
 "In debugger": [
+"frontend/js/app.js"
+],
+"In place": [
 "frontend/js/app.js"
 ],
 "In queue to {0}": [
@@ -9219,7 +9362,7 @@
 "Live (registrar):": [
 "frontend/js/app.js"
 ],
-"Live DNS is served elsewhere, copy records there, or point the registrar at your nameservers.": [
+"Live DNS is served elsewhere, so the records on this page are not used.": [
 "frontend/js/app.js"
 ],
 "Live shell on the Pi (runs as the panel's user). Type 'exit' or leave the tab to end the session.": [
@@ -9439,6 +9582,9 @@
 "frontend/js/mail.js"
 ],
 "Looking up WHOIS + DNS…": [
+"frontend/js/app.js"
+],
+"Looking up the domain's DNS…": [
 "frontend/js/app.js"
 ],
 "Looking up {0}…": [
@@ -9993,9 +10139,6 @@
 "Modified": [
 "frontend/js/app.js"
 ],
-"Modify the DNS zone": [
-"frontend/js/app.js"
-],
 "Module": [
 "frontend/js/app.js"
 ],
@@ -10208,6 +10351,9 @@
 "frontend/js/app.js"
 ],
 "Nameservers in this zone:": [
+"frontend/js/app.js"
+],
+"Nameservers:": [
 "frontend/js/app.js"
 ],
 "Navidrome": [
@@ -10489,6 +10635,9 @@
 "No DMARC record published": [
 "frontend/js/ops.js"
 ],
+"No DNS found for this name yet. After creating, you get the records it needs.": [
+"frontend/js/app.js"
+],
 "No DNS record": [
 "frontend/js/ops.js"
 ],
@@ -10652,7 +10801,8 @@
 "frontend/js/app.js"
 ],
 "No database called {0}": [
-"backend/backups.py"
+"backend/backups.py",
+"backend/databases.py"
 ],
 "No database named {0}": [
 "backend/databases.py"
@@ -10833,6 +10983,9 @@
 ],
 "No names for the certificate": [
 "backend/sslcerts.py"
+],
+"No nameservers answer for {0} yet. If it is new, set its nameservers at the registrar first. These are the records it needs wherever its DNS ends up.": [
+"frontend/js/app.js"
 ],
 "No neighbours seen yet.": [
 "frontend/js/app.js"
@@ -11262,6 +11415,12 @@
 ],
 "Not banned.": [
 "frontend/js/extras.js"
+],
+"Not checked": [
+"frontend/js/app.js"
+],
+"Not checked yet": [
+"frontend/js/app.js"
 ],
 "Not connected": [
 "frontend/js/cloud.js"
@@ -11950,6 +12109,9 @@
 "Open in a new tab": [
 "frontend/js/app.js"
 ],
+"Open it": [
+"frontend/js/app.js"
+],
 "Open it with UPnP": [
 "frontend/js/ops.js"
 ],
@@ -12016,6 +12178,9 @@
 ],
 "Open the user, Security credentials, Create access key, choose Command Line Interface, and copy both values here.": [
 "frontend/js/cloud.js"
+],
+"Open the zone": [
+"frontend/js/app.js"
 ],
 "Open this URL from the network whose IP should be used, a browser, a script, or a router. The record moves to the caller's public IP. Add &ip=… to set an address yourself.": [
 "frontend/js/extras.js"
@@ -12126,6 +12291,9 @@
 ],
 "Or hasn't succeeded for twice its schedule.": [
 "frontend/js/ops.js"
+],
+"Or let the panel add them": [
+"frontend/js/app.js"
 ],
 "Or port 587 with STARTTLS.": [
 "frontend/js/mail.js"
@@ -12292,6 +12460,9 @@
 ],
 "PHP runs as {0} · folder {1} closed to other sites{2}": [
 "frontend/js/ops.js"
+],
+"PHP was put right": [
+"frontend/js/app.js"
 ],
 "PHP {0} pool: {1}": [
 "frontend/js/app.js"
@@ -12575,6 +12746,9 @@
 "Paste an http(s):// link to the backup file": [
 "backend/migrate.py"
 ],
+"Paste the API token first": [
+"frontend/js/app.js"
+],
 "Paste the client secret as well": [
 "backend/connectors.py"
 ],
@@ -12700,6 +12874,9 @@
 ],
 "Pi time · {0}{1}": [
 "frontend/js/app.js"
+],
+"Pick MariaDB or PostgreSQL": [
+"backend/databases.py"
 ],
 "Pick MariaDB/MySQL or PostgreSQL": [
 "backend/backups.py"
@@ -12902,6 +13079,7 @@
 "frontend/js/app.js"
 ],
 "Points elsewhere": [
+"frontend/js/app.js",
 "frontend/js/ops.js"
 ],
 "Points to (hostname)": [
@@ -13141,6 +13319,9 @@
 "Priority (lower is tried first)": [
 "frontend/js/mail.js"
 ],
+"Priority {0}. ": [
+"frontend/js/app.js"
+],
 "Private channel? Invite the bot there first (/invite @aurora-…). Leave the members empty: the test message has an “Allow me” button for the first person. Member ID: your Slack profile → ⋮ → Copy member ID.": [
 "frontend/js/ops.js"
 ],
@@ -13291,6 +13472,12 @@
 ],
 "Provider unreachable: {0}": [
 "backend/ddns.py"
+],
+"Proxied, address hidden": [
+"frontend/js/app.js"
+],
+"Proxy the website through Cloudflare ": [
+"frontend/js/app.js"
 ],
 "Public": [
 "frontend/js/mail.js"
@@ -13700,6 +13887,12 @@
 "frontend/js/app.js"
 ],
 "Records": [
+"frontend/js/app.js"
+],
+"Records for your DNS provider": [
+"frontend/js/app.js"
+],
+"Records in this server's Zone Editor are not used for this domain.": [
 "frontend/js/app.js"
 ],
 "Recycle Bin": [
@@ -15323,6 +15516,9 @@
 "Select one or more domains first": [
 "frontend/js/app.js"
 ],
+"Select the text and copy it by hand": [
+"frontend/js/app.js"
+],
 "Select the text and copy it manually": [
 "frontend/js/app.js"
 ],
@@ -16465,6 +16661,9 @@
 "System Settings → Internet Accounts → Add Other Account → CalDAV / CardDAV account → Manual.": [
 "frontend/js/mail.js"
 ],
+"System databases are not exported or imported here": [
+"backend/databases.py"
+],
 "System databases stay owned by postgres": [
 "backend/databases.py"
 ],
@@ -16511,6 +16710,9 @@
 "backend/dnszones.py"
 ],
 "Tables": [
+"frontend/js/app.js"
+],
+"Tables in {0} that have the same name as tables in the file are replaced. Export the database first if you may want it back.": [
 "frontend/js/app.js"
 ],
 "Tag": [
@@ -16666,6 +16868,9 @@
 ],
 "That copy is gone": [
 "backend/schedules.py"
+],
+"That doesn't look like a Cloudflare API token. Create one with the Edit zone DNS template and paste it whole": [
+"backend/dnssetup.py"
 ],
 "That doesn't look like a valid SSH public key": [
 "backend/sshaccess.py"
@@ -17116,6 +17321,12 @@
 "The image library isn't installed on this server (pip install Pillow).": [
 "frontend/js/app.js"
 ],
+"The import failed.": [
+"frontend/js/app.js"
+],
+"The import stopped: {0}": [
+"backend/databases.py"
+],
 "The init process keeps the system running": [
 "frontend/js/app.js"
 ],
@@ -17204,8 +17415,17 @@
 "The page must live inside this folder": [
 "backend/apache.py"
 ],
+"The panel adds the missing records and corrects the ones that point elsewhere. Everything else in your Cloudflare zone stays as it is.": [
+"frontend/js/app.js"
+],
 "The panel can only look here: it is not running as root, or sfdisk and wipefs are missing.": [
 "frontend/js/storage.js"
+],
+"The panel can't tell this server's public address, so it can't write the records": [
+"backend/dnssetup.py"
+],
+"The panel can't tell this server's public address, so it has no records to suggest.": [
+"frontend/js/app.js"
 ],
 "The panel has to run as root to change disks": [
 "backend/storage.py"
@@ -17307,6 +17527,9 @@
 "frontend/js/app.js"
 ],
 "The record, tag by tag": [
+"frontend/js/app.js"
+],
+"The records as a zone file. Cloudflare and most DNS panels can import it in one go.": [
 "frontend/js/app.js"
 ],
 "The report failed": [
@@ -17440,6 +17663,9 @@
 ],
 "The whole log, all days.": [
 "frontend/js/ops.js"
+],
+"The zip must hold exactly one .sql file": [
+"backend/databases.py"
 ],
 "The {0} command-line tool isn't installed yet": [
 "backend/cloudapps.py"
@@ -17708,8 +17934,20 @@
 "This server (public)": [
 "frontend/js/app.js"
 ],
+"This server also keeps a zone for {0} in the Zone Editor. It is not used while the nameservers are elsewhere, so you can delete it there. ": [
+"frontend/js/app.js"
+],
+"This server answers DNS for ": [
+"frontend/js/app.js"
+],
 "This server answers DNS for the domain: install the records with one click.": [
 "frontend/js/mail.js"
+],
+"This server answers DNS for {0}, its zone is already here.": [
+"frontend/js/app.js"
+],
+"This server answers DNS for {0}.": [
+"frontend/js/app.js"
 ],
 "This server doesn't have {0} yet. One click downloads, installs and starts {1}, your other software and settings aren't touched.": [
 "frontend/js/app.js"
@@ -18778,6 +19016,12 @@
 "Upload a .sql, .sql.gz or .tar.gz file": [
 "backend/backups.py"
 ],
+"Upload a .sql, .sql.gz or .zip file (what Export, phpMyAdmin and cPanel make)": [
+"backend/databases.py"
+],
+"Upload a database file: .sql, .sql.gz, or a .zip with one .sql inside. That is what Export here, phpMyAdmin and cPanel's backup make.": [
+"frontend/js/app.js"
+],
 "Upload a whole folder with everything in it": [
 "frontend/js/app.js"
 ],
@@ -18815,6 +19059,9 @@
 "Uploaded {0} file{1}": [
 "frontend/js/app.js"
 ],
+"Uploaded. Loading it into the database…": [
+"frontend/js/app.js"
+],
 "Uploading {0}  ·  {1} of {2}  ·  {3}%": [
 "frontend/js/app.js"
 ],
@@ -18822,6 +19069,9 @@
 "frontend/js/app.js"
 ],
 "Uploading {0} · {1} of {2} · {3}% · {4}/s": [
+"frontend/js/app.js"
+],
+"Uploading… {0}%": [
 "frontend/js/app.js"
 ],
 "Uptime": [
@@ -19859,11 +20109,17 @@
 "Write the SPF or DKIM record this server's mail needs into its DNS zone (replacing an old one).": [
 "backend/secreport.py"
 ],
+"Write them to Cloudflare again": [
+"frontend/js/app.js"
+],
 "Writes names instead of IP addresses to the logs. Slows every request, so it is normally off.": [
 "backend/appconfig.py"
 ],
 "Writing {0} failed: {1}": [
 "backend/backups.py"
+],
+"Written to Cloudflare: ": [
+"frontend/js/app.js"
 ],
 "Wrong passwords allowed.": [
 "frontend/js/app.js"
@@ -20027,6 +20283,9 @@
 "frontend/js/app.js"
 ],
 "Zone file copied": [
+"frontend/js/app.js"
+],
+"Zone file copied, import it at your DNS provider": [
 "frontend/js/app.js"
 ],
 "Zone file has no SOA record": [
@@ -23065,6 +23324,9 @@
 "{0} is a link to another folder — pick another name": [
 "backend/apps.py"
 ],
+"{0} is a local name, so it needs no public DNS. Add it to the hosts file of the computers that should open it (Domains, Check DNS & WHOIS shows the line).": [
+"frontend/js/app.js"
+],
 "{0} is a mailing list": [
 "backend/mail.py"
 ],
@@ -23126,6 +23388,9 @@
 "{0} is back": [
 "frontend/js/ops.js"
 ],
+"{0} is created. One step is left: its DNS records.": [
+"frontend/js/app.js"
+],
 "{0} is deleted for good and can't be recovered. To keep a way back, send it to quarantine instead.": [
 "frontend/js/app.js"
 ],
@@ -23177,7 +23442,11 @@
 "{0} is not enabled": [
 "backend/appconfig.py"
 ],
+"{0} is not in the Cloudflare account this token can reach. Add the domain in Cloudflare first (Add a domain, Free plan is enough), or give the token access to it": [
+"backend/dnssetup.py"
+],
 "{0} is not installed": [
+"backend/databases.py",
 "backend/netdiag.py"
 ],
 "{0} is not mounted": [
@@ -23367,6 +23636,9 @@
 ],
 "{0} of {1} site{2} protected": [
 "frontend/js/ops.js"
+],
+"{0} of {1} still to add": [
+"frontend/js/app.js"
 ],
 "{0} older token{1} can do everything, from anywhere, without expiring. Make a new token with only the access it needs, update the panel or script that uses it, then revoke the old one.": [
 "frontend/js/app.js"

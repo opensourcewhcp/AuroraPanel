@@ -12,11 +12,11 @@ VPN servers: **WireGuard** (QR codes), **OpenVPN** (per-user logins: certificate
 
 ## Databases
 
-MariaDB and PostgreSQL databases and users, wizards, phpMyAdmin link.
+MariaDB and PostgreSQL databases and users, wizards, phpMyAdmin link. Export a database as a `.sql.gz` download and import a `.sql`, `.sql.gz` or `.zip` (from phpMyAdmin or cPanel) in one click.
 
 ## Domains
 
-Apache virtual hosts (Force HTTPS, Let's Encrypt), folder sites at `http://<pi-ip>/<name>` (no domain needed), redirects, BIND zone editor, cPanel-style Dynamic DNS hosts (`home.example.com` follows a changing IP via a secret update URL or the DynDNS2 protocol most routers speak).
+Apache virtual hosts (Force HTTPS, Let's Encrypt), folder sites at `http://<pi-ip>/<name>` (no domain needed), redirects, BIND zone editor, DNS setup for domains whose DNS lives elsewhere (the panel names the provider, lists the exact records to add, checks them at the domain's nameservers, and with a Cloudflare API token adds them itself), cPanel-style Dynamic DNS hosts (`home.example.com` follows a changing IP via a secret update URL or the DynDNS2 protocol most routers speak).
 
 ## Email
 
@@ -44,7 +44,7 @@ Browser terminal, cron wizard, `.htaccess` tools, ClamAV virus scanner (scans ke
 
 ## Software
 
-One-click Apache / Nginx / Lighttpd / Caddy / PHP-FPM / MariaDB / vsftpd, each with a settings page, config editor (validated, auto-rollback) and logs; PHP settings and extensions; App Manager.
+One-click Apache / Nginx / Lighttpd / Caddy / PHP-FPM / MariaDB / vsftpd, each with a settings page, config editor (validated, auto-rollback) and logs; PHP settings and extensions; App Manager. Apache is kept connected to PHP by the panel itself, and PHP files are refused rather than shown as text when nothing can run them.
 
 ## App Installer
 

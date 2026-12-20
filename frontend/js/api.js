@@ -172,6 +172,23 @@ const API = (() => {
       xhr.onerror = () => reject(new Error("Upload failed, connection lost"));
       xhr.send(form);
     }),
+    dbExportUrl: (engine, db) => `/api/db/export?engine=${encodeURIComponent(engine)}&db=${encodeURIComponent(db)}`,
+    dbImport: (engine, db, file, onProgress) => new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      const form = new FormData();
+      form.append("engine", engine); form.append("db", db); form.append("file", file);
+      xhr.open("POST", "/api/db/import");
+      xhr.withCredentials = true;
+      xhr.upload.onprogress = (e) => onProgress && onProgress(e.loaded, e.lengthComputable ? e.total : file.size);
+      xhr.onload = () => {
+        let data = null;
+        try { data = JSON.parse(xhr.responseText); } catch (e) {}
+        if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+        else reject(new Error((data && data.detail) || xhr.statusText || "Upload failed"));
+      };
+      xhr.onerror = () => reject(new Error("Upload failed, connection lost"));
+      xhr.send(form);
+    }),
     // File Manager upload with progress (XHR; fetch can't report upload progress).
     fileUpload: (path, file, onProgress) => new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
@@ -483,6 +500,12 @@ const API = (() => {
     dnsRecordAdd: (domain, record) => request("POST", "/api/dns/record/add", { domain, record }),
     dnsRecordUpdate: (domain, index, record, fingerprint) => request("POST", "/api/dns/record/update", { domain, index, record, fingerprint }),
     dnsRecordDelete: (domain, index, fingerprint) => request("POST", "/api/dns/record/delete", { domain, index, fingerprint }),
+    dnsWhere: (domain) => request("GET", `/api/dns/where?domain=${encodeURIComponent(domain)}`),
+    dnsSetup: (domain) => request("GET", `/api/dns/setup?domain=${encodeURIComponent(domain)}`),
+    dnsCfConnect: (token) => request("POST", "/api/dns/cloudflare/connect", { token }),
+    dnsCfForget: () => request("POST", "/api/dns/cloudflare/forget"),
+    dnsCfApply: (domain, proxied) => request("POST", "/api/dns/cloudflare/apply", { domain, proxied: !!proxied }),
+    dnsCfRemove: (domain) => request("POST", "/api/dns/cloudflare/remove", { domain }),
     domainInfo: (name) => request("GET", `/api/domains/info?name=${encodeURIComponent(name)}`),
 
     // software: app manager

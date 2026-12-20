@@ -42,7 +42,11 @@ def _have(*pkgs: str) -> bool:
 
 
 def _apache_php() -> bool:
-    """PHP for Apache: mod_php, or PHP-FPM (what Site Isolation uses)."""
+    """PHP for Apache: mod_php, or PHP-FPM that Apache is really connected to. PHP-FPM that is only installed
+    does not count: Apache would hand out PHP files as text."""
+    from . import phpserve
+    if phpserve.supported():
+        return phpserve.runs()
     return any(Path("/etc/apache2/mods-enabled").glob("php*.load")) or bool(list(Path("/usr/sbin").glob("php-fpm*")))
 
 
@@ -102,8 +106,10 @@ def _post_apache() -> list[str]:
 
 def _post_web() -> list[str]:
     php_no_jit()
+    from . import phpserve
+    lines = phpserve.repair_quietly()
     _run(["systemctl", "restart", "apache2"])
-    return ["• PHP is ready for websites"]
+    return [*lines, "• PHP is ready for websites"]
 
 
 def _mail():

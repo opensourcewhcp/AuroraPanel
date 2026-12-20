@@ -5,10 +5,12 @@ and PostgreSQL by running psql as the postgres role.
 from __future__ import annotations
 
 import glob
+import os
 import platform
 import re
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 from . import distro
@@ -817,3 +819,133 @@ def install_pkg(pkg: str) -> jobs.Job:
             raise DatabaseError(_EXTERNAL_MSG.format(name=sysapps.CATALOG[app_id]["name"], path=path))
     env ={"DEBIAN_FRONTEND": "noninteractive", "PATH": distro.PATH}
     return jobs.launch(f"install {pkg}", ["apt-get", "-y", "install", pkg], env=env)
+
+
+# ----------------------------------------------------------------------------- export and import (.sql)
+IMPORT_DIR = Path("/var/lib/aurora/db-import")
+_ENGINES = {"mysql": "MariaDB", "pg": "PostgreSQL"}
+
+
+def _engine(engine: str) -> str:
+    if engine not in _ENGINES:
+        raise DatabaseError("Pick MariaDB or PostgreSQL")
+    return engine
+
+
+def _user_db(engine: str, db: str) -> str:
+    """A database of the owner's that exists: never a system one."""
+    db = _ident(db, "database name")
+    found = {d["name"]: d for d in (mysql_databases() if engine == "mysql" else pg_databases())}
+    if db not in found:
+        raise DatabaseError(f"No database called {db}")
+    if found[db]["system"]:
+        raise DatabaseError("System databases are not exported or imported here")
+    return db
+
+
+def _dump_argv(engine: str, db: str) -> list[str]:
+    if engine == "mysql":
+        return ["mysqldump", "--single-transaction", "--routines", "--events", "--triggers", "--", db]
+    runner = _pg_runner()
+    if not runner or runner[0] != "runuser":
+        raise DatabaseError("Cannot run pg_dump as the postgres role")
+    return runner + ["pg_dump", "--no-owner", "--", db]
+
+
+def export_stream(engine: str, db: str):
+    """(file name, generator of gzip bytes): the database as one .sql.gz, made while it downloads, so a big
+    database needs no spare disk space here."""
+    import zlib
+    engine = _engine(engine)
+    db = _user_db(engine, db)
+    argv = _dump_argv(engine, db)
+    if not shutil.which(argv[0]):
+        raise DatabaseError(f"{argv[0]} is not installed")
+    name = f"{db}-{time.strftime('%Y%m%d-%H%M%S')}.sql.gz"
+
+    def stream():
+        z = zlib.compressobj(6, zlib.DEFLATED, 31)  # 31 = gzip container
+        p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            while chunk := p.stdout.read(1 << 18):
+                out = z.compress(chunk)
+                if out:
+                    yield out
+            err = p.stderr.read().decode(errors="replace").strip()
+            if p.wait() != 0:
+                # The download has begun, so the reason goes into the file where it will be seen.
+                yield z.compress(f"\n-- EXPORT FAILED: {err[-400:]}\n".encode())
+            yield z.flush()
+        finally:
+            if p.poll() is None:
+                p.kill()
+            p.stdout.close()
+            p.stderr.close()
+    return name, stream()
+
+
+def import_target(filename: str) -> Path:
+    """Where an uploaded dump is kept until it is loaded (root only)."""
+    low = (filename or "").lower()
+    if not low.endswith((".sql", ".sql.gz", ".zip")):
+        raise DatabaseError("Upload a .sql, .sql.gz or .zip file (what Export, phpMyAdmin and cPanel make)")
+    IMPORT_DIR.mkdir(parents=True, exist_ok=True)
+    os.chmod(IMPORT_DIR, 0o700)
+    return IMPORT_DIR / f"{int(time.time())}-{os.urandom(4).hex()}{'.zip' if low.endswith('.zip') else '.gz' if low.endswith('.gz') else '.sql'}"
+
+
+def _open_dump(path: Path):
+    """The SQL inside the upload, as a binary stream."""
+    import gzip
+    import zipfile
+    with open(path, "rb") as f:
+        magic = f.read(4)
+    if magic[:2] == b"\x1f\x8b":
+        return gzip.open(path, "rb")
+    if magic == b"PK\x03\x04":
+        z = zipfile.ZipFile(path)
+        inner = [n for n in z.namelist() if n.lower().endswith(".sql")]
+        if len(inner) != 1:
+            raise DatabaseError("The zip must hold exactly one .sql file")
+        return z.open(inner[0])
+    return open(path, "rb")
+
+
+def import_sql(engine: str, db: str, path: Path) -> jobs.Job:
+    """Load an uploaded dump into a database, as a job. The upload is deleted afterwards."""
+    engine = _engine(engine)
+    try:
+        db = _user_db(engine, db)
+        if engine == "mysql":
+            argv = ["mysql", "--default-character-set=utf8mb4", "--", db]
+        else:
+            runner = _pg_runner()
+            if not runner or runner[0] != "runuser":
+                raise DatabaseError("Cannot run psql as the postgres role")
+            argv = runner + ["psql", "-q", "-v", "ON_ERROR_STOP=1", "--", db]
+    except DatabaseError:
+        Path(path).unlink(missing_ok=True)
+        raise
+
+    def fn(log):
+        try:
+            log(f"• Loading the file into {_ENGINES[engine]} database {db}…")
+            src = _open_dump(Path(path))
+            p = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            sent = 0
+            try:
+                with src:
+                    while chunk := src.read(1 << 18):
+                        p.stdin.write(chunk)
+                        sent += len(chunk)
+                p.stdin.close()
+            except BrokenPipeError:
+                pass  # the database client stopped at an error; its message follows
+            err = p.stderr.read().decode(errors="replace").strip()
+            if p.wait() != 0:
+                raise DatabaseError(f"The import stopped: {err[-600:] or 'the database refused the file'}")
+            log(f"• Done: {_human(sent)} of SQL loaded into {db}")
+            return {"ok": True, "db": db, "bytes": sent}
+        finally:
+            Path(path).unlink(missing_ok=True)
+    return jobs.launch_fn(f"Import into {_ENGINES[engine]} database {db}", fn, meta={"db_import": db})

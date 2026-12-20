@@ -29,9 +29,9 @@ from pydantic import BaseModel
 
 from . import (
     abuse, alerts, cloudapps, connectors, slackbot, antivirus, audit, authz, autossl, dockerapps, isolate, migrate, panelusers, servers, wptoolkit, schedules, tasks, updates, apache, apacheport, apitokens, appmanager, auth, backups, config, cron,
-    apps, databases, diskusage, dmarc, dnszones, domains, fail2ban, netmgr, sites, files, firewall, ipblocker, jobs,
+    apps, databases, diskusage, dmarc, dnssetup, dnszones, domains, fail2ban, netmgr, sites, files, firewall, ipblocker, jobs,
     metrics, modsecurity, netdiag, waf, packages, permissions, perms, phpmgr, services, sslcerts, sshaccess,
-    proxysites, secreport, shadow, storage, sysapps, system_info, terminal, twofa, users,
+    phpserve, proxysites, secreport, shadow, storage, sysapps, system_info, terminal, twofa, users,
     appconfig, ddns, ddnshosts, ftp, gitvc, guard, images, ipsec, webaccess, netmon, openvpn, mail, panelhttps, phpsettings, portcheck, problems, requires, version, vpncommon, wireguard,
 )
 
@@ -2750,6 +2750,50 @@ def api_dns_record_delete(body: ZoneRecordBody, user: str = auth.CurrentUser):
     return _zone_call(dnszones.delete_record, body.domain, body.index, body.fingerprint)
 
 
+# ---- DNS setup: where a domain's DNS lives, the records it needs, Cloudflare ----
+class DnsSetupBody(BaseModel):
+    domain: str = ""
+    token: str = ""
+    proxied: bool = False
+
+
+def _dnssetup_call(fn, *a):
+    try:
+        return fn(*a)
+    except dnssetup.DnsSetupError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.get("/api/dns/where")
+def api_dns_where(domain: str, user: str = auth.CurrentUser):
+    return _dnssetup_call(dnssetup.where, domain)
+
+
+@app.get("/api/dns/setup")
+def api_dns_setup(domain: str, user: str = auth.CurrentUser):
+    return _dnssetup_call(dnssetup.overview, domain)
+
+
+@app.post("/api/dns/cloudflare/connect")
+def api_dns_cf_connect(body: DnsSetupBody, user: str = auth.CurrentUser):
+    return _dnssetup_call(dnssetup.cf_connect, body.token)
+
+
+@app.post("/api/dns/cloudflare/forget")
+def api_dns_cf_forget(user: str = auth.CurrentUser):
+    return _dnssetup_call(dnssetup.cf_forget)
+
+
+@app.post("/api/dns/cloudflare/apply")
+def api_dns_cf_apply(body: DnsSetupBody, user: str = auth.CurrentUser):
+    return _dnssetup_call(dnssetup.cf_apply, body.domain, body.proxied)
+
+
+@app.post("/api/dns/cloudflare/remove")
+def api_dns_cf_remove(body: DnsSetupBody, user: str = auth.CurrentUser):
+    return _dnssetup_call(dnssetup.cf_remove, body.domain)
+
+
 @app.get("/api/domains/vhosts")
 def api_vhosts(user: str = auth.CurrentUser):
     try:
@@ -3082,6 +3126,39 @@ def api_db_pg_wizard(body: PGWizardBody, user: str = auth.CurrentUser):
         return databases.pg_wizard(body.db, body.role, body.password)
     except databases.DatabaseError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.get("/api/db/export")
+def api_db_export(engine: str, db: str, user: str = auth.CurrentUser):
+    """Download one database as <name>-<date>.sql.gz."""
+    try:
+        name, stream = databases.export_stream(engine, db)
+    except databases.DatabaseError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return StreamingResponse(stream, media_type="application/gzip",
+                             headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})
+
+
+@app.post("/api/db/import")
+async def api_db_import(engine: str = Form(...), db: str = Form(...), file: UploadFile = File(...), user: str = auth.CurrentUser):
+    """Upload a .sql, .sql.gz or .zip and load it into a database (a job)."""
+    tmp = None
+    try:
+        tmp = databases.import_target(file.filename or "")
+        with open(tmp, "wb") as fh:
+            os.chmod(tmp, 0o600)
+            while chunk := await file.read(1 << 20):
+                fh.write(chunk)
+        job = databases.import_sql(engine, db, tmp)  # the job deletes the upload when it ends
+        tmp = None
+        return {"job": job.id}
+    except databases.DatabaseError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except OSError as exc:
+        raise HTTPException(status_code=400, detail=f"Upload failed: {exc}")
+    finally:
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
 
 
 @app.post("/api/db/install")
@@ -4704,6 +4781,8 @@ def _metrics_start():
     problems.background("HTTPS site order", lambda: sites.IS_LINUX and sites.AVAIL.exists() and sites.ensure_https_first())
     # WAF rules that changed in this release reach Apache once, without waiting for someone to open the page.
     problems.background("WAF rules", lambda: users.IS_LINUX and waf.refresh_rules())
+    # PHP files are run or refused, never shown as text: connect Apache to PHP-FPM when that was left undone.
+    problems.background("PHP for Apache", phpserve.repair, "Check that Apache runs PHP: open a .php page of a site.")
     made = config.ensure_initial_credentials()
     if made:
         where = config.initial_password_path()

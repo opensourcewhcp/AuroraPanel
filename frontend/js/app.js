@@ -6595,9 +6595,25 @@
       zoneRow.append(...[el("label", { class: "dm-check" }, [delZone, el("span", {}, ["Also delete its DNS zone ", el("code", { text: zoneName })])]),
         mail ? el("p", { class: "dm-hint", text: `${zoneName} still receives email on this server, and that needs the zone.` }) : null].filter(Boolean));
     });
+    // Records left at a DNS provider keep pointing at this server after the site is gone: say so, and with
+    // Cloudflare connected take them out there too.
+    const delCf = el("input", { type: "checkbox" });
+    const dnsRow = el("div", {});
+    if (!isIp(zoneName)) API.dnsWhere(zoneName).then((w) => {
+      if (!w.provider || w.local) return;
+      const cf = w.provider.id === "cloudflare" && w.cf_connected;
+      delCf.checked = cf;
+      dnsRow.append(...[cf ? el("label", { class: "dm-check" }, [delCf, el("span", {}, ["Also remove its website records at Cloudflare ", el("span", { class: "muted", text: "(only the ones that point at this server)" })])]) : null,
+        el("p", { class: "dm-hint", text: cf ? "A record left behind keeps the name pointing at this server, which is how names get taken over later."
+          : `DNS for ${w.zone} is at ${w.provider.name}. After deleting, remove its A and www records there too: a record left behind keeps the name pointing at this server.` })].filter(Boolean));
+    }).catch(() => {});
     const go = el("button", { class: "btn btn-danger", onclick: async () => {
       go.disabled = true;
-      try { const r = await API.siteRemove(s.server_name, root && delFiles.checked, bk.checked, delZone.checked); closeModal(); done(r); }
+      try {
+        const r = await API.siteRemove(s.server_name, root && delFiles.checked, bk.checked, delZone.checked);
+        if (delCf.checked) { try { const c = await API.dnsCfRemove(zoneName); if (c.removed.length) setTimeout(() => toast(`Cloudflare: removed ${c.removed.join(", ")}`, "good"), 1800); } catch (e) { setTimeout(() => toast("Cloudflare: " + e.message, "bad"), 1800); } }
+        closeModal(); done(r);
+      }
       catch (e) { toast(e.message, "bad"); go.disabled = false; }
     } }, [icon("trash", 14), el("span", { text: " Delete domain" })]);
     const paint = () => { go.lastChild.textContent = delFiles.checked ? " Delete domain and files" : " Delete domain"; };
@@ -6606,7 +6622,7 @@
       el("p", { class: "muted", text: `Apache stops serving ${s.server_name}${(s.aliases || []).length ? " and " + s.aliases.join(", ") : ""}. Its self-signed certificate and shadow copies are removed too.` }),
       el("label", { class: "dm-check" }, [bk, el("span", {}, ["Back up first: the site's files go to ", el("b", { text: "Backups" }), " (restore any time), its Apache config to /var/lib/aurora/site-backups"])]),
       root ? el("label", { class: "dm-check" }, [delFiles, el("span", {}, ["Also delete its files in ", el("code", { text: root })])]) : null,
-      zoneRow,
+      zoneRow, dnsRow,
     ].filter(Boolean)), [go]);
   }
 
@@ -6678,7 +6694,7 @@
             el("button", { class: "btn btn-sm", onclick: () => openDomain(s.system ? s.conf : s.server_name) }, [icon("services", 13), " Manage"]),
             dmSlot(s.docroot, () => el("button", { class: "btn btn-sm btn-ghost dm-ico", title: `Files: open ${s.docroot} in the File Manager`, onclick: () => { fmState.cwd = s.docroot; navigate("files"); } }, icon("folder", 14))),
             dmSlot(s.docroot, () => el("button", { class: "btn btn-sm btn-ghost dm-ico", title: `Password protect ${s.server_name} (Basic Auth, Directory Privacy)`, onclick: () => navigate("dirprivacy", { arg: s.server_name }) }, icon("lock", 14))),
-            dmSlot(!isIp(s.server_name), () => el("button", { class: "btn btn-sm btn-ghost dm-ico", title: "DNS zone", onclick: () => openZone(s.server_name.replace(/^www\./, "")) }, icon("zone", 14))),
+            dmSlot(!isIp(s.server_name), () => el("button", { class: "btn btn-sm btn-ghost dm-ico", title: "DNS records", onclick: () => openDns(s.server_name.replace(/^www\./, "")) }, icon("zone", 14))),
             dmSlot(!isIp(s.server_name), () => el("button", { class: "btn btn-sm btn-ghost dm-ico", title: "DNS & WHOIS check", onclick: () => showDomainInfo(s.server_name) }, icon("search", 13))),
             dmSlot(s.docroot, () => shadowBtn(`site:${s.server_name}`)),
             dmSlot(!s.system, () => el("button", { class: "btn btn-sm btn-ghost dm-ico dm-del", title: `Delete ${s.server_name}`, onclick: () => removeDomainModal(s, (r) => removed(r, s.server_name)) }, icon("trash", 13))),
@@ -6918,6 +6934,7 @@
         <label class="dm-check"><input id="nd-www" type="checkbox" checked /> Also answer on <b id="nd-www-l">www.example.com</b></label>
         <label class="dm-check"><input id="nd-ssl" type="checkbox" /> Create a self-signed certificate &amp; force HTTPS <span class="muted" id="nd-ssl-hint">(switch to Let's Encrypt later)</span></label>
         <label class="dm-check"><input id="nd-zone" type="checkbox" /> Create a DNS zone for it in the Zone Editor</label>
+        <p class="dm-hint nd-dns" id="nd-dns" hidden></p>
       </div>
       <p class="muted" id="nd-hint-dom" style="font-size:12px">Local names like <code>mysite.test</code> work too, you'll get the hosts-file line to add on your computer.</p>
       <p class="muted" id="nd-hint-ip" hidden style="font-size:12px">The site answers on <code>http://&lt;ip&gt;/</code>. For this Pi's own address (<code>${esc(location.hostname)}</code>), which Apache's built-in site already uses, enter a folder such as <code>/var/www/html/mysite</code> and it's served at <code>http://${esc(location.hostname)}/mysite/</code>, or use <b>Local</b>.</p>`;
@@ -6953,6 +6970,30 @@
       rootTouched = !!v;
       drawRoot();
     });
+    // Where the name's DNS lives decides what comes after: a zone here, or records to add at the DNS provider.
+    let dnsW = null, dnsT = 0;
+    const dnsHint = $("#nd-dns", domainBox);
+    const dnsLook = () => {
+      clearTimeout(dnsT); dnsW = null; dnsHint.hidden = true;
+      const n = dName().replace(/^www\./, "");
+      if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(n) || isIp(n)) return;
+      dnsT = setTimeout(async () => {
+        let w; try { w = await API.dnsWhere(n); } catch (e) { return; }
+        if (dName().replace(/^www\./, "") !== n || w.local) return;
+        dnsW = w;
+        const zc = $("#nd-zone", f);
+        dnsHint.hidden = false;
+        if (w.provider) {
+          zc.checked = false; zc.disabled = true; zc.parentElement.classList.add("dm-dim");
+          dnsHint.textContent = `DNS for ${w.zone} is at ${w.provider.name}, so no zone is needed here. After creating, you get the exact records to add there` + (w.provider.id === "cloudflare" ? ", or the panel adds them for you." : ".");
+        } else if (w.here) {
+          if (!w.zone_file) zc.checked = true;
+          dnsHint.textContent = w.zone_file ? `This server answers DNS for ${w.zone}, its zone is already here.` : `This server answers DNS for ${w.zone}.`;
+        } else if (w.ns.length) dnsHint.textContent = `DNS for ${w.zone} is run by ${w.ns[0]}. After creating, you get the exact records to add there.`;
+        else dnsHint.textContent = "No DNS found for this name yet. After creating, you get the records it needs.";
+      }, 600);
+    };
+    name.addEventListener("input", dnsLook);
     name.addEventListener("input", () => {
       const n = name.value.trim().toLowerCase() || "example.com";
       // The Pi's own address is the built-in site, so a folder under its web root becomes http://<ip>/<name>.
@@ -6989,7 +7030,12 @@
           closeModal(); toast(`Created ${r.url} → ${r.path}`, "good");
           return state.refreshHandler && state.refreshHandler();
         }
+        const zoned = $("#nd-zone", f).checked, bare = n.replace(/^www\./, "");
+        if (!dnsW && !isIp(n)) { try { dnsW = await API.dnsWhere(bare); } catch (e) {} }
         closeModal(); toast(`Created ${r.server_name}`, "good"); openDomain(r.server_name);
+        if (r.php && r.php.length) popNotice({ title: "PHP was put right", text: r.php.map((l) => l.replace(/^[•!] /, "")).join(" "), kind: "good", ms: 12000 });
+        // DNS lives somewhere else: the site only opens once its records are there, so show them right away.
+        if (dnsW && !dnsW.local && !dnsW.here && !zoned) dnsSetupModal(bare, `${r.server_name} is created. One step is left: its DNS records.`);
       } catch (e) { toast(e.message, "bad"); go.disabled = false; }
     } });
     openModal("Create a new site", f, [go]);
@@ -7618,7 +7664,7 @@
       ])]));
       const res = (ico, label, fn) => el("button", { class: "dm-res", type: "button", onclick: fn }, [icon(ico, 15), el("span", { text: label }), el("span", { class: "tile-chev", text: "›" })]);
       right.append(el("div", { class: "card" }, [el("h3", { text: "Additional resources" }),
-        ipSite ? null : res("zone", "Modify the DNS zone", () => openZone(d.settings.server_name.replace(/^www\./, ""))),
+        ipSite ? null : res("zone", "DNS records", () => openDns(d.settings.server_name.replace(/^www\./, ""))),
         ipSite ? null : res("search", "Check DNS & WHOIS", () => showDomainInfo(d.settings.server_name)),
         res("redirect", "Path redirects (.htaccess)", () => navigate("redirects")),
         res("lock", "SSL/TLS certificates", () => navigate("ssl")),
@@ -8663,6 +8709,131 @@
     setTimeout(() => f.focus(), 40);
   }
 
+  // ======================================================================
+  //  DNS setup: where a domain's DNS lives, the records it needs for this server, and adding them at Cloudflare
+  // ======================================================================
+  const DNS_ST = { ok: ["In place", "good"], proxied: ["Proxied, address hidden", "dim"], missing: ["Missing", "bad"], different: ["Points elsewhere", "warn"], unknown: ["Not checked", "dim"] };
+
+  // The DNS button of a domain: its zone when this server answers DNS for it, else the records for its DNS provider.
+  async function openDns(domain) {
+    let w = null;
+    try { w = await API.dnsWhere(domain); } catch (e) {}
+    if (w && w.zone_file && (w.here || !w.ns.length)) return openZone(w.zone);
+    dnsSetupModal(domain);
+  }
+
+  function dnsSetupModal(domain, note) {
+    const body = el("div", { class: "ds-box" });
+    const again = el("button", { class: "btn", text: "Check again", onclick: () => load() });
+    let proxied = false, result = null;
+    const copyBtn = (text) => el("button", { class: "btn btn-sm btn-ghost ds-copy", type: "button", text: "Copy", onclick: async (e) => {
+      const b = e.currentTarget;
+      if (await copyText(text)) { b.textContent = "Copied"; b.classList.add("ok"); setTimeout(() => { b.textContent = "Copy"; b.classList.remove("ok"); }, 1300); }
+      else toast("Select the text and copy it by hand", "bad");
+    } });
+    const noteBox = (kind, ico, children) => el("div", { class: `dm-note ${kind}` }, [icon(ico, 15), el("span", {}, children)]);
+
+    function cloudflareBox(d) {
+      const cf = d.cloudflare || {};
+      const run = async (b, token) => {
+        b.disabled = true; const old = b.textContent; b.textContent = "Working…";
+        try {
+          if (token != null) await API.dnsCfConnect(token);
+          result = await API.dnsCfApply(domain, proxied);
+          draw(result);
+          toast(result.changed.length ? `Cloudflare: ${result.changed.length} record${result.changed.length === 1 ? "" : "s"} written` : "Cloudflare already had every record", "good");
+        } catch (e) { toast(e.message, "bad"); b.disabled = false; b.textContent = old; if (token != null) load(true); }
+      };
+      const px = el("input", { type: "checkbox", onchange: (e) => { proxied = e.target.checked; } }); px.checked = proxied;
+      const proxyRow = el("label", { class: "dm-check" }, [px, el("span", {}, ["Proxy the website through Cloudflare ", el("span", { class: "muted", text: "(hides this server's address. Mail records are never proxied. Set SSL/TLS to Full in Cloudflare)" })])]);
+      if (cf.connected) {
+        const go = el("button", { class: "btn btn-primary", type: "button", text: d.todo ? "Add them to Cloudflare for me" : "Write them to Cloudflare again", onclick: (e) => run(e.currentTarget, null) });
+        return el("div", { class: "ds-cf" }, [
+          el("b", { text: "Cloudflare is connected" }),
+          el("p", { class: "dm-hint", text: "The panel adds the missing records and corrects the ones that point elsewhere. Everything else in your Cloudflare zone stays as it is." }),
+          proxyRow,
+          el("div", { class: "ds-cf-row" }, [go, el("button", { class: "btn btn-sm btn-ghost", type: "button", text: "Disconnect Cloudflare", onclick: async () => { try { await API.dnsCfForget(); toast("Cloudflare disconnected, the token is deleted from this server", "good"); load(true); } catch (e) { toast(e.message, "bad"); } } })]),
+        ]);
+      }
+      const tok = el("input", { type: "password", placeholder: "Cloudflare API token", autocomplete: "off", spellcheck: "false" });
+      const go = el("button", { class: "btn btn-primary", type: "button", text: "Connect and add the records", onclick: (e) => { if (!tok.value.trim()) return toast("Paste the API token first", "bad"); run(e.currentTarget, tok.value.trim()); } });
+      return el("div", { class: "ds-cf" }, [
+        el("b", { text: "Or let the panel add them" }),
+        el("p", { class: "dm-hint" }, ["In Cloudflare, create an API token with the template ", el("b", { text: "Edit zone DNS" }), " and paste it here. It is kept on this server only, readable by root. ",
+          el("a", { href: cf.token_url || "https://dash.cloudflare.com/profile/api-tokens", target: "_blank", rel: "noopener", text: "Create a token" })]),
+        proxyRow,
+        el("div", { class: "ds-cf-row" }, [tok, go]),
+      ]);
+    }
+
+    function draw(d) {
+      body.innerHTML = "";
+      const prov = d.provider, zone = d.zone;
+      if (note) body.append(noteBox("good", "check", [note]));
+      if (d.local) {
+        body.append(noteBox("", "info", [`${domain} is a local name, so it needs no public DNS. Add it to the hosts file of the computers that should open it (Domains, Check DNS & WHOIS shows the line).`]));
+        return;
+      }
+      if (prov) body.append(noteBox("", "info", ["DNS for ", el("b", { text: zone }), " is run by ", el("b", { text: prov.name }), `. Add the records below there (${prov.panel}). `,
+        "Records in this server's Zone Editor are not used for this domain."]));
+      else if (d.here) body.append(noteBox("good", "shield", ["This server answers DNS for ", el("b", { text: zone }), ". Its records live in the Zone Editor. ",
+        el("a", { href: "#", text: "Open the zone", onclick: (e) => { e.preventDefault(); closeModal(); openZone(zone); } })]));
+      else if (d.ns.length) body.append(noteBox("", "info", ["DNS for ", el("b", { text: zone }), ` is run by ${d.ns.join(", ")}. Add the records below there.`]));
+      else body.append(noteBox("warn", "warning", [`No nameservers answer for ${domain} yet. If it is new, set its nameservers at the registrar first. These are the records it needs wherever its DNS ends up.`]));
+      if (d.ns.length) body.append(el("div", { class: "zn-ns ds-ns" }, [el("span", { class: "muted", text: "Nameservers:" }), ...d.ns.map((n) => el("span", { class: `zn-nschip ${d.here ? "ok" : "live"}`, text: n }))]));
+
+      if (result) {
+        if (result.changed.length) body.append(noteBox("good", "check", [el("b", { text: "Written to Cloudflare: " }), result.changed.join(" · ")]));
+        result.review.forEach((r) => body.append(noteBox("warn", "warning", [r])));
+      }
+      if (!d.records.length) { body.append(el("p", { class: "empty", text: "The panel can't tell this server's public address, so it has no records to suggest." })); return; }
+
+      const checked = d.ns.length > 0;
+      body.append(el("div", { class: "ds-sum" }, [
+        !checked ? el("span", { class: "pill dim", text: "Not checked yet" })
+          : d.done ? el("span", { class: "pill good", text: "All records are in place" })
+          : el("span", { class: "pill warn", text: `${d.todo} of ${d.records.length} still to add` }),
+        el("span", { class: "muted", text: checked ? "Checked straight at the domain's nameservers, so a record you just added shows at once." : "" }),
+        el("span", { class: "grow" }),
+        el("button", { class: "btn btn-sm btn-ghost", type: "button", title: "The records as a zone file. Cloudflare and most DNS panels can import it in one go.", text: "Copy all as a zone file", onclick: async () => { toast(await copyText(d.zone_text) ? "Zone file copied, import it at your DNS provider" : "Could not copy", "good"); } }),
+      ]));
+      const showProxy = prov && prov.id === "cloudflare";
+      body.append(el("div", { class: "table-wrap" }, el("table", { class: "dm-table ds-table" }, [
+        el("thead", {}, el("tr", {}, ["Type", "Name", "Value", "Status"].map((h) => el("th", { text: h })))),
+        el("tbody", {}, d.records.map((r) => {
+          const st = DNS_ST[r.status] || DNS_ST.unknown;
+          return el("tr", {}, [
+            el("td", {}, el("span", { class: `zn-badge t-${r.type}`, text: r.type })),
+            el("td", {}, el("div", { class: "ds-cell" }, [el("code", { text: r.host }), copyBtn(r.host)])),
+            el("td", {}, [
+              el("div", { class: "ds-cell" }, [el("code", { class: "ds-val", text: r.value }), copyBtn(r.value)]),
+              el("div", { class: "ds-why muted" }, [
+                r.type === "MX" ? `Priority ${r.priority}. ` : "", r.why + ".",
+                showProxy && (r.type === "A" || r.type === "CNAME") ? (r.proxy ? " Proxy: your choice." : " Proxy: off (DNS only).") : "",
+                r.status === "different" && r.found ? el("span", { class: "ds-found", text: ` Now there: ${r.found}` }) : null,
+                r.status === "proxied" ? " Cloudflare answers for this name and hides where it points, so the panel can't check it from outside." : null].filter(Boolean)),
+            ]),
+            el("td", {}, el("span", { class: `pill ${st[1]}`, text: st[0] })),
+          ]);
+        })),
+      ])));
+      if (showProxy) body.append(cloudflareBox(d));
+      if (d.zone_file && !d.here && d.ns.length) body.append(el("p", { class: "dm-hint" }, [`This server also keeps a zone for ${zone} in the Zone Editor. It is not used while the nameservers are elsewhere, so you can delete it there. `,
+        el("a", { href: "#", text: "Open it", onclick: (e) => { e.preventDefault(); closeModal(); openZone(zone); } })]));
+    }
+
+    async function load(keepResult) {
+      if (!keepResult) result = null;
+      again.disabled = true;
+      if (!body.firstChild) body.append(el("div", { class: "loading", text: "Looking up the domain's DNS…" }));
+      try { draw(await API.dnsSetup(domain)); }
+      catch (e) { body.innerHTML = ""; body.append(el("p", { class: "empty", text: e.message })); }
+      again.disabled = false;
+    }
+    openModal(`DNS records for ${domain}`, body, [again]);
+    load();
+  }
+
   function createZoneModal(domain, done) {
     const body = el("div", { class: "dm-form" });
     body.innerHTML = `
@@ -8805,7 +8976,8 @@
         el("span", { class: "muted", text: "Nameservers in this zone:" }), ...(z.ns_zone.length ? z.ns_zone.map((n) => el("span", { class: "zn-nschip", text: n })) : [el("span", { class: "muted", text: "none" })]),
         el("span", { class: "zn-sep" }),
         el("span", { class: "muted", text: "Live (registrar):" }), ...(z.ns_live.length ? z.ns_live.map((n) => el("span", { class: `zn-nschip ${nsMatch ? "ok" : "live"}`, text: n })) : [el("span", { class: "muted", text: z.ns_checked ? "not resolving" : "not checked, the dnsutils package is missing" })]),
-        !nsMatch && z.ns_live.length ? el("span", { class: "dm-hint", text: "Live DNS is served elsewhere, copy records there, or point the registrar at your nameservers." }) : null,
+        ...(!nsMatch && z.ns_live.length ? [el("span", { class: "dm-hint", text: "Live DNS is served elsewhere, so the records on this page are not used." }),
+          el("button", { class: "btn btn-sm btn-primary", text: "Records for your DNS provider", onclick: () => dnsSetupModal(domain) })] : []),
       ]));
 
       if (z.ns_missing.length) root.append(el("div", { class: "dm-note warn" }, [icon("error", 15),
@@ -8888,6 +9060,46 @@
       openModal(`db.${domain}`, el("div", {}, [el("p", { class: "dm-hint", text: "Standard BIND zone file, most registrars and DNS hosts (Cloudflare, Namecheap…) can import it." }), pre]), [copy]);
     }
     load();
+  }
+
+  // ---- Database export (a .sql.gz download) and import (a .sql, .sql.gz or .zip upload) ----
+  function dbExport(engine, name) {
+    const a = el("a", { href: API.dbExportUrl(engine, name), download: "" });
+    document.body.append(a); a.click(); a.remove();
+    toast(`Exporting ${name}: the download starts in a moment`, "good");
+  }
+
+  function dbImportModal(engine, name, done) {
+    const file = el("input", { type: "file", accept: ".sql,.gz,.zip" });
+    const status = el("p", { class: "dm-hint", text: "" });
+    const bar = el("div", { class: "dbi-bar", hidden: true }, el("span"));
+    const go = el("button", { class: "btn btn-primary", text: "Import", onclick: async () => {
+      const f = file.files[0];
+      if (!f) return toast("Choose a file first", "bad");
+      go.disabled = file.disabled = true; bar.hidden = false;
+      try {
+        const r = await API.dbImport(engine, name, f, (sent, total) => {
+          const pct = total ? Math.round(sent / total * 100) : 0;
+          bar.firstChild.style.width = pct + "%"; status.textContent = `Uploading… ${pct}%`;
+        });
+        status.textContent = "Uploaded. Loading it into the database…";
+        bar.classList.add("busy");
+        for (;;) {
+          const j = await API.job(r.job);
+          if (j.status === "running") { await new Promise((ok) => setTimeout(ok, 1200)); continue; }
+          bar.hidden = true;
+          const out = (j.output || "").trim(), last = out.includes("✖ ") ? out.slice(out.lastIndexOf("✖ ") + 2) : out.split("\n").pop() || "";
+          if (j.status === "done") { closeModal(); toast(`Imported into ${name}`, "good"); done && done(); }
+          else { status.textContent = last || "The import failed."; status.classList.add("dbi-bad"); go.disabled = file.disabled = false; }
+          break;
+        }
+      } catch (e) { bar.hidden = true; status.textContent = e.message; status.classList.add("dbi-bad"); go.disabled = file.disabled = false; }
+    } });
+    openModal(`Import into ${name}`, el("div", { class: "dm-form" }, [
+      el("p", { class: "muted", style: "margin:0", text: "Upload a database file: .sql, .sql.gz, or a .zip with one .sql inside. That is what Export here, phpMyAdmin and cPanel's backup make." }),
+      el("div", { class: "dm-note warn", style: "margin:0" }, [icon("warning", 15), el("span", { text: `Tables in ${name} that have the same name as tables in the file are replaced. Export the database first if you may want it back.` })]),
+      file, bar, status,
+    ]), [go]);
   }
 
   // ---- MySQL / MariaDB (Manage Databases) ----
@@ -9047,6 +9259,8 @@
         el("td", {}, db.access.length ? db.access.map((a) => el("span", { class: "pill", style: "margin:0 4px 2px 0", text: a })) : el("span", { class: "muted", text: db.system || db.app ? "" : "admins only" })),
         el("td", { class: "actions" }, db.system || db.app ? "" : [
           btn("Manage", () => manageDb(db, d)),
+          btn("Export", () => dbExport("mysql", db.name)),
+          btn("Import", () => dbImportModal("mysql", db.name, load)),
           el("button", { class: "btn btn-sm btn-danger", text: "Drop", onclick: () => {
             if (!confirmInline(`Drop database "${db.name}"? All its data is deleted. This can't be undone.`)) return;
             call(() => API.mysqlDrop(db.name), `Dropped ${db.name}`); } })]),
@@ -9366,6 +9580,8 @@
         el("td", { class: "muted", text: String(db.connections) }),
         el("td", { class: "actions" }, db.system ? "" : [
           btn("Manage", () => manageDb(db, d)),
+          btn("Export", () => dbExport("pg", db.name)),
+          btn("Import", () => dbImportModal("pg", db.name, load)),
           el("button", { class: "btn btn-sm btn-danger", text: "Drop", onclick: () => {
             if (!confirmInline(`Drop database "${db.name}"? All its data is deleted${db.connections ? ` and ${db.connections} open connection(s) are closed` : ""}. This can't be undone.`)) return;
             call(() => API.pgDrop(db.name), `Dropped ${db.name}`); } })]),

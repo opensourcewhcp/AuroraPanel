@@ -65,6 +65,14 @@ def run() -> dict:
                     done[f"backup:{pid}"] = str(e)
         except Exception as e:
             done["backups"] = f"error: {e}"
+        if _every(s, "phpserve", 300):
+            try:  # PHP installed a minute ago, or switched off by hand: Apache runs it or refuses it, never shows it
+                from . import phpserve
+                r = phpserve.repair()
+                if r:
+                    done["php"] = r
+            except Exception as e:
+                done["php"] = f"error: {e}"
         if _every(s, "shadow", 600):
             try:  # Shadow Copies: new versions of changed files for every site that has it on
                 from . import shadow
