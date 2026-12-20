@@ -250,10 +250,13 @@
 " Open admin": [
 "frontend/js/app.js"
 ],
-" Over http it shows nothing (404).": [
+" Over http it shows a placeholder page.": [
 "frontend/js/app.js"
 ],
-" Over https it shows nothing (404).": [
+" Over https it shows a placeholder page until you put a page of your own into {0}.": [
+"frontend/js/app.js"
+],
+" Over https it shows the same folder, {0}.": [
 "frontend/js/app.js"
 ],
 " Proxy: off (DNS only).": [
@@ -2328,7 +2331,7 @@
 "Apache's built-in https site (default-ssl.conf) is missing, so there's nothing to put a certificate on": [
 "backend/sites.py"
 ],
-"Apache's built-in sites are switched off, and the bare IP address answers 404 over http and https. Your domains keep working as they are.": [
+"Apache's built-in sites are switched off, and the bare IP address shows only a placeholder page over http and https. Your domains keep working as they are.": [
 "frontend/js/app.js"
 ],
 "App": [
@@ -3137,6 +3140,9 @@
 "frontend/js/app.js"
 ],
 "Busy now": [
+"frontend/js/app.js"
+],
+"Buy me a coffee ↗": [
 "frontend/js/app.js"
 ],
 "By address": [
@@ -9265,6 +9271,9 @@
 ],
 "Lightweight, secure FTP server for uploading site files.": [
 "backend/sysapps.py"
+],
+"Like AuroraPanel? ": [
+"frontend/js/app.js"
 ],
 "Like nologin, without the \"account unavailable\" message.": [
 "frontend/js/app.js"
@@ -17204,7 +17213,7 @@
 "The ban list works from the access log: a request on the list is answered first and its address is banned {0} right after. Install the firewall to refuse that request too.": [
 "frontend/js/extras.js"
 ],
-"The bare IP address now shows no website": [
+"The bare IP address now shows only a placeholder page": [
 "frontend/js/app.js"
 ],
 "The build you updated from is kept, and only that one, so copies never pile up on this server. Going back swaps the panel's own files; your admin account, settings, VPNs and sites stay as they are, and the build you leave takes its place.": [
@@ -19428,7 +19437,7 @@
 "Visiting this server by its bare IP address over {0} shows one of your websites. The panel is putting that right, reload in a moment.": [
 "frontend/js/app.js"
 ],
-"Visiting this server by its bare IP address shows no website (404). None of your domains can be opened by IP. To show a site there, turn on one of Apache's built-in sites below.": [
+"Visiting this server by its bare IP address shows a placeholder page, never one of your domains. To show a page of your own there, turn on Apache's built-in site below and put your page into its folder.": [
 "frontend/js/app.js"
 ],
 "Visitors": [

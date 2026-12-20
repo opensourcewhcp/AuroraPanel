@@ -4684,3 +4684,5 @@ button.dsk-seg:hover { filter: brightness(1.15); transform: translateY(-1px); }
 .dbi-bar.busy span { width: 100% !important; animation: dbiPulse 1.1s ease-in-out infinite; }
 @keyframes dbiPulse { 50% { opacity: .35; } }
 .dbi-bad { color: var(--bad); overflow-wrap: anywhere; }
+.about-coffee { margin: 12px 0 0; font-size: 13px; }
+.about-coffee a { color: var(--accent-2); font-weight: 600; }

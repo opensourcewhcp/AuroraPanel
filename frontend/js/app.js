@@ -6637,18 +6637,20 @@
     if (open.length) node = el("div", { class: "dm-note warn" }, [icon("warning", 15),
       el("span", { text: `Visiting this server by its bare IP address over ${open.join(" and ")} shows one of your websites. The panel is putting that right, reload in a moment.` })]);
     else if (!built.length) node = el("div", { class: "dm-note good" }, [icon("shield", 15),
-      el("span", { text: "Visiting this server by its bare IP address shows no website (404). None of your domains can be opened by IP. To show a site there, turn on one of Apache's built-in sites below." })]);
+      el("span", { text: "Visiting this server by its bare IP address shows a placeholder page, never one of your domains. To show a page of your own there, turn on Apache's built-in site below and put your page into its folder." })]);
     else node = el("div", { class: "dm-note" }, [icon("info", 15),
       el("span", {}, [el("span", { text: `Visiting this server by its bare IP address over ${built.join(" and ")} shows Apache's built-in site, never one of your domains.` }),
-        bare.https === "closed" ? el("span", { text: " Over https it shows nothing (404)." }) : bare.http === "closed" ? el("span", { text: " Over http it shows nothing (404)." }) : null].filter(Boolean)),
+        bare.https === "folder" ? el("span", { text: ` Over https it shows the same folder, ${bare.folder}.` })
+          : bare.https === "closed" ? el("span", { text: ` Over https it shows a placeholder page until you put a page of your own into ${bare.folder}.` })
+          : bare.http === "closed" ? el("span", { text: " Over http it shows a placeholder page." }) : null].filter(Boolean)),
       btn("Show nothing by IP", () => {
         const go = el("button", { class: "btn btn-primary", text: "Show nothing by IP", onclick: async () => {
           go.disabled = true;
-          try { await API.sitesBareClose(); closeModal(); toast("The bare IP address now shows no website", "good"); reload(); }
+          try { await API.sitesBareClose(); closeModal(); toast("The bare IP address now shows only a placeholder page", "good"); reload(); }
           catch (e) { toast(e.message, "bad"); go.disabled = false; }
         } });
         openModal("Show nothing on the bare IP address", el("div", { class: "em-form" }, [
-          el("p", { class: "muted", style: "margin:0", text: "Apache's built-in sites are switched off, and the bare IP address answers 404 over http and https. Your domains keep working as they are." }),
+          el("p", { class: "muted", style: "margin:0", text: "Apache's built-in sites are switched off, and the bare IP address shows only a placeholder page over http and https. Your domains keep working as they are." }),
           el("div", { class: "dm-note warn", style: "margin:0" }, [icon("warning", 15), el("span", { text: "Things opened by IP stop answering: local sites (the IP address followed by a folder name), and phpMyAdmin or webmail opened by IP. They still open under your domains. Switch a built-in site back on in the list below to undo this." })]),
         ]), [go]);
       }, "btn-sm btn-ghost")]);
@@ -10564,6 +10566,7 @@
 
   // ---- About & Updates ----
   const FORUM_URL = "https://forums.raspberrypi.com/viewtopic.php?p=2388892";
+  const COFFEE_URL = "https://buymeacoffee.com/qrspace";
   const GITHUB_URL = "https://github.com/opensourcewhcp/AuroraPanel";
   // A small notice that slides in at the top right and leaves by itself, for answers that need no
   // action (like "you're up to date"), so the page underneath stays as it is.
@@ -10619,6 +10622,7 @@
         el("div", { class: "toolbar about-actions" }, [check, viewChanges,
           el("a", { class: "btn btn-sm btn-ghost", href: GITHUB_URL, target: "_blank", rel: "noopener noreferrer", text: "GitHub repository ↗" }),
           el("a", { class: "btn btn-sm btn-ghost", href: FORUM_URL, target: "_blank", rel: "noopener noreferrer", text: "Feedback on the Raspberry Pi Forums ↗" })]),
+        el("p", { class: "muted about-coffee" }, [el("span", { text: "Like AuroraPanel? " }), el("a", { href: COFFEE_URL, target: "_blank", rel: "noopener noreferrer", text: "Buy me a coffee ↗" })]),
         el("div", { class: "about-privacy" }, [icon("lock", 14), el("span", { text: "The panel never contacts the internet on its own, it only asks aurora51.com for the latest version or the change log when you click one of these buttons." })]),
       ]);
       const server = el("div", { class: "card about-srv" }, el("div", { class: "loading", text: "Looking at the server's packages…" }));

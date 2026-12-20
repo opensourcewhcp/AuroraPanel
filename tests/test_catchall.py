@@ -36,6 +36,12 @@ def apache(monkeypatch, tmp_path):
     monkeypatch.setattr(catchall, "_builtin_on", lambda conf: conf in st["builtin"])
     monkeypatch.setattr(catchall, "_cert", lambda: (root / "ssl" / "c.crt", root / "ssl" / "c.key"))
     monkeypatch.setattr(catchall, "_builtin_https_first", lambda: st["calls"].append(["https-first"]))
+    from backend import sites
+    web = tmp_path / "www" / "html"
+    web.mkdir(parents=True)
+    monkeypatch.setattr(sites, "default_docroot", lambda: web)
+    monkeypatch.setattr(catchall, "PAGE_FILE", tmp_path / "share" / "bare" / "index.html")
+    st["web"] = web
     st["site"] = lambda name, text: (root / "sites-enabled" / name).write_text(text)
     st["live"] = lambda: (root / "conf-enabled" / "000-aurora-catchall.conf")
     return st
@@ -49,7 +55,8 @@ def test_https_by_ip_is_closed_when_only_domains_answer_there(apache):
     text = apache["live"]().read_text()
     assert "<VirtualHost *:443>" in text and "<VirtualHost *:80>" not in text
     assert "ServerName aurora-catchall.invalid" in text and "SSLCertificateFile" in text
-    assert catchall.status() == {"supported": True, "http": "builtin", "https": "closed"}
+    st = catchall.status()
+    assert (st["http"], st["https"], st["folder"]) == ("builtin", "closed", str(apache["web"]))
     assert ["systemctl", "reload", "apache2"] in apache["calls"]
 
 
@@ -58,7 +65,7 @@ def test_both_ports_closed_when_no_built_in_site_is_on(apache):
     catchall.ensure()
     text = apache["live"]().read_text()
     assert text.index("<VirtualHost *:80>") < text.index("<VirtualHost *:443>")
-    assert catchall.status() == {"supported": True, "http": "closed", "https": "closed"}
+    assert (catchall.status()["http"], catchall.status()["https"]) == ("closed", "closed")
 
 
 def test_nothing_changes_the_second_time(apache):
@@ -75,12 +82,12 @@ def test_it_goes_away_when_the_owner_turns_the_built_in_sites_on(apache):
     apache["builtin"] = {"000-default.conf", "default-ssl.conf"}
     assert catchall.ensure() is True
     assert not apache["live"]().exists() and not (apache["root"] / "conf-available" / "000-aurora-catchall.conf").exists()
-    assert catchall.status() == {"supported": True, "http": "builtin", "https": "builtin"}
+    assert (catchall.status()["http"], catchall.status()["https"]) == ("builtin", "builtin")
 
 
 def test_no_websites_means_no_catch_all(apache):
     assert catchall.ensure() is False and not apache["live"]().exists()
-    assert catchall.status() == {"supported": True, "http": "none", "https": "none"}
+    assert (catchall.status()["http"], catchall.status()["https"]) == ("none", "none")
 
 
 def test_a_site_on_port_80_only_does_not_open_a_443_catch_all(apache):
@@ -104,7 +111,7 @@ def test_certificate_proofs_and_mail_settings_still_pass():
     rx = re.compile(re.search(r"RedirectMatch 404 (\S+)", text).group(1))
     for refused in ("/", "/index.php", "/wp-admin/", "/auroradash/", "/phpmyadmin", "/mail/other"):
         assert rx.search(refused), refused
-    for passes in ("/.well-known/acme-challenge/token", "/.well-known/autoconfig/mail/config-v1.1.xml", "/mail/config-v1.1.xml"):
+    for passes in ("/.well-known/acme-challenge/token", "/.well-known/autoconfig/mail/config-v1.1.xml", "/mail/config-v1.1.xml", "/aurora-nothing-here.html"):
         assert not rx.search(passes), passes
     assert "Alias /.well-known/acme-challenge/ /var/www/html/.well-known/acme-challenge/" in text
     assert text.count("ServerName aurora-catchall.invalid") == 2
@@ -117,7 +124,8 @@ def test_close_switches_the_built_in_sites_off(apache, monkeypatch):
     off = []
     monkeypatch.setattr(sites, "_enabled", lambda conf: conf in apache["builtin"])
     monkeypatch.setattr(sites, "_set_system_enabled", lambda conf, on: (off.append((conf.name, on)), apache["builtin"].discard(conf.name)))
-    assert catchall.close() == {"supported": True, "http": "closed", "https": "closed"}
+    r = catchall.close()
+    assert (r["http"], r["https"]) == ("closed", "closed")
     assert off == [("000-default.conf", False), ("default-ssl.conf", False)]
 
 
@@ -151,3 +159,61 @@ def test_a_built_in_https_site_enabled_by_hand_is_moved_to_the_front(monkeypatch
     monkeypatch.setattr(sites, "_enabled", lambda conf: False)
     catchall._builtin_https_first()
     assert moved == [1]
+
+
+# ----------------------------------------------------------------------------- what the bare address says
+def test_placeholder_page_is_self_contained_and_signed():
+    p = catchall.PAGE
+    assert "Created by <b>AuroraPanel</b> at Aurosonic Speed" in p and p.startswith("<!doctype html>")
+    assert catchall.MARK in p[:200] and 'name="robots" content="noindex' in p
+    assert "<script" not in p and "\u2014" not in p
+    # nothing is loaded from elsewhere: the only address in it is the link in the signature
+    assert p.count("http") == 1 and 'href="https://aurora51.com"' in p
+
+
+def test_the_catch_all_answers_with_the_placeholder_page(apache):
+    apache["builtin"] = {"000-default.conf"}
+    apache["site"]("shop.example.com.conf", SITE443)
+    catchall.ensure()
+    text = apache["live"]().read_text()
+    assert catchall.PAGE_FILE.read_text(encoding="utf-8") == catchall.PAGE
+    assert "ErrorDocument 404 /aurora-nothing-here.html" in text and f"Alias /aurora-nothing-here.html {catchall.PAGE_FILE}" in text
+
+
+def test_the_stock_page_of_the_web_server_is_replaced_and_kept(apache):
+    apache["builtin"] = {"000-default.conf"}
+    idx = apache["web"] / "index.html"
+    idx.write_text("<html><title>Apache2 Ubuntu Default Page: It works</title></html>")
+    assert catchall.brand_stock_page() is True
+    assert idx.read_text(encoding="utf-8") == catchall.PAGE
+    assert "Apache2 Ubuntu Default Page" in (catchall.PAGE_FILE.parent / "stock-index.html").read_text()
+    assert catchall.brand_stock_page() is False          # already ours, nothing to do
+    idx.write_text(catchall.PAGE.replace("Nothing here yet.", "An older wording."), encoding="utf-8")
+    assert catchall.brand_stock_page() is True           # an older placeholder of ours is brought up to date
+    assert idx.read_text(encoding="utf-8") == catchall.PAGE
+
+
+def test_the_owners_own_page_is_never_touched_and_is_shown_over_https(apache):
+    apache["builtin"] = {"000-default.conf"}
+    apache["site"]("shop.example.com.conf", SITE443)
+    idx = apache["web"] / "index.html"
+    idx.write_text("<h1>My server</h1>")
+    assert catchall.brand_stock_page() is False and idx.read_text() == "<h1>My server</h1>"
+    assert catchall.shown_folder() == apache["web"]
+    catchall.ensure()
+    text = apache["live"]().read_text()
+    assert f'DocumentRoot "{apache["web"]}"' in text and "RedirectMatch" not in text
+    assert catchall.status()["https"] == "folder"
+
+
+def test_no_page_or_only_a_placeholder_means_no_folder(apache):
+    apache["builtin"] = {"000-default.conf"}
+    assert catchall.shown_folder() is None                       # empty folder
+    (apache["web"] / "index.html").write_text(catchall.PAGE, encoding="utf-8")
+    assert catchall.shown_folder() is None                       # the panel's placeholder
+    (apache["web"] / "index.html").write_text("<title>Apache2 Debian Default Page: It works</title>")
+    assert catchall.shown_folder() is None                       # the web server's stock page
+    (apache["web"] / "index.html").write_text("<h1>mine</h1>")
+    apache["builtin"] = set()
+    assert catchall.shown_folder() is None                       # the owner shows nothing by IP
+    assert catchall.brand_stock_page() is False
