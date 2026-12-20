@@ -31,7 +31,7 @@ from . import (
     abuse, alerts, cloudapps, connectors, slackbot, antivirus, audit, authz, autossl, dockerapps, isolate, migrate, panelusers, servers, wptoolkit, schedules, tasks, updates, apache, apacheport, apitokens, appmanager, auth, backups, config, cron,
     apps, databases, diskusage, dmarc, dnssetup, dnszones, domains, fail2ban, netmgr, sites, files, firewall, ipblocker, jobs,
     metrics, modsecurity, netdiag, waf, packages, permissions, perms, phpmgr, services, sslcerts, sshaccess,
-    phpserve, proxysites, secreport, shadow, storage, sysapps, system_info, terminal, twofa, users,
+    catchall, phpserve, proxysites, secreport, shadow, storage, sysapps, system_info, terminal, twofa, users,
     appconfig, ddns, ddnshosts, ftp, gitvc, guard, images, ipsec, webaccess, netmon, openvpn, mail, panelhttps, phpsettings, portcheck, problems, requires, version, vpncommon, wireguard,
 )
 
@@ -2524,6 +2524,12 @@ def api_sites(user: str = auth.CurrentUser):
     return sites.list_sites()
 
 
+@app.post("/api/sites/bare/close")
+def api_sites_bare_close(user: str = auth.CurrentUser):
+    """The bare IP address shows no website at all: Apache's built-in sites are switched off."""
+    return _site_call(catchall.close)
+
+
 @app.get("/api/sites/get")
 def api_site_get(name: str, user: str = auth.CurrentUser):
     return _site_call(sites.get_site, name)
@@ -4782,6 +4788,8 @@ def _metrics_start():
     # WAF rules that changed in this release reach Apache once, without waiting for someone to open the page.
     problems.background("WAF rules", lambda: users.IS_LINUX and waf.refresh_rules())
     # PHP files are run or refused, never shown as text: connect Apache to PHP-FPM when that was left undone.
+    # The bare IP address answers 404, not whichever website Apache happens to load first.
+    problems.background("Default site for the bare address", catchall.ensure)
     problems.background("PHP for Apache", phpserve.repair, "Check that Apache runs PHP: open a .php page of a site.")
     made = config.ensure_initial_credentials()
     if made:

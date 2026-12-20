@@ -479,6 +479,7 @@ const API = (() => {
     siteGet: (name) => request("GET", `/api/sites/get?name=${encodeURIComponent(name)}`),
     siteCreate: (settings) => request("POST", "/api/sites/create", { settings }),
     siteSave: (original, settings) => request("POST", "/api/sites/save", { original, settings }),
+    sitesBareClose: () => request("POST", "/api/sites/bare/close"),
     siteToggle: (server_name, key, value) => request("POST", "/api/sites/toggle", { server_name, key, value }),
     folderSiteIndexes: (name, on) => request("POST", "/api/sites/folders/indexes", { name, on }),
     siteConfSave: (name, text) => request("POST", "/api/sites/conf", { name, text }),

@@ -6626,6 +6626,36 @@
     ].filter(Boolean)), [go]);
   }
 
+  // What a visit to the server's bare IP address shows. None of the domains must ever show there.
+  function bareNote(parent, bare, reload) {
+    const old = document.getElementById("sites-bare-note");
+    if (old) old.remove();
+    if (!bare || !bare.supported) return;
+    const built = ["http", "https"].filter((k) => bare[k] === "builtin");
+    const open = ["http", "https"].filter((k) => bare[k] === "open");
+    let node;
+    if (open.length) node = el("div", { class: "dm-note warn" }, [icon("warning", 15),
+      el("span", { text: `Visiting this server by its bare IP address over ${open.join(" and ")} shows one of your websites. The panel is putting that right, reload in a moment.` })]);
+    else if (!built.length) node = el("div", { class: "dm-note good" }, [icon("shield", 15),
+      el("span", { text: "Visiting this server by its bare IP address shows no website (404). None of your domains can be opened by IP. To show a site there, turn on one of Apache's built-in sites below." })]);
+    else node = el("div", { class: "dm-note" }, [icon("info", 15),
+      el("span", {}, [el("span", { text: `Visiting this server by its bare IP address over ${built.join(" and ")} shows Apache's built-in site, never one of your domains.` }),
+        bare.https === "closed" ? el("span", { text: " Over https it shows nothing (404)." }) : bare.http === "closed" ? el("span", { text: " Over http it shows nothing (404)." }) : null].filter(Boolean)),
+      btn("Show nothing by IP", () => {
+        const go = el("button", { class: "btn btn-primary", text: "Show nothing by IP", onclick: async () => {
+          go.disabled = true;
+          try { await API.sitesBareClose(); closeModal(); toast("The bare IP address now shows no website", "good"); reload(); }
+          catch (e) { toast(e.message, "bad"); go.disabled = false; }
+        } });
+        openModal("Show nothing on the bare IP address", el("div", { class: "em-form" }, [
+          el("p", { class: "muted", style: "margin:0", text: "Apache's built-in sites are switched off, and the bare IP address answers 404 over http and https. Your domains keep working as they are." }),
+          el("div", { class: "dm-note warn", style: "margin:0" }, [icon("warning", 15), el("span", { text: "Things opened by IP stop answering: local sites (the IP address followed by a folder name), and phpMyAdmin or webmail opened by IP. They still open under your domains. Switch a built-in site back on in the list below to undo this." })]),
+        ]), [go]);
+      }, "btn-sm btn-ghost")]);
+    node.id = "sites-bare-note"; node.style.marginBottom = "14px";
+    parent.prepend(node);
+  }
+
   function viewDomains(root) {
     if (domState.manage) { const n = domState.manage; domState.manage = null; return viewDomainManage(root, n); }
     const bar = el("div", { class: "dm-bar" });
@@ -6827,6 +6857,7 @@
       const srv = data.server || {};
       const old = document.getElementById("sites-server-note");
       if (old) old.remove();
+      bareNote(otherBox.parentNode, data.bare, load);
       if (srv.apache_active === false) {
         otherBox.parentNode.prepend(el("div", { id: "sites-server-note", class: "dm-note warn", style: "margin-bottom:14px" }, [
           icon("error", 15),

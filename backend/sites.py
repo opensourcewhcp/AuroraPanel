@@ -296,7 +296,12 @@ def list_sites() -> dict:
                 # Port 80 only redirects: what visitors get is the https site's file list, on both rows.
                 x["indexes"] = https["indexes"]
                 x["indexes_linked"] = https["indexes_linked"] = True
-    return {"supported": True, "sites": sites, "certbot": bool(shutil.which("certbot")), "server": _server_state()}
+    from . import catchall
+    try:
+        bare = catchall.status()
+    except OSError:
+        bare = {"supported": False}
+    return {"supported": True, "sites": sites, "certbot": bool(shutil.which("certbot")), "server": _server_state(), "bare": bare}
 
 
 def _builtin_https() -> dict | None:
@@ -606,7 +611,14 @@ def _apply(conf: Path, text: str, enabled: bool, mods: list[str]) -> dict:
     r = _run(["systemctl", "reload", "apache2"])
     if r.returncode != 0:
         _run(["systemctl", "restart", "apache2"])
+    _catchall()
     return {"ok": True}
+
+
+def _catchall() -> None:
+    """The bare address must not show one of the websites: see backend/catchall.py."""
+    from . import catchall
+    catchall.ensure_quietly()
 
 
 def _ensure_docroot(s: dict) -> None:
@@ -742,6 +754,7 @@ def _set_system_enabled(conf: Path, enabled: bool) -> dict:
     r = _run(["systemctl", "reload", "apache2"])
     if r.returncode != 0:
         _run(["systemctl", "restart", "apache2"])
+    _catchall()
     return {"ok": True}
 
 
@@ -1324,6 +1337,7 @@ def _remove_site_conf(conf: Path, name: str) -> dict:
                      Path("/var/lib/apache2/site/disabled_by_admin") / conf.stem):
         leftover.unlink(missing_ok=True)
     _run(["systemctl", "reload", "apache2"])
+    _catchall()
     try:
         from . import shadow
         shadow.drop(f"site:{name}")

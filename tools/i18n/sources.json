@@ -250,6 +250,12 @@
 " Open admin": [
 "frontend/js/app.js"
 ],
+" Over http it shows nothing (404).": [
+"frontend/js/app.js"
+],
+" Over https it shows nothing (404).": [
+"frontend/js/app.js"
+],
 " Proxy: off (DNS only).": [
 "frontend/js/app.js"
 ],
@@ -2321,6 +2327,9 @@
 ],
 "Apache's built-in https site (default-ssl.conf) is missing, so there's nothing to put a certificate on": [
 "backend/sites.py"
+],
+"Apache's built-in sites are switched off, and the bare IP address answers 404 over http and https. Your domains keep working as they are.": [
+"frontend/js/app.js"
 ],
 "App": [
 "frontend/js/app.js"
@@ -16011,6 +16020,12 @@
 "Show more": [
 "frontend/js/auromail.js"
 ],
+"Show nothing by IP": [
+"frontend/js/app.js"
+],
+"Show nothing on the bare IP address": [
+"frontend/js/app.js"
+],
 "Show only this visitor": [
 "frontend/js/extras.js"
 ],
@@ -17189,6 +17204,9 @@
 "The ban list works from the access log: a request on the list is answered first and its address is banned {0} right after. Install the firewall to refuse that request too.": [
 "frontend/js/extras.js"
 ],
+"The bare IP address now shows no website": [
+"frontend/js/app.js"
+],
 "The build you updated from is kept, and only that one, so copies never pile up on this server. Going back swaps the panel's own files; your admin account, settings, VPNs and sites stay as they are, and the build you leave takes its place.": [
 "frontend/js/app.js"
 ],
@@ -17753,6 +17771,9 @@
 ],
 "They're created with each new email account.": [
 "frontend/js/mail.js"
+],
+"Things opened by IP stop answering: local sites (the IP address followed by a folder name), and phpMyAdmin or webmail opened by IP. They still open under your domains. Switch a built-in site back on in the list below to undo this.": [
+"frontend/js/app.js"
 ],
 "Think of everything that sends mail as you@domain: this server, Google Workspace or Microsoft 365, a newsletter or shop system, your printer.": [
 "backend/dmarc.py"
@@ -19400,6 +19421,15 @@
 ],
 "Visit duration": [
 "frontend/js/extras.js"
+],
+"Visiting this server by its bare IP address over {0} shows Apache's built-in site, never one of your domains.": [
+"frontend/js/app.js"
+],
+"Visiting this server by its bare IP address over {0} shows one of your websites. The panel is putting that right, reload in a moment.": [
+"frontend/js/app.js"
+],
+"Visiting this server by its bare IP address shows no website (404). None of your domains can be opened by IP. To show a site there, turn on one of Apache's built-in sites below.": [
+"frontend/js/app.js"
 ],
 "Visitors": [
 "frontend/index.html",

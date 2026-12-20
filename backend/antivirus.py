@@ -254,10 +254,32 @@ def stop(scan_id: str) -> dict:
     return {"ok": True}
 
 
+# ClamAV's background updater (clamav-freshclam) keeps freshclam's log file locked, so a second freshclam started
+# next to it stops at once with "Failed to lock the log file" (exit 2). The update pauses the background updater,
+# runs, and starts it again whatever happened.
+UPDATE_SCRIPT = r"""
+svc=clamav-freshclam
+was=0
+if systemctl is-active --quiet "$svc"; then
+  was=1
+  echo "• Pausing the background updater while this update runs"
+  systemctl stop "$svc"
+fi
+freshclam
+rc=$?
+if [ "$was" = 1 ]; then
+  systemctl start "$svc" && echo "• The background updater is running again"
+fi
+if [ "$rc" = 1 ]; then echo "• The virus database was already up to date"; rc=0; fi
+[ "$rc" = 0 ] && echo "✔ Virus database is up to date"
+exit "$rc"
+"""
+
+
 def update_db() -> jobs.Job:
     if not (IS_LINUX and shutil.which("freshclam")):
         raise AntivirusError("freshclam is not installed")
-    return jobs.launch("freshclam (update virus DB)", ["freshclam"])
+    return jobs.launch("freshclam (update virus DB)", ["bash", "-c", UPDATE_SCRIPT])
 
 
 # ----------------------------------------------------------------------------- flagged files

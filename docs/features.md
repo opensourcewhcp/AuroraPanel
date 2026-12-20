@@ -16,7 +16,7 @@ MariaDB and PostgreSQL databases and users, wizards, phpMyAdmin link. Export a d
 
 ## Domains
 
-Apache virtual hosts (Force HTTPS, Let's Encrypt), folder sites at `http://<pi-ip>/<name>` (no domain needed), redirects, BIND zone editor, DNS setup for domains whose DNS lives elsewhere (the panel names the provider, lists the exact records to add, checks them at the domain's nameservers, and with a Cloudflare API token adds them itself), cPanel-style Dynamic DNS hosts (`home.example.com` follows a changing IP via a secret update URL or the DynDNS2 protocol most routers speak).
+Apache virtual hosts (Force HTTPS, Let's Encrypt), folder sites at `http://<pi-ip>/<name>` (no domain needed), redirects, a bare IP address that never shows one of your domains (it answers 404 unless you turn on a built-in site), BIND zone editor, DNS setup for domains whose DNS lives elsewhere (the panel names the provider, lists the exact records to add, checks them at the domain's nameservers, and with a Cloudflare API token adds them itself), cPanel-style Dynamic DNS hosts (`home.example.com` follows a changing IP via a secret update URL or the DynDNS2 protocol most routers speak).
 
 ## Email
 

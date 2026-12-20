@@ -65,6 +65,13 @@ def run() -> dict:
                     done[f"backup:{pid}"] = str(e)
         except Exception as e:
             done["backups"] = f"error: {e}"
+        if _every(s, "catchall", 300):
+            try:  # a site added or switched by hand: the bare address still must not show one of the websites
+                from . import catchall
+                if catchall.ensure():
+                    done["catchall"] = "updated"
+            except Exception as e:
+                done["catchall"] = f"error: {e}"
         if _every(s, "phpserve", 300):
             try:  # PHP installed a minute ago, or switched off by hand: Apache runs it or refuses it, never shows it
                 from . import phpserve
