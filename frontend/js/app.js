@@ -8774,7 +8774,7 @@
         body.append(noteBox("", "info", [`${domain} is a local name, so it needs no public DNS. Add it to the hosts file of the computers that should open it (Domains, Check DNS & WHOIS shows the line).`]));
         return;
       }
-      if (prov) body.append(noteBox("", "info", ["DNS for ", el("b", { text: zone }), " is run by ", el("b", { text: prov.name }), `. Add the records below there (${prov.panel}). `,
+      if (prov) body.append(noteBox("", "info", ["DNS for ", el("b", { text: zone }), el("span", { text: " is run by " }), el("b", { text: prov.name }), `. Add the records below there (${prov.panel}). `,
         "Records in this server's Zone Editor are not used for this domain."]));
       else if (d.here) body.append(noteBox("good", "shield", ["This server answers DNS for ", el("b", { text: zone }), ". Its records live in the Zone Editor. ",
         el("a", { href: "#", text: "Open the zone", onclick: (e) => { e.preventDefault(); closeModal(); openZone(zone); } })]));

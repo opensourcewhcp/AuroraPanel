@@ -391,6 +391,9 @@
 " is": [
 "frontend/js/extras.js"
 ],
+" is run by ": [
+"frontend/js/app.js"
+],
 " is run by {0}. Add the records below there.": [
 "frontend/js/app.js"
 ],
