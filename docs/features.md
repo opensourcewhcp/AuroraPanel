@@ -32,7 +32,7 @@ Visitors (every request, searchable, sortable, column picker, bot filter, live m
 
 ## Files
 
-File manager (upload, edit, zip, recycle bin), Images (thumbnails, resize, WebP), Directory Privacy (password-protected folders), Disk & Inodes usage, Web Disk (WebDAV), FTP accounts (locked to a folder; full / read-only / upload-only), Backups (folders, single databases, upload & import `.sql` dumps, categories, live progress bars, several restores at once) + Backup Wizard (files and databases, selective restore), **Scheduled Backups** (hourly to monthly, AES-256 encrypted, to another disk, S3/R2/Wasabi, Backblaze B2, SFTP, WebDAV or any rclone remote, with retention), **Move from cPanel** (import a full cPanel backup: sites, databases and mailboxes keeping their passwords, mail, forwarders, DNS zones), Git Version Control (clone, pull, deploy, deploy keys).
+File manager (upload, edit, zip, recycle bin, 1 to 4 windows with drag and drop between them, every drive as a tile, a clickable path line, a player for video, music and pictures, a PDF viewer, view / edit / preview of text and HTML files), Images (thumbnails, resize, WebP), Directory Privacy (password-protected folders), Disk & Inodes usage (every drive, sizes fill in as they are measured), **Disk Manager** (mount, unmount, eject, rename, scan and repair, format as ext4 / exFAT / FAT32 / NTFS / Btrfs / XFS, create, delete and grow partitions, erase a drive, mount at every start; the system disk is protected), Web Disk (WebDAV), FTP accounts (locked to a folder; full / read-only / upload-only), Backups (folders, single databases, upload & import `.sql` dumps, categories, live progress bars, several restores at once) + Backup Wizard (files and databases, selective restore), **Scheduled Backups** (hourly to monthly, AES-256 encrypted, to another disk, S3/R2/Wasabi, Backblaze B2, SFTP, WebDAV or any rclone remote, with retention), **Move from cPanel** (import a full cPanel backup: sites, databases and mailboxes keeping their passwords, mail, forwarders, DNS zones), Git Version Control (clone, pull, deploy, deploy keys).
 
 ## Cloud Apps
 
@@ -40,7 +40,7 @@ Manage **Amazon Web Services**, **Google Cloud** and **Microsoft Azure** from th
 
 ## Advanced
 
-Browser terminal, cron wizard, `.htaccess` tools, ClamAV virus scanner, DNS tracing.
+Browser terminal, cron wizard, `.htaccess` tools, ClamAV virus scanner (scans keep running in the background, every report is kept, infected files go to quarantine and can be put back or deleted), DNS tracing.
 
 ## Software
 

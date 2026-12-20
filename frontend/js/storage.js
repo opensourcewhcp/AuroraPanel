@@ -319,10 +319,17 @@ window.AuroraStorage = (ui) => {
       openModal(`Name of ${p.name}`, el("div", { class: "dsk-form" }, [field("Name", name, "Only the name changes, the files stay as they are.")]), [go]);
     }
     function askCheck(p) {
-      const look = el("button", { class: "btn btn-primary", text: "Check only", onclick: () => run(() => API.storageCheck(p.path, false), "", look) });
-      const fix = el("button", { class: "btn", text: "Check and repair", onclick: () => run(() => API.storageCheck(p.path, true), "", fix) });
-      openModal(`Check ${p.name}`, el("div", { class: "dsk-form" }, [
-        el("p", { class: "muted", text: "Looks the filesystem over for damage, for example after a power cut or a drive pulled out without ejecting. Checking only reads. Repairing fixes what it finds." })]), [fix, look]);
+      const pick = (ico, title, text, repair) => {
+        const b = el("button", { type: "button", class: "dsk-act", onclick: () => run(() => API.storageCheck(p.path, repair), "", b) }, [
+          el("span", { class: "dsk-act-ico" }, icon(ico, 18)), el("span", { class: "dsk-act-t" }, [el("b", { text: title }), el("span", { text })])]);
+        return b;
+      };
+      openModal(`Scan ${p.name}`, el("div", { class: "dsk-form" }, [
+        el("p", { class: "muted", text: "Use this when files are missing or unreadable, after a power cut, or when the drive was pulled out without ejecting. Your files are not erased. A big drive can take a while." }),
+        el("div", { class: "dsk-acts two" }, [
+          pick("search", "Scan only", "Read the drive and report problems. Nothing is changed.", false),
+          pick("firstaid", "Scan and repair", "Report problems and fix what can be fixed.", true)]),
+      ]), []);
     }
     function askGrow(d, p, gap) {
       const go = el("button", { class: "btn btn-primary", text: `Grow by ${fmtBytes(gap.size)}`, onclick: () => run(() => API.storageGrow(p.path), `${p.name} is bigger now`, go) });
@@ -367,23 +374,22 @@ window.AuroraStorage = (ui) => {
       ]), [go]);
     }
     // Everything you can do with one partition, each with a line that says what it does.
-    function manage(d, p) {
+    function actions(d, p) {
       const gap = d.free.find((g) => g.start - (p.start + p.size) >= 0 && g.start - (p.start + p.size) < 2097152);
       const mounted = p.mountpoints.length > 0;
       const locked = p.locked;
       const acts = [];
-      const add = (ico, title, text, fn, cls) => acts.push(el("button", { type: "button", class: `dsk-act ${cls || ""}`, onclick: fn }, [
-        el("span", { class: "dsk-act-ico" }, icon(ico, 18)), el("span", { class: "dsk-act-t" }, [el("b", { text: title }), el("span", { text })])]));
+      const add = (ico, title, text, fn, cls, off) => acts.push({ ico, title, text, fn, cls: cls || "", off: !!off });
       if (mounted) add("folder", "Browse files", `Open ${p.mountpoints[0]} in the File Manager.`, () => { closeModal(); navigate("files", { arg: p.mountpoints[0] }); });
       if (mounted) add("gauge", "See what fills it", "Open it in Disk Usage.", () => { closeModal(); navigate("disk", { arg: p.mountpoints[0] }); });
       if (!locked && !p.swap_on) {
         if (mounted) add("eject", "Unmount", "Disconnect it from its folder. The files stay on the drive.", () => run(() => API.storageUnmount(p.path), `${p.name} is unmounted`));
-        else if (p.fstype && p.fstype !== "swap") add("plug", "Mount", "Connect it to a folder so its files can be used.", () => askMount(p));
+        else if (p.fstype && p.fstype !== "swap") add("plug", "Mount", "Connect it to a folder so its files can be used.", () => askMount(p), "go");
         if (mounted && p.at_start !== "manual") add("clock", p.at_start ? "Stop mounting at start" : "Mount at every start",
           p.at_start ? "The server no longer mounts it by itself after a restart." : "The server mounts it by itself after every restart.",
           () => run(() => API.storageAtStart(p.path, !p.at_start), "Saved"));
         if (p.fstype) add("tag", "Change the name", "Give it a name that is easy to recognise.", () => askLabel(p));
-        if (p.fstype && p.fstype !== "swap") add("shield", "Check for errors", mounted ? "Unmount it first, then it can be checked." : "Look for damage and repair it.", () => askCheck(p));
+        if (p.fstype && p.fstype !== "swap") add("firstaid", "Scan and repair", mounted ? "Unmount it first, a drive in use can't be scanned." : "Scan the drive for damaged files and folders and fix them. Nothing is erased.", () => askCheck(p), "", mounted);
       }
       if (gap && p.number && locked !== "member" && locked !== "reserved" && !p.swap_on && (!p.fstype || p.growable))
         add("grow", "Grow", `Take over the ${fmtBytes(gap.size)} of free space behind it. Nothing is erased.`, () => askGrow(d, p, gap));
@@ -391,6 +397,17 @@ window.AuroraStorage = (ui) => {
         add("eraser", "Format", "Erase it and give it a new, empty filesystem.", () => askFormat(d, p), "danger");
         if (p.number) add("trash", "Delete", "Remove the partition and turn it into free space.", () => askDelete(p), "danger");
       }
+      return acts;
+    }
+    function manage(d, p) {
+      const mounted = p.mountpoints.length > 0;
+      const locked = p.locked;
+      const acts = actions(d, p).map((a) => {
+        const b = el("button", { type: "button", class: `dsk-act ${a.cls}`, onclick: a.fn }, [
+          el("span", { class: "dsk-act-ico" }, icon(a.ico, 18)), el("span", { class: "dsk-act-t" }, [el("b", { text: a.title }), el("span", { text: a.text })])]);
+        if (a.off) b.disabled = true;
+        return b;
+      });
       const facts = [["Device", p.path], ["Size", fmtBytes(p.size)], ["Filesystem", fsName(p.fstype) || "none"], ["Name", p.label || "none"],
         ["Mounted at", mounted ? p.mountpoints.join(", ") : p.swap_on ? "in use as swap" : "not mounted"], ["UUID", p.uuid || "none"]];
       openModal(`${p.name}${p.label ? ` · ${p.label}` : ""}`, el("div", { class: "dsk-manage" }, [
@@ -405,11 +422,14 @@ window.AuroraStorage = (ui) => {
     function partRow(d, p) {
       const mounted = p.mountpoints.length > 0;
       const pct = Math.round(p.percent || 0);
-      const quick = p.locked || p.swap_on ? null
-        : mounted ? btn("Browse", (e) => { e.stopPropagation(); navigate("files", { arg: p.mountpoints[0] }); }, "btn-ghost")
-        : p.fstype && p.fstype !== "swap" ? btn("Mount", (e) => { e.stopPropagation(); askMount(p); }, "btn-primary")
-        : !p.fstype && !RESERVED[p.parttype] ? btn("Format", (e) => { e.stopPropagation(); askFormat(d, p); }, "btn-ghost") : null;
-      return el("div", { class: "dsk-row", role: "button", tabindex: "0", title: "Click to manage",
+      const reserved = !p.fstype && RESERVED[p.parttype];
+      const quick = (reserved || !data.can_manage ? actions(d, p).filter((a) => a.ico === "folder" || a.ico === "gauge") : actions(d, p)).map((a) => {
+        const b = el("button", { type: "button", class: `dsk-ib ${a.cls}`, title: `${a.title}. ${a.text}`, "aria-label": a.title,
+          onclick: (e) => { e.stopPropagation(); a.fn(); }, onkeydown: (e) => e.stopPropagation() }, icon(a.ico, 16));
+        if (a.off) b.disabled = true;
+        return b;
+      });
+      return el("div", { class: "dsk-row", role: "button", tabindex: "0",
         onclick: () => manage(d, p), onkeydown: (e) => { if (e.key === "Enter") manage(d, p); } }, [
         el("span", { class: `dsk-dot t-${fsTone(p.fstype)}` }),
         el("span", { class: "dsk-c-name" }, [el("b", { text: p.label || (p.swap_on || p.fstype === "swap" ? "Swap" : p.parttype && !p.fstype ? p.parttype : p.name) }), el("code", { raw: true, text: p.path })]),
@@ -418,8 +438,8 @@ window.AuroraStorage = (ui) => {
         el("span", { class: "dsk-c-use" }, mounted
           ? [el("code", { class: "dsk-mp", raw: true, text: p.mountpoints[0] }), p.used != null ? el("span", { class: "dsk-use" }, [el("span", { class: `st-bar ${level(pct)}` }, el("span", { style: `width:${Math.max(2, pct)}%` })), el("span", { class: "muted", text: `${fmtBytes(p.free)} free` })]) : null]
           : el("span", { class: "muted", text: p.swap_on ? "in use as swap" : p.locked ? LOCK_TEXT[p.locked] : !p.fstype && RESERVED[p.parttype] ? RESERVED[p.parttype] : "not mounted" })),
-        el("span", { class: "dsk-c-act" }, [p.locked === "system" ? el("span", { class: "dsk-lock", title: LOCK_TEXT.system }, icon("lock", 14)) : null, quick,
-          el("span", { class: "dsk-more" }, icon("chevron", 14))]),
+        el("span", { class: "dsk-c-act" }, [p.locked === "system" ? el("span", { class: "dsk-lock", title: LOCK_TEXT.system }, icon("lock", 14)) : null, ...quick,
+          el("button", { type: "button", class: "dsk-ib", title: "Details", "aria-label": "Details", onclick: (e) => { e.stopPropagation(); manage(d, p); } }, icon("info", 16))].filter(Boolean)),
       ]);
     }
     function freeRow(d, g) {

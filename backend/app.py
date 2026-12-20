@@ -2086,9 +2086,65 @@ def api_av_status(user: str = auth.CurrentUser):
 @app.post("/api/antivirus/scan")
 def api_av_scan(body: ScanBody, user: str = auth.CurrentUser):
     try:
-        return {"job": antivirus.scan(body.path, body.recursive).id}
+        job = antivirus.scan(body.path, body.recursive)
+        meta = getattr(job, "meta", None)
+        return {"job": job.id, "scan": meta["scan"]} if isinstance(meta, dict) and meta.get("scan") else {"job": job.id}
     except antivirus.AntivirusError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+
+class AvFilesBody(BaseModel):
+    scan: str = ""
+    paths: list[str] = []
+    ids: list[str] = []
+
+
+def _av(fn, *args):
+    try:
+        return fn(*args)
+    except antivirus.AntivirusError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.get("/api/antivirus/scans")
+def api_av_scans(user: str = auth.CurrentUser):
+    """Every kept scan report, the one running now, and what sits in quarantine."""
+    return antivirus.history()
+
+
+@app.get("/api/antivirus/scans/{scan_id}")
+def api_av_report(scan_id: str, user: str = auth.CurrentUser):
+    return _av(antivirus.report, scan_id)
+
+
+@app.post("/api/antivirus/scans/{scan_id}/stop")
+def api_av_stop(scan_id: str, user: str = auth.CurrentUser):
+    return _av(antivirus.stop, scan_id)
+
+
+@app.post("/api/antivirus/scans/{scan_id}/remove")
+def api_av_remove(scan_id: str, user: str = auth.CurrentUser):
+    return _av(antivirus.remove_report, scan_id)
+
+
+@app.post("/api/antivirus/quarantine")
+def api_av_quarantine(body: AvFilesBody, user: str = auth.CurrentUser):
+    return _av(antivirus.quarantine, body.scan, body.paths)
+
+
+@app.post("/api/antivirus/delete")
+def api_av_delete(body: AvFilesBody, user: str = auth.CurrentUser):
+    return _av(antivirus.delete, body.scan, body.paths)
+
+
+@app.post("/api/antivirus/quarantine/restore")
+def api_av_restore(body: AvFilesBody, user: str = auth.CurrentUser):
+    return _av(antivirus.restore, body.ids)
+
+
+@app.post("/api/antivirus/quarantine/delete")
+def api_av_purge(body: AvFilesBody, user: str = auth.CurrentUser):
+    return _av(antivirus.purge, body.ids)
 
 
 @app.post("/api/antivirus/update")

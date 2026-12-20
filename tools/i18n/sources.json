@@ -826,6 +826,9 @@
 "1 day": [
 "frontend/js/app.js"
 ],
+"1 file": [
+"frontend/js/app.js"
+],
 "1 hour": [
 "frontend/js/app.js",
 "frontend/js/extras.js",
@@ -1240,6 +1243,12 @@
 ],
 "A rule that keeps stopping your own app can be switched off for all sites. Find the request under Attacks, open it and choose Allow this rule.": [
 "frontend/js/extras.js"
+],
+"A scan is already running. Wait for it to finish or stop it.": [
+"backend/antivirus.py"
+],
+"A scan runs on the server. You can close this page, it keeps going and its report is kept below.": [
+"frontend/js/app.js"
 ],
 "A service": [
 "frontend/js/app.js"
@@ -2032,6 +2041,9 @@
 ],
 "Another domain…": [
 "frontend/js/mail.js"
+],
+"Another file has taken its place, move that one away first": [
+"backend/antivirus.py"
 ],
 "Another network change is waiting for confirmation": [
 "backend/netmgr.py"
@@ -3021,9 +3033,6 @@
 "Bring back": [
 "frontend/js/ops.js"
 ],
-"Browse": [
-"frontend/js/storage.js"
-],
 "Browse the App Installer": [
 "frontend/js/app.js"
 ],
@@ -3468,9 +3477,6 @@
 "Check again": [
 "frontend/js/app.js"
 ],
-"Check and repair": [
-"frontend/js/storage.js"
-],
 "Check another domain or host": [
 "frontend/js/app.js"
 ],
@@ -3490,9 +3496,6 @@
 "Check one port in detail": [
 "frontend/js/app.js"
 ],
-"Check only": [
-"frontend/js/storage.js"
-],
 "Check port": [
 "frontend/js/app.js"
 ],
@@ -3510,9 +3513,6 @@
 ],
 "Check this port": [
 "frontend/js/app.js"
-],
-"Check {0}": [
-"frontend/js/storage.js"
 ],
 "Check {0} {1}": [
 "frontend/js/app.js"
@@ -3747,9 +3747,6 @@
 ],
 "Click to confirm": [
 "frontend/js/ops.js"
-],
-"Click to manage": [
-"frontend/js/storage.js"
 ],
 "Click to open, double-click to rename": [
 "frontend/js/app.js"
@@ -4228,6 +4225,9 @@
 "Core {0}": [
 "frontend/js/app.js"
 ],
+"Could not be read": [
+"frontend/js/app.js"
+],
 "Could not create the secret file (is it a symlink?)": [
 "backend/sshtwofa.py"
 ],
@@ -4386,9 +4386,6 @@
 ],
 "Counting again": [
 "frontend/js/ops.js"
-],
-"Counting files & starting scan…": [
-"frontend/js/app.js"
 ],
 "Counting the latest {0} attacks of this period.": [
 "frontend/js/extras.js"
@@ -4916,6 +4913,9 @@
 "Data in this span": [
 "frontend/js/extras.js"
 ],
+"Data scanned": [
+"frontend/js/app.js"
+],
 "Data sent": [
 "frontend/js/extras.js"
 ],
@@ -5070,6 +5070,12 @@
 "Delete folder site /{0}": [
 "frontend/js/app.js"
 ],
+"Delete for good": [
+"frontend/js/app.js"
+],
+"Delete for good?": [
+"frontend/js/app.js"
+],
 "Delete its email account{0} first to remove this domain.": [
 "frontend/js/app.js"
 ],
@@ -5094,7 +5100,13 @@
 "Delete the domain": [
 "frontend/js/app.js"
 ],
+"Delete the file": [
+"frontend/js/app.js"
+],
 "Delete the original images after converting?": [
+"frontend/js/app.js"
+],
+"Delete the report": [
 "frontend/js/app.js"
 ],
 "Delete the reverse proxy for {0}? The app it forwards to is not touched.": [
@@ -5106,8 +5118,17 @@
 "Delete the {0} email account(s) on {1} first": [
 "backend/mail.py"
 ],
+"Delete this file?": [
+"frontend/js/app.js"
+],
 "Delete this message for good?": [
 "frontend/js/auromail.js"
+],
+"Delete this report": [
+"frontend/js/app.js"
+],
+"Delete this report?": [
+"frontend/js/app.js"
 ],
 "Delete user \"{0}\"?{1}": [
 "frontend/js/app.js"
@@ -6688,6 +6709,15 @@
 "Files in the folder were kept.": [
 "backend/webaccess.py"
 ],
+"Files moved here are locked away where the web server and other programs can't reach them. Put one back if it was a false alarm, or delete it for good.": [
+"frontend/js/app.js"
+],
+"Files scanned": [
+"frontend/js/app.js"
+],
+"Files that could not be read ({0})": [
+"frontend/js/app.js"
+],
 "Files → File Manager": [
 "frontend/js/app.js"
 ],
@@ -7062,8 +7092,7 @@
 "frontend/js/app.js"
 ],
 "Format": [
-"frontend/js/app.js",
-"frontend/js/storage.js"
+"frontend/js/app.js"
 ],
 "Format as": [
 "frontend/js/storage.js"
@@ -8111,6 +8140,9 @@
 "frontend/index.html",
 "frontend/js/app.js"
 ],
+"Infected files": [
+"frontend/js/app.js"
+],
 "Info": [
 "frontend/js/ops.js"
 ],
@@ -8657,6 +8689,9 @@
 "Its card fills in as soon as it answers.": [
 "frontend/js/ops.js"
 ],
+"Its folder no longer exists": [
+"backend/antivirus.py"
+],
 "Its format is not one browsers understand. Download it and open it with a player on your computer.": [
 "frontend/js/app.js"
 ],
@@ -8836,6 +8871,9 @@
 ],
 "Knocks": [
 "frontend/js/extras.js"
+],
+"Known threats": [
+"frontend/js/app.js"
 ],
 "LAN": [
 "frontend/js/app.js"
@@ -9410,9 +9448,6 @@
 "frontend/js/app.js"
 ],
 "Looking…": [
-"frontend/js/storage.js"
-],
-"Looks the filesystem over for damage, for example after a power cut or a drive pulled out without ejecting. Checking only reads. Repairing fixes what it finds.": [
 "frontend/js/storage.js"
 ],
 "Lookup": [
@@ -10079,6 +10114,9 @@
 "Moved to Spam": [
 "frontend/js/auromail.js"
 ],
+"Moved to quarantine": [
+"frontend/js/app.js"
+],
 "Moved to recycle bin": [
 "frontend/js/app.js"
 ],
@@ -10721,6 +10759,9 @@
 "No index page: visitors see a file list or 403 Forbidden": [
 "frontend/js/app.js"
 ],
+"No infected files were found.": [
+"frontend/js/app.js"
+],
 "No installed app found there": [
 "backend/apps.py"
 ],
@@ -10903,6 +10944,9 @@
 ],
 "No saved copy of that version": [
 "backend/version.py"
+],
+"No scans yet. Pick a folder above and press Scan.": [
+"frontend/js/app.js"
 ],
 "No scheduled jobs yet.": [
 "frontend/js/app.js"
@@ -11189,6 +11233,9 @@
 "backend/ftp.py",
 "backend/webaccess.py"
 ],
+"Not a regular file, left alone": [
+"backend/antivirus.py"
+],
 "Not a valid name: {0}": [
 "backend/nginxsites.py"
 ],
@@ -11335,6 +11382,9 @@
 "Nothing here. Every message is under All.": [
 "frontend/js/auromail.js"
 ],
+"Nothing in quarantine.": [
+"frontend/js/app.js"
+],
 "Nothing in this account and region. Create one in the provider's console.": [
 "frontend/js/cloud.js"
 ],
@@ -11463,6 +11513,9 @@
 ],
 "Nothing to do yet: the server keeps retrying for up to 5 days. Mail Queue shows what's waiting.": [
 "frontend/js/mail.js"
+],
+"Nothing to do: these files were already dealt with": [
+"backend/antivirus.py"
 ],
 "Nothing to revert": [
 "backend/netmgr.py"
@@ -13335,7 +13388,13 @@
 "Put a service running on this machine (any port) on a domain over HTTPS. The panel builds an Apache reverse proxy, so the WAF, IP bans and AutoSSL all apply. It starts on a self-signed certificate: point the domain here, then switch it to Let's Encrypt under Domains for a browser-trusted one.": [
 "frontend/js/app.js"
 ],
+"Put back": [
+"frontend/js/app.js"
+],
 "Put folders under": [
+"frontend/js/app.js"
+],
+"Put it back where it was": [
 "frontend/js/app.js"
 ],
 "Put the cards and tool panels back the way they started": [
@@ -13369,6 +13428,9 @@
 "frontend/js/app.js"
 ],
 "Quarantine": [
+"frontend/js/app.js"
+],
+"Quarantine all {0}": [
 "frontend/js/app.js"
 ],
 "Queue": [
@@ -13500,6 +13562,12 @@
 "frontend/js/ops.js"
 ],
 "Read only, plus what another panel's Servers page sends: restart or start a service, install updates, update AuroraPanel, ban and unban addresses.": [
+"frontend/js/app.js"
+],
+"Read the drive and report problems. Nothing is changed.": [
+"frontend/js/storage.js"
+],
+"Read the report": [
 "frontend/js/app.js"
 ],
 "Read, write and answer the mail of every mailbox on this server. No mailbox password needed.": [
@@ -14098,6 +14166,9 @@
 "Report attackers": [
 "frontend/js/ops.js"
 ],
+"Report deleted": [
+"frontend/js/app.js"
+],
 "Report each banned address to its abuse desk": [
 "frontend/js/extras.js"
 ],
@@ -14106,6 +14177,9 @@
 ],
 "Report interval must be between 1 hour and 7 days": [
 "backend/dmarc.py"
+],
+"Report problems and fix what can be fixed.": [
+"frontend/js/storage.js"
 ],
 "Report to abuse desks": [
 "frontend/js/extras.js"
@@ -15008,6 +15082,9 @@
 "Scan": [
 "frontend/js/app.js"
 ],
+"Scan and repair": [
+"frontend/js/storage.js"
+],
 "Scan complete, clean": [
 "frontend/js/app.js"
 ],
@@ -15026,10 +15103,19 @@
 "Scan finished": [
 "frontend/js/ops.js"
 ],
+"Scan only": [
+"frontend/js/storage.js"
+],
 "Scan path must be absolute": [
 "backend/antivirus.py"
 ],
 "Scan progress": [
+"frontend/js/app.js"
+],
+"Scan report": [
+"frontend/js/app.js"
+],
+"Scan reports": [
 "frontend/js/app.js"
 ],
 "Scan this with Google Authenticator, Microsoft Authenticator, Authy or any TOTP app, then type the code it shows. From then on {0} needs that code together with the password when signing in over SSH. Logins with an SSH key are unchanged.": [
@@ -15038,15 +15124,19 @@
 "Scan with the WireGuard app (Android / iOS): + → Scan from QR code.": [
 "frontend/js/app.js"
 ],
+"Scan {0}": [
+"frontend/js/app.js",
+"frontend/js/storage.js"
+],
+"Scanned": [
+"frontend/js/app.js"
+],
 "Scanning for networks…": [
 "frontend/js/app.js"
 ],
 "Scanning…": [
 "frontend/js/app.js",
 "frontend/js/ops.js"
-],
-"Scans run in the background, watch progress below.": [
-"frontend/js/app.js"
 ],
 "Scans your files and uploads for malware.": [
 "backend/requires.py"
@@ -15336,6 +15426,9 @@
 ],
 "Send to name@": [
 "frontend/js/mail.js"
+],
+"Send to quarantine": [
+"frontend/js/app.js"
 ],
 "Send visitors from HTTP to HTTPS": [
 "frontend/js/nginx.js"
@@ -15893,6 +15986,9 @@
 "Skip files over (MB)": [
 "frontend/js/ops.js"
 ],
+"Skipped": [
+"frontend/js/app.js"
+],
 "Slack": [
 "frontend/js/ops.js"
 ],
@@ -16080,6 +16176,7 @@
 "frontend/js/storage.js"
 ],
 "Started": [
+"frontend/js/app.js",
 "frontend/js/ops.js"
 ],
 "Starting": [
@@ -16183,6 +16280,9 @@
 ],
 "Stopping": [
 "frontend/js/ops.js"
+],
+"Stopping the scan…": [
+"frontend/js/app.js"
 ],
 "Stops serving <b>{0}</b>. You choose whether to back up and delete the files in <code>{1}</code>.": [
 "frontend/js/app.js"
@@ -16586,6 +16686,9 @@
 "That file is not a PEM certificate": [
 "backend/sslcerts.py"
 ],
+"That file is not in quarantine any more": [
+"backend/antivirus.py"
+],
 "That file isn't editable here": [
 "backend/appconfig.py"
 ],
@@ -16678,11 +16781,17 @@
 "That record can't be installed here": [
 "backend/mail.py"
 ],
+"That report is no longer kept": [
+"backend/antivirus.py"
+],
 "That role does not match the assigned group; clear the group first": [
 "backend/panelusers.py"
 ],
 "That rule no longer exists": [
 "backend/firewall.py"
+],
+"That scan is not running": [
+"backend/antivirus.py"
 ],
 "That server didn't accept the token": [
 "backend/servers.py"
@@ -16962,6 +17071,9 @@
 "The file is gone from the site, restore any version to bring it back": [
 "frontend/js/ops.js"
 ],
+"The file is no longer there": [
+"backend/antivirus.py"
+],
 "The file list is still {0}: something else in Apache's config decides it for {1}": [
 "backend/sites.py"
 ],
@@ -17107,6 +17219,9 @@
 "The panel never contacts the internet on its own, it only asks aurora51.com for the latest version or the change log when you click one of these buttons.": [
 "frontend/js/app.js"
 ],
+"The panel restarted while this scan was running, so it stopped early. Start it again to scan the rest.": [
+"frontend/js/app.js"
+],
 "The panel restarts with hardened TLS, reloading…": [
 "frontend/js/ops.js"
 ],
@@ -17173,6 +17288,9 @@
 "The provider's web console": [
 "frontend/js/cloud.js"
 ],
+"The quarantined copy is missing": [
+"backend/antivirus.py"
+],
 "The queue is empty": [
 "frontend/js/mail.js"
 ],
@@ -17193,6 +17311,9 @@
 ],
 "The report failed": [
 "frontend/js/ops.js"
+],
+"The report of {0} from {1} is removed from the list. No file on the server is touched.": [
+"frontend/js/app.js"
 ],
 "The report works without them. With them it matches a full outside scan.": [
 "frontend/js/ops.js"
@@ -17573,6 +17694,9 @@
 "This runs inside Apache — restart Apache instead": [
 "backend/sysapps.py"
 ],
+"This scan is still running, stop it first": [
+"backend/antivirus.py"
+],
 "This server": [
 "backend/servers.py",
 "frontend/js/cloud.js",
@@ -17803,6 +17927,7 @@
 "backend/instaban.py"
 ],
 "Took": [
+"frontend/js/app.js",
 "frontend/js/mail.js"
 ],
 "Tool": [
@@ -18763,6 +18888,9 @@
 "Use this name": [
 "frontend/js/mail.js"
 ],
+"Use this when files are missing or unreadable, after a power cut, or when the drive was pulled out without ejecting. Your files are not erased. A big drive can take a while.": [
+"frontend/js/storage.js"
+],
 "Use your": [
 "frontend/js/app.js"
 ],
@@ -19090,6 +19218,9 @@
 ],
 "WOFF2 font": [
 "frontend/js/app.js"
+],
+"Wait for the scan to finish first": [
+"backend/antivirus.py"
 ],
 "Waiting for an answer": [
 "frontend/js/auromail.js"
@@ -20323,7 +20454,6 @@
 "backend/users.py"
 ],
 "clean": [
-"frontend/js/app.js",
 "frontend/js/mail.js"
 ],
 "click a bar to see only those": [
@@ -20419,6 +20549,9 @@
 ],
 "daily · drag to zoom": [
 "frontend/js/extras.js"
+],
+"danger": [
+"frontend/js/app.js"
 ],
 "dark": [
 "frontend/js/app.js"
@@ -20532,7 +20665,6 @@
 "frontend/js/app.js"
 ],
 "done": [
-"frontend/js/app.js",
 "frontend/js/ops.js"
 ],
 "donut": [
@@ -20793,6 +20925,9 @@
 ],
 "firewall not installed": [
 "frontend/js/extras.js"
+],
+"firstaid": [
+"frontend/js/storage.js"
 ],
 "fixes": [
 "frontend/js/ops.js"
@@ -22009,14 +22144,12 @@
 "scanned": [
 "frontend/js/mail.js"
 ],
-"scanning": [
-"frontend/js/app.js"
-],
 "script, style, code, pre, textarea, [data-raw], [contenteditable], .xterm": [
 "frontend/js/app.js"
 ],
 "search": [
-"frontend/js/app.js"
+"frontend/js/app.js",
+"frontend/js/storage.js"
 ],
 "security": [
 "frontend/js/ops.js"
@@ -22133,6 +22266,9 @@
 "start": [
 "frontend/js/app.js",
 "frontend/js/ops.js"
+],
+"started {0}": [
+"frontend/js/app.js"
 ],
 "starts {0}": [
 "frontend/js/mail.js"
@@ -22300,6 +22436,9 @@
 "frontend/js/app.js",
 "frontend/js/extras.js"
 ],
+"trash": [
+"frontend/js/app.js"
+],
 "trusted": [
 "frontend/js/app.js",
 "frontend/js/extras.js",
@@ -22331,6 +22470,9 @@
 ],
 "under": [
 "frontend/js/mail.js"
+],
+"undo": [
+"frontend/js/app.js"
 ],
 "unformatted": [
 "frontend/js/storage.js"
@@ -22802,7 +22944,13 @@
 "{0} failed:\n{1}": [
 "backend/apps.py"
 ],
+"{0} files": [
+"frontend/js/app.js"
+],
 "{0} files scanned": [
+"frontend/js/app.js"
+],
+"{0} files · {1}": [
 "frontend/js/app.js"
 ],
 "{0} file{1} copied": [
@@ -22882,6 +23030,9 @@
 "frontend/js/app.js"
 ],
 "{0} infected": [
+"frontend/js/app.js"
+],
+"{0} infected so far": [
 "frontend/js/app.js"
 ],
 "{0} inodes below": [
@@ -22975,6 +23126,9 @@
 "{0} is back": [
 "frontend/js/ops.js"
 ],
+"{0} is deleted for good and can't be recovered. To keep a way back, send it to quarantine instead.": [
+"frontend/js/app.js"
+],
 "{0} is formatted as one volume without partitions. Erase it to split it up.": [
 "backend/storage.py"
 ],
@@ -23063,6 +23217,9 @@
 "frontend/js/auromail.js"
 ],
 "{0} is ready as soon as it's unpacked.": [
+"frontend/js/app.js"
+],
+"{0} is removed from quarantine and can't be recovered.": [
 "frontend/js/app.js"
 ],
 "{0} is required": [
@@ -23355,6 +23512,9 @@
 "frontend/js/storage.js"
 ],
 "{0} that should stay private can be reached from the internet": [
+"frontend/js/app.js"
+],
+"{0} to deal with": [
 "frontend/js/app.js"
 ],
 "{0} to update": [
@@ -23746,9 +23906,6 @@
 ],
 "⚙ system": [
 "frontend/js/ops.js"
-],
-"⚠ Infected files ({0})": [
-"frontend/js/app.js"
 ],
 "⚠ Throttled (": [
 "frontend/js/app.js"

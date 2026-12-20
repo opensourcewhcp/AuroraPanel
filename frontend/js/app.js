@@ -264,6 +264,8 @@
     sdcard: '<path d="M7 3h8l4 4v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><line x1="9" y1="7" x2="9" y2="10"/><line x1="12" y1="7" x2="12" y2="10"/>',
     chip: '<rect x="3" y="8" width="18" height="8" rx="2"/><line x1="7" y1="12" x2="7.01" y2="12"/><path d="M11 12h6"/>',
     eject: '<path d="M12 5l7 9H5z"/><line x1="5" y1="19" x2="19" y2="19"/>',
+    undo: '<polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/>',
+    firstaid: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><line x1="12" y1="10.5" x2="12" y2="16.5"/><line x1="9" y1="13.5" x2="15" y2="13.5"/>',
     trash: '<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/>',
     eraser: '<path d="M20 20H9l-5-5a2 2 0 0 1 0-3l8-8a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-8 8"/><line x1="8" y1="11" x2="14" y2="17"/>',
     grow: '<line x1="4" y1="6" x2="4" y2="18"/><path d="M4 12h16"/><path d="M15 7l5 5-5 5"/>',
@@ -5518,112 +5520,204 @@
   // ---- Virus Scanner (with progress bar) ----
   function viewVirus(root) {
     const body = el("div", {});
-    const scanUi = el("div", { id: "scan-ui" });
+    const live = el("div", { class: "av-live" });
+    const lists = el("div", { class: "av-lists" });
     const jp = jobPanel(root); // used for "Update virus DB" job
-    root.append(body, scanUi);
-    let scanTimer = null;
-    const stopScan = () => { if (scanTimer) { clearInterval(scanTimer); scanTimer = null; } };
-    (state.cleanups = state.cleanups || []).push(stopScan);
+    root.append(body, live, lists);
+    let timer = null, alive = true, watching = null;
+    const stopPoll = () => { if (timer) { clearInterval(timer); timer = null; } };
+    (state.cleanups = state.cleanups || []).push(() => { alive = false; stopPoll(); });
+
+    const clear = (n) => { n.replaceChildren(); return n; };
+    const num = (n) => (n || 0).toLocaleString();
+    const when = (t) => (t ? new Date(t * 1000).toLocaleString() : "");
+    const took = (s) => {
+      const secs = Math.max(0, Math.round((s.finished || Date.now() / 1000) - s.started));
+      return secs < 60 ? `${secs} s` : secs < 3600 ? `${Math.floor(secs / 60)} min ${secs % 60} s` : `${Math.floor(secs / 3600)} h ${Math.floor((secs % 3600) / 60)} min`;
+    };
+    const statePill = (s) => {
+      const map = { running: ["scanning", "warn"], clean: ["clean", "good"], failed: ["failed", "bad"], stopped: ["stopped", "warn"], interrupted: ["interrupted", "warn"] };
+      if (s.status === "infected") return el("span", { class: "pill bad", text: `${num(s.infected)} infected` });
+      const [text, cls] = map[s.status] || [s.status, ""];
+      return el("span", { class: `pill ${cls}`, text });
+    };
+    const ib = (ico, title, fn, cls) => el("button", { type: "button", class: `dsk-ib ${cls || ""}`, title, "aria-label": title, onclick: (e) => { e.stopPropagation(); fn(); } }, icon(ico, 16));
+    const told = (r, good) => {
+      if (r.failed && r.failed.length) toast(`${r.failed[0].path}: ${r.failed[0].why}`, "bad");
+      else toast(good, "good");
+    };
 
     const load = async () => {
       await guardedLoad(async () => {
         const st = await API.avStatus();
-        body.innerHTML = "";
+        clear(body);
         if (!st.available) {
           body.append(el("div", { class: "card" }, [
             el("h3", { text: "ClamAV not installed" }),
             el("p", { class: "muted", text: "Install the 'clamav' package (Packages section, or apt install clamav) to enable on-demand virus scanning." }),
           ]));
-          return;
+        } else {
+          body.append(el("div", { class: "card" }, [
+            el("h3", { text: "On-demand scan (ClamAV)" }),
+            el("div", { class: "toolbar" }, [
+              el("input", { id: "av-path", type: "text", placeholder: `${sysHome()}  (absolute path to scan)`, style: "flex:1;min-width:240px", onkeydown: (e) => { if (e.key === "Enter") scan(); } }),
+              el("button", { class: "btn btn-sm btn-primary", text: "Scan", onclick: scan }),
+              el("button", { class: "btn btn-sm", text: "Update virus DB", onclick: update }),
+            ]),
+            el("div", { class: "av-quick" }, [["Home", sysHome()], ["Main site", "/var/www/html"], ["All sites", "/var/www"], ["Mail", "/var/mail"], ["Temp", "/tmp"], ["Whole system", "/"]].map(([l, p]) =>
+              el("button", { class: "btn btn-sm btn-ghost", title: p, onclick: () => { $("#av-path").value = p; } }, [icon("folder", 12), ` ${l}`]))),
+            el("p", { class: "muted", style: "font-size:12px;margin:8px 0 0", text: "A scan runs on the server. You can close this page, it keeps going and its report is kept below." }),
+          ]));
+          // every website's folder as a quick pick too
+          API.sites().then((s) => { const q = $(".av-quick", body); if (!q) return; for (const x of (s.sites || []).filter((x) => !x.system && x.docroot)) q.append(el("button", { class: "btn btn-sm btn-ghost", title: x.docroot, onclick: () => { $("#av-path").value = x.docroot; } }, [icon("globe", 12), ` ${x.server_name}`])); }).catch(() => {});
         }
-        body.append(el("div", { class: "card" }, [
-          el("h3", { text: "On-demand scan (ClamAV)" }),
-          el("div", { class: "toolbar" }, [
-            el("input", { id: "av-path", type: "text", placeholder: `${sysHome()}  (absolute path to scan)`, style: "flex:1;min-width:240px" }),
-            el("button", { class: "btn btn-sm btn-primary", text: "Scan", onclick: scan }),
-            el("button", { class: "btn btn-sm", text: "Update virus DB", onclick: update }),
-          ]),
-          el("div", { class: "av-quick" }, [["Home", sysHome()], ["Main site", "/var/www/html"], ["All sites", "/var/www"], ["Mail", "/var/mail"], ["Temp", "/tmp"], ["Whole system", "/"]].map(([l, p]) =>
-            el("button", { class: "btn btn-sm btn-ghost", title: p, onclick: () => { $("#av-path").value = p; } }, [icon("folder", 12), ` ${l}`]))),
-          el("p", { class: "muted", style: "font-size:12px;margin:8px 0 0", text: "Scans run in the background, watch progress below." }),
-        ]));
-        // every website's folder as a quick pick too
-        API.sites().then((s) => { const q = $(".av-quick", body); if (!q) return; for (const x of (s.sites || []).filter((x) => !x.system && x.docroot)) q.append(el("button", { class: "btn btn-sm btn-ghost", title: x.docroot, onclick: () => { $("#av-path").value = x.docroot; } }, [icon("globe", 12), ` ${x.server_name}`])); }).catch(() => {});
+        await refresh();
       });
     };
 
-    function renderScan(job) {
-      const total = (job.meta && job.meta.total_files) || 0;
-      const lines = (job.output || "").split("\n");
-      // Per-file lines look like "<path>: OK" or "<path>: <sig> FOUND".
-      const scanned = lines.filter((l) => /: OK\s*$/.test(l) || /FOUND\s*$/.test(l)).length;
-      const infected = lines.filter((l) => /FOUND\s*$/.test(l));
-      const lastFile = [...lines].reverse().find((l) => /: OK\s*$/.test(l) || /FOUND\s*$/.test(l)) || "";
-      const running = job.status === "running";
-      const known = total > 0;
-      const pct = known ? Math.min(100, Math.round((scanned / total) * 100)) : (running ? 0 : 100);
+    // The reports, the quarantine and, when a scan is running, its progress (asked again every second or so).
+    async function refresh() {
+      let h;
+      try { h = await API.avScans(); } catch (e) { stopPoll(); toast(e.message, "bad"); return; }
+      if (!alive) return;
+      const run = h.scans.find((s) => s.id === h.running);
+      drawLive(run);
+      if (run) {
+        watching = run.id;
+        if (!timer) timer = setInterval(refresh, 1500);
+      } else {
+        stopPoll();
+        if (watching) {
+          const s = h.scans.find((x) => x.id === watching);
+          watching = null;
+          if (s) toast(s.status === "infected" ? `Scan complete, ${s.infected} infected` : s.status === "clean" ? "Scan complete, clean" : `Scan ${s.status}`, s.status === "clean" ? "good" : "bad");
+          if (s && s.status === "infected") openReport(s.id);
+        }
+      }
+      drawLists(h);
+    }
 
-      // Pull the clamscan summary block (after "SCAN SUMMARY") once finished.
-      let summary = "";
-      const sumIdx = lines.findIndex((l) => /SCAN SUMMARY/.test(l));
-      if (sumIdx >= 0) summary = lines.slice(sumIdx).join("\n");
-
-      scanUi.innerHTML = "";
-      const meterCls = infected.length ? "bad" : "";
-      const meter = el("div", { class: `meter big ${meterCls} ${known ? "" : (running ? "indeterminate" : "")}` },
-        el("span", { style: known ? `width:${pct}%` : "" }));
-      const statusPill = running
-        ? el("span", { class: "pill warn", text: "scanning" })
-        : el("span", { class: `pill ${job.status === "done" && !infected.length ? "good" : "bad"}`,
-            text: job.status === "done" ? (infected.length ? `${infected.length} infected` : "clean") : "failed" });
-
-      const card = el("div", { class: "card" }, [
-        el("div", { style: "display:flex;justify-content:space-between;align-items:center" }, [
-          el("h3", { text: "Scan progress", style: "margin:0" }), statusPill,
+    function drawLive(s) {
+      clear(live);
+      if (!s) return;
+      const done = (s.scanned || 0) + (s.skipped || 0);
+      const known = s.total > 0;
+      const pct = known ? Math.min(100, Math.round((done / s.total) * 100)) : 0;
+      live.append(el("div", { class: "card" }, [
+        el("div", { class: "av-head" }, [
+          el("h3", { text: "Scan progress", style: "margin:0" }),
+          el("span", { class: "av-head-r" }, [statePill(s), el("button", { class: "btn btn-sm", onclick: async () => { try { await API.avStop(s.id); toast("Stopping the scan…", "good"); } catch (e) { toast(e.message, "bad"); } } }, [icon("square", 12), " ", el("span", { text: "Stop" })])]),
         ]),
-        meter,
+        el("div", { class: `meter big ${s.infected ? "bad" : ""} ${known ? "" : "indeterminate"}` }, el("span", { style: known ? `width:${pct}%` : "" })),
         el("div", { class: "scan-stat" }, [
-          el("span", { class: "muted", text: known ? `${scanned.toLocaleString()} / ${total.toLocaleString()} files` : `${scanned.toLocaleString()} files scanned` }),
-          el("span", { text: known ? `${pct}%` : (running ? "…" : "done") }),
+          el("span", { class: "muted", text: known ? `${num(done)} / ${num(s.total)} files` : `${num(done)} files scanned` }),
+          el("span", { text: known ? `${pct}%` : "…" }),
         ]),
-        running && lastFile ? el("div", { class: "scan-current", text: lastFile.replace(/: OK\s*$/, "").replace(/: .*FOUND\s*$/, "") }) : null,
-      ]);
-      scanUi.append(card);
+        el("div", { class: "av-live-meta muted" }, [el("code", { raw: true, text: s.path }), el("span", { text: `started ${when(s.started)}` }), s.infected ? el("b", { class: "av-bad", text: `${num(s.infected)} infected so far` }) : null].filter(Boolean)),
+        s.current ? el("div", { class: "scan-current", raw: true, text: s.current }) : null,
+      ].filter(Boolean)));
+    }
 
-      if (infected.length) {
-        scanUi.append(el("div", { class: "card", style: "margin-top:14px" }, [
-          el("h3", { text: `⚠ Infected files (${infected.length})` }),
-          el("div", {}, infected.map((l) => el("div", { class: "infected-line", text: l }))),
-        ]));
-      }
-      if (summary && !running) {
-        scanUi.append(el("div", { class: "card", style: "margin-top:14px" }, [
-          el("h3", { text: "Summary" }), el("pre", { class: "log", text: summary }),
-        ]));
-      }
+    function drawLists(h) {
+      clear(lists);
+      const past = h.scans.filter((s) => s.id !== h.running);
+      lists.append(el("div", { class: "card" }, [
+        el("h3", { text: "Scan reports" }),
+        past.length ? el("div", { class: "av-rows" }, past.map((s) => el("div", { class: "av-row", role: "button", tabindex: "0", title: "Read the report", onclick: () => openReport(s.id), onkeydown: (e) => { if (e.key === "Enter") openReport(s.id); } }, [
+          statePill(s),
+          el("span", { class: "av-c-main" }, [el("code", { raw: true, text: s.path }), el("small", { class: "muted", text: when(s.started) })]),
+          el("span", { class: "av-c-num muted", text: `${num(s.scanned)} files · ${took(s)}` }),
+          el("span", { class: "av-c-act" }, [
+            s.open ? el("span", { class: "pill bad", text: `${num(s.open)} to deal with` }) : null,
+            ib("eye", "Read the report", () => openReport(s.id)),
+            ib("trash", "Delete this report", () => askRemove(s), "danger"),
+          ].filter(Boolean)),
+        ]))) : el("p", { class: "muted", text: "No scans yet. Pick a folder above and press Scan." }),
+      ]));
+      const q = h.quarantine || [];
+      lists.append(el("div", { class: "card" }, [
+        el("div", { class: "av-head" }, [el("h3", { text: "Quarantine", style: "margin:0" }), q.length ? el("span", { class: "pill warn", text: q.length === 1 ? "1 file" : `${num(q.length)} files` }) : null].filter(Boolean)),
+        el("p", { class: "muted av-note", text: "Files moved here are locked away where the web server and other programs can't reach them. Put one back if it was a false alarm, or delete it for good." }),
+        q.length ? el("div", { class: "av-rows" }, q.map((e) => el("div", { class: "av-row plain" }, [
+          el("span", { class: "dsk-ib-still" }, icon("lock", 15)),
+          el("span", { class: "av-c-main" }, [el("code", { raw: true, text: e.path }), el("small", { class: "av-bad", raw: true, text: e.signature })]),
+          el("span", { class: "av-c-num muted", text: `${fmtBytes(e.size)} · ${when(e.time)}` }),
+          el("span", { class: "av-c-act" }, [
+            ib("undo", "Put it back where it was", async () => { try { told(await API.avRestore([e.id]), "Put back"); } catch (x) { toast(x.message, "bad"); } refresh(); }),
+            ib("trash", "Delete for good", () => askPurge(e, null), "danger"),
+          ]),
+        ]))) : el("p", { class: "muted", text: "Nothing in quarantine." }),
+      ]));
+    }
+
+    // ---- one report ----
+    async function openReport(id) {
+      let r;
+      try { r = await API.avReport(id); } catch (e) { toast(e.message, "bad"); return; }
+      const again = () => { openReport(id); refresh(); };
+      const act = async (fn, good) => { try { told(await fn(), good); } catch (e) { toast(e.message, "bad"); } again(); };
+      const sum = r.summary || {};
+      const facts = [["Scanned", r.path], ["Result", r.status === "infected" ? `${num(r.infected)} infected` : r.status], ["Started", when(r.started)], ["Took", took(r)],
+        ["Files scanned", num(r.scanned)], ["Skipped", num(r.skipped)], ["Could not be read", num(r.errors)],
+        sum.data_scanned ? ["Data scanned", sum.data_scanned] : null, sum.known_viruses ? ["Known threats", num(+sum.known_viruses)] : null, sum.engine ? ["ClamAV", sum.engine] : null].filter(Boolean);
+      const STATE = { found: ["still in place", "bad"], restored: ["put back", "warn"], quarantined: ["in quarantine", "warn"], deleted: ["deleted", "good"] };
+      const open = r.found.filter((f) => f.state === "found" || f.state === "restored");
+      const row = (f) => {
+        const [text, cls] = STATE[f.state] || [f.state, ""];
+        const acts = f.state === "quarantined"
+          ? [ib("undo", "Put it back where it was", () => act(() => API.avRestore([f.qid]), "Put back")), ib("trash", "Delete for good", () => askPurge({ id: f.qid, path: f.path }, id), "danger")]
+          : f.state === "deleted" ? []
+          : [ib("lock", "Send to quarantine", () => act(() => API.avQuarantine(id, [f.path]), "Moved to quarantine"), "go"), ib("trash", "Delete the file", () => askDelete(id, f), "danger")];
+        return el("div", { class: "av-row plain" }, [
+          el("span", { class: `pill ${cls}`, text }),
+          el("span", { class: "av-c-main" }, [el("code", { raw: true, text: f.path }), el("small", { class: "av-bad", raw: true, text: f.signature })]),
+          el("span", { class: "av-c-act" }, acts),
+        ]);
+      };
+      openModal("Scan report", el("div", { class: "av-report" }, [
+        el("div", { class: "dsk-facts" }, facts.map(([k, v]) => el("div", {}, [el("span", { text: k }), el("b", { raw: true, text: String(v) })]))),
+        r.status === "interrupted" ? el("p", { class: "muted", text: "The panel restarted while this scan was running, so it stopped early. Start it again to scan the rest." }) : null,
+        r.found.length ? el("div", { class: "av-head" }, [el("h3", { text: "Infected files", style: "margin:0" }),
+          open.length > 1 ? el("button", { class: "btn btn-sm btn-primary", onclick: () => act(() => API.avQuarantine(id, open.map((f) => f.path)), "Moved to quarantine") }, [icon("lock", 13), " ", el("span", { text: `Quarantine all ${open.length}` })]) : null].filter(Boolean)) : null,
+        r.found.length ? el("div", { class: "av-rows" }, r.found.map(row))
+          : r.status === "clean" ? el("div", { class: "av-clean" }, [icon("check", 18), el("span", { text: "No infected files were found." })]) : null,
+        r.notes.length ? el("details", { class: "jp-details" }, [el("summary", { text: `Files that could not be read (${r.notes.length})` }), el("pre", { class: "log", raw: true, text: r.notes.join("\n") })]) : null,
+      ].filter(Boolean)), []);
+      const m = document.querySelector("#modal .modal");
+      if (m) m.classList.add("modal-av");
+    }
+
+    // ---- questions asked in the page ----
+    function ask(title, text, label, fn) {
+      const go = el("button", { class: "btn btn-danger", text: label, onclick: async () => { go.disabled = true; await fn(); } });
+      openModal(title, el("p", { raw: true, text }), [go]);
+    }
+    function askDelete(id, f) {
+      ask("Delete this file?", `${f.path} is deleted for good and can't be recovered. To keep a way back, send it to quarantine instead.`, "Delete the file", async () => {
+        try { told(await API.avDelete(id, [f.path]), "Deleted"); } catch (e) { toast(e.message, "bad"); }
+        openReport(id); refresh();
+      });
+    }
+    function askPurge(e, reportId) {
+      ask("Delete for good?", `${e.path} is removed from quarantine and can't be recovered.`, "Delete for good", async () => {
+        try { told(await API.avPurge([e.id]), "Deleted"); } catch (x) { toast(x.message, "bad"); }
+        if (reportId) openReport(reportId); else closeModal();
+        refresh();
+      });
+    }
+    function askRemove(s) {
+      ask("Delete this report?", `The report of ${s.path} from ${when(s.started)} is removed from the list. No file on the server is touched.`, "Delete the report", async () => {
+        try { await API.avRemove(s.id); toast("Report deleted", "good"); } catch (e) { toast(e.message, "bad"); }
+        closeModal(); refresh();
+      });
     }
 
     async function scan() {
       const path = $("#av-path").value.trim();
       if (!path) { toast("Path required", "bad"); return; }
-      stopScan();
-      scanUi.innerHTML = '<div class="card"><div class="loading">Counting files & starting scan…</div></div>';
-      let jobId;
-      try { const r = await API.avScan(path, true); jobId = r.job; }
-      catch (e) { scanUi.innerHTML = ""; toast(e.message, "bad"); return; }
-      const tick = async () => {
-        try {
-          const job = await API.job(jobId);
-          renderScan(job);
-          if (job.status !== "running") {
-            stopScan();
-            const inf = (job.output || "").split("\n").filter((l) => /FOUND\s*$/.test(l)).length;
-            toast(inf ? `Scan complete, ${inf} infected` : "Scan complete, clean", inf ? "bad" : "good");
-          }
-        } catch (e) { stopScan(); toast(e.message, "bad"); }
-      };
-      await tick();
-      scanTimer = setInterval(tick, 1000);
+      try { const r = await API.avScan(path, true); watching = r.scan || null; }
+      catch (e) { toast(e.message, "bad"); return; }
+      refresh();
     }
     async function update() {
       try { const r = await API.avUpdate(); jp.run(r.job, "Updating virus DB"); } catch (e) { toast(e.message, "bad"); }

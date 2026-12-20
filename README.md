@@ -5,7 +5,7 @@ Websites, email, VPN, backups, security and monitoring, all from one browser tab
 Free, open source, MIT licensed.</p>
 
 <p align="center">
-  <a href="https://github.com/opensourcewhcp/AuroraPanel/releases"><img alt="Version 1.2.22" src="https://img.shields.io/badge/version-1.2.22-ff7a1a"></a>
+  <a href="https://github.com/opensourcewhcp/AuroraPanel/releases"><img alt="Version 1.2.23" src="https://img.shields.io/badge/version-1.2.23-ff7a1a"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-green"></a>
   <img alt="Python 3.15" src="https://img.shields.io/badge/python-3.15-blue">
   <img alt="Runs on Raspberry Pi" src="https://img.shields.io/badge/runs%20on-Raspberry%20Pi-c51a4a">
@@ -25,7 +25,20 @@ Debian, Ubuntu or Fedora server, laid out like cPanel. It runs comfortably on a 
 
 **[Website](https://aurora51.com)** · **[Documentation](docs/README.md)** · **[All features](docs/features.md)** · **[Forum thread](https://forums.raspberrypi.com/viewtopic.php?p=2388892)**
 
-## New feature: AuroMail
+## New feature: Disk Manager
+
+See every drive in the server and how it is divided, then mount, eject, rename, scan and repair, format,
+split into partitions, grow or erase a drive, each from its own icon. The system disk and drives in use
+are protected, and anything that erases asks for the drive's name first. Drives also show as tiles in
+the File Manager, Disk Usage and Backups.
+
+The File Manager now opens in 1, 2, 3 or 4 windows with drag and drop between them, plays video, music
+and pictures, shows PDF files, and lets you view, edit or preview text and HTML files.
+
+The Virus Scanner keeps scanning when you close the page, keeps a report of every scan, and can send
+an infected file to quarantine, put it back or delete it.
+
+## AuroMail
 
 Read, write and answer the mail of your server's own mailboxes right inside the panel. The Inbox shows
 each person with the conversation next to it, or every email as a plain list, with Drafts, Sent, Spam
@@ -101,6 +114,90 @@ You can also manage **Amazon Web Services, Google Cloud and Microsoft Azure** fr
 | **Advanced** | Browser terminal, cron wizard, virus scanner |
 
 The [full feature list](docs/features.md) goes into detail.
+
+## Aurora Dashboard: DayLight Mode
+
+The panel comes in a dark and a light look. Switch with the sun and moon button at the top right.
+
+<p align="center">
+  <img alt="The dashboard in daylight mode: processor, temperature, memory, disks, services, firewall, cron jobs, network and a terminal on one page" src="docs/screenshots/light-dashboard.jpg" width="900">
+  <br><em>Dashboard: the whole server at a glance, with shortcuts on every card.</em>
+</p>
+
+<p align="center">
+  <img alt="Services: every systemd service with its state and Stop, Restart and Status buttons" src="docs/screenshots/light-services.jpg" width="900">
+  <br><em>Services: what is running, failed, finished or stopped, with one click to stop or restart.</em>
+</p>
+
+<p align="center">
+  <img alt="VPN Overview: WireGuard, OpenVPN and IPsec / IKEv2 side by side with port, clients and subnet" src="docs/screenshots/light-vpn.jpg" width="900">
+  <br><em>VPN: run WireGuard, OpenVPN and IPsec / IKEv2 side by side, each with its own clients.</em>
+</p>
+
+<p align="center">
+  <img alt="Manage Databases: create a database and a user, and a list of databases with size, tables and users" src="docs/screenshots/light-databases.jpg" width="900">
+  <br><em>Databases: create MariaDB and PostgreSQL databases and users, and open phpMyAdmin.</em>
+</p>
+
+<p align="center">
+  <img alt="AuroMail: the mailbox with Inbox, Drafts, Sent, Spam and Trash and the conversations with each person" src="docs/screenshots/light-auromail.jpg" width="900">
+  <br><em>AuroMail: read and answer the server's mail inside the panel.</em>
+</p>
+
+<p align="center">
+  <img alt="Global Security: every security tool as a card with its current state" src="docs/screenshots/light-security.jpg" width="900">
+  <br><em>Global Security: every protection in one place, with what is on and what to turn on next.</em>
+</p>
+
+<p align="center">
+  <img alt="Visitors: requests, data sent, unique visitors, bots and errors, top visitors and pages, and the latest requests" src="docs/screenshots/light-visitors.jpg" width="900">
+  <br><em>Visitors: who came to your sites, what they asked for, and which requests failed.</em>
+</p>
+
+<p align="center">
+  <img alt="File Manager with four windows open, drives as tiles above them" src="docs/screenshots/light-file-manager-4.jpg" width="900">
+  <br><em>File Manager: up to four windows, drives as tiles, drag and drop between them.</em>
+</p>
+
+<p align="center">
+  <img alt="File Manager with three windows: an SD card on the left, scanned documents on the right and a website folder across the bottom, with six drives as tiles" src="docs/screenshots/light-file-manager-3.jpg" width="900">
+  <br><em>File Manager: three windows, two on top and one below, with every mounted drive one click away.</em>
+</p>
+
+<p align="center">
+  <img alt="File Manager with two windows side by side: a website folder on the left and scanned documents on the right" src="docs/screenshots/light-file-manager-2.jpg" width="900">
+  <br><em>File Manager: two windows side by side to move files from one folder to another.</em>
+</p>
+
+<p align="center">
+  <img alt="Disk Manager: the system disk, an SD card and two USB hard disks, each with its partitions and action icons" src="docs/screenshots/light-disk-manager.jpg" width="900">
+  <br><em>Disk Manager: every drive and how it is divided, with mount, eject, rename, scan, format and delete one click away.</em>
+</p>
+
+<p align="center">
+  <img alt="Disk Manager details of a partition: device, size, filesystem, name, where it is mounted, and what can be done with it" src="docs/screenshots/light-disk-manager-details.jpg" width="900">
+  <br><em>Disk Manager: the details of one partition. The system disk is protected.</em>
+</p>
+
+<p align="center">
+  <img alt="Disk Usage: every drive as a tile and the folders of the chosen drive sorted by size" src="docs/screenshots/light-disk-usage.jpg" width="900">
+  <br><em>Disk Usage: pick a drive and see which folders fill it.</em>
+</p>
+
+<p align="center">
+  <img alt="Terminal: a shell on the server inside the browser" src="docs/screenshots/light-terminal.jpg" width="900">
+  <br><em>Terminal: a real shell on the server, in the browser.</em>
+</p>
+
+<p align="center">
+  <img alt="App Installer: web apps by category, each with Install and Details" src="docs/screenshots/light-app-installer.jpg" width="900">
+  <br><em>App Installer: 40+ web apps by category, installed with one click.</em>
+</p>
+
+<p align="center">
+  <img alt="System Applications: web servers, databases and extras as cards with Install, Start, Stop and Restart" src="docs/screenshots/light-system-apps.jpg" width="900">
+  <br><em>System Applications: install and run web servers, databases and other server software.</em>
+</p>
 
 ## Screenshots
 
