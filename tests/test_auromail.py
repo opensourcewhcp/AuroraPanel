@@ -247,6 +247,27 @@ def test_send_keeps_a_copy_and_marks_the_original_answered(box, monkeypatch):
     assert "answér" in A.get_message(ADDR, "sent", copy.name.split(":2,")[0])["text"]
 
 
+def test_a_report_the_panel_sent_is_kept_in_sent(box, monkeypatch, tmp_path):
+    from backend import abuse
+    monkeypatch.setattr(abuse, "CONF", tmp_path / "abuse.json")
+    monkeypatch.setattr(mail, "installed", lambda: True)
+    monkeypatch.setattr(mail, "configured", lambda: True)
+    monkeypatch.setattr(mail, "hostname", lambda: "mail.example.com")
+    monkeypatch.setattr(mail, "_public_ip", lambda: "203.0.113.9")
+    monkeypatch.setattr(abuse, "lookup", lambda ip: {"contacts": ["abuse@isp.example"], "network": "ISP", "country": "", "suggestions": []})
+    monkeypatch.setattr(abuse, "evidence", lambda ip, days=7: [{"ts": 1000, "source": "web firewall", "kind": "attack", "detail": "GET /.env"}])
+    monkeypatch.setattr(abuse, "_body", lambda *a: "Evidence follows")
+    monkeypatch.setattr(abuse.subprocess, "run", lambda argv, **kw: type("R", (), {"returncode": 0, "stderr": b""})())
+    (tmp_path / "abuse.json").write_text('{"from": "%s", "reported": {}}' % ADDR)
+    r = abuse.report("8.8.8.8")
+    assert r["to"] == ["abuse@isp.example"] and r["from"] == ADDR
+    copy = next((box / ".Sent" / "cur").iterdir())
+    assert copy.name.endswith(":2,S")
+    m = A.get_message(ADDR, "sent", copy.name.split(":2,")[0])
+    assert "Abuse report: 8.8.8.8" in m["subject"] and "Evidence follows" in m["text"]
+    assert A.keep_sent("nobody@example.com", b"x") is False  # not a mailbox here: nothing is written anywhere
+
+
 def test_send_refuses_bad_input_and_header_injection(box, monkeypatch):
     monkeypatch.setattr(A.subprocess, "run", lambda *a, **k: pytest.fail("nothing may be sent"))
     for to in ("", "not-an-address", "a@b.example\nBcc: victim@x.example", "-oQ/tmp@x.example\r\nX: y"):

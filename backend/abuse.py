@@ -254,6 +254,8 @@ def report(ip: str, sender: str = "", to: str = "", note: str = "", force: bool 
                        capture_output=True, timeout=60)
     if r.returncode != 0:
         raise AbuseError(r.stderr.decode(errors="replace").strip()[-300:] or "sendmail failed")
+    from . import auromail
+    auromail.keep_sent(frm, msg.as_bytes())  # so the report shows in the sender's Sent folder
     c["reported"][ip] = {"ts": int(time.time()), "to": rcpts, "from": frm, "events": len(ev)}
     _save(c)
     return {"ok": True, "to": rcpts, "from": frm, "events": len(ev)}

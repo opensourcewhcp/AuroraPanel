@@ -615,6 +615,21 @@ def _store(md: Path, folder: str, data: bytes, flags: str) -> str:
     return base
 
 
+def keep_sent(address: str, data: bytes) -> bool:
+    """Keep a copy of a message the panel itself sent from this mailbox (an abuse report) in its Sent folder,
+    so the owner sees in AuroMail what went out in their name. Best effort: the message has already left."""
+    try:
+        a = mail._addr(address)
+        if a not in (mail.load().get("accounts") or {}):
+            return False
+        _store(mail._home(a) / "Maildir", "sent", data, "S")
+    except (mail.MailError, OSError) as quiet_exc:
+        problems.quiet(quiet_exc)
+        return False
+    _recalc(a)
+    return True
+
+
 def _drop_draft(md: Path, draft_id: str | None) -> None:
     if draft_id and _ID.match(draft_id):
         for e in _targets(md, "drafts", [draft_id]):
