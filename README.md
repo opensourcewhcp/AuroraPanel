@@ -115,9 +115,28 @@ You can also manage **Amazon Web Services, Google Cloud and Microsoft Azure** fr
 
 The [full feature list](docs/features.md) goes into detail.
 
+## New: Themes
+
+**Same server, same Monday? Change the scenery.**
+
+Your server does the same job every day. It does not have to look the same doing it. Pick a theme in Preferences, Account Preferences, and the whole panel changes its mood in one click. Nothing to install, nothing to reload, and every tool stays where your hands expect it.
+
+<table>
+  <tr>
+    <td width="50%"><img alt="The dashboard in the Twilight theme: deep night-sky blue with indigo and teal light" src="docs/screenshots/theme-twilight.jpg"><br><b>Twilight, for the night shift.</b> Night-sky indigo in the colours of the logo, with a cool white side for the morning after.</td>
+    <td width="50%"><img alt="The dashboard in the Moki theme: espresso brown over roasted coffee beans with cream text and pale gold" src="docs/screenshots/theme-moki.jpg"><br><b>Moki, for the coffee break.</b> Espresso dark over roasted beans, cream ink and a little gold. The only theme that pairs with a cappuccino.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img alt="The dashboard in the Mona theme: clear glass cards over a mountain in snow, black text" src="docs/screenshots/theme-mona.jpg"><br><b>Mona, for a clear head.</b> Black ink on clear glass, straight over a mountain in snow.</td>
+    <td width="50%"><img alt="The dashboard in the Mona Matte theme: frosted white glass over a softly blurred snowy mountain" src="docs/screenshots/theme-mona-matte.jpg"><br><b>Mona Matte, for quiet focus.</b> The same mountain behind frosted white glass, made for long days of real work.</td>
+  </tr>
+</table>
+
+Still fond of the original? Ember and Daylight are right where you left them. The sun and moon button at the top right flips any theme between its light and dark side.
+
 ## Aurora Dashboard: DayLight Mode
 
-The panel comes in a dark and a light look. Switch with the sun and moon button at the top right.
+Daylight is the bright side of the original Ember theme. Switch with the sun and moon button at the top right.
 
 <p align="center">
   <img alt="The dashboard in daylight mode: processor, temperature, memory, disks, services, firewall, cron jobs, network and a terminal on one page" src="docs/screenshots/light-dashboard.jpg" width="900">
