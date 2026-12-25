@@ -3014,6 +3014,9 @@
 "BigQuery's bq tool isn't installed (it comes with the Google Cloud CLI)": [
 "backend/cloudapps.py"
 ],
+"Black ink on frosted white glass over a mountain in snow. Colour only where it means something.": [
+"frontend/js/app.js"
+],
 "Blank = made for you": [
 "frontend/js/auromail.js"
 ],
@@ -3082,6 +3085,9 @@
 "frontend/js/mail.js"
 ],
 "Branch": [
+"frontend/js/app.js"
+],
+"Bright and clean, for a sunny room.": [
 "frontend/js/app.js"
 ],
 "Bring a whole cPanel account over: websites, databases, mailboxes with their mail and passwords, forwarders and DNS zones. Nothing that already exists here is overwritten.": [
@@ -3698,6 +3704,9 @@
 ],
 "Choose columns": [
 "frontend/js/extras.js"
+],
+"Choose how the panel looks in this browser. A theme with a light and a dark side switches between them here or with the button at the top right.": [
+"frontend/js/app.js"
 ],
 "Choose security or all": [
 "backend/updates.py"
@@ -6343,6 +6352,9 @@
 "frontend/js/extras.js"
 ],
 "Español": [
+"frontend/js/app.js"
+],
+"Espresso dark over roasted beans, with cream ink and pale gold.": [
 "frontend/js/app.js"
 ],
 "Ethernet": [
@@ -10633,6 +10645,9 @@
 ],
 "Nginx wouldn't reload, nothing changed: {0}": [
 "backend/nginxsites.py"
+],
+"Night-sky ink with a trace of northern lights, in the colours of the logo.": [
+"frontend/js/app.js"
 ],
 "Nightly security updates are on": [
 "frontend/js/app.js"
@@ -17580,6 +17595,12 @@
 "The reverse DNS of {0} is “{1}”; it should be {2} (set it at your hosting provider), and {3} must point back to {4}.": [
 "backend/mail.py"
 ],
+"The same black ink with nothing in the way: clear panes straight over the mountain.": [
+"frontend/js/app.js"
+],
+"The same calm indigo on cool white paper, for daytime.": [
+"frontend/js/app.js"
+],
 "The same for subdomains, if different.": [
 "frontend/js/app.js"
 ],
@@ -17726,6 +17747,9 @@
 ],
 "Their subject": [
 "frontend/js/mail.js"
+],
+"Theme": [
+"frontend/js/app.js"
 ],
 "Then": [
 "frontend/js/mail.js"
@@ -18053,6 +18077,9 @@
 ],
 "This system has no supported package manager.": [
 "frontend/js/ops.js"
+],
+"This theme has one look": [
+"frontend/js/app.js"
 ],
 "This user logs in with a certificate only — change the login type to use a password": [
 "backend/openvpn.py"
@@ -19532,6 +19559,9 @@
 "Waking": [
 "frontend/js/app.js"
 ],
+"Warm near-black with orange light. The look AuroraPanel started with.": [
+"frontend/js/app.js"
+],
 "Warning": [
 "frontend/js/ops.js"
 ],
@@ -20854,9 +20884,6 @@
 "danger": [
 "frontend/js/app.js"
 ],
-"dark": [
-"frontend/js/app.js"
-],
 "dashboard": [
 "frontend/js/extras.js"
 ],
@@ -21571,9 +21598,6 @@
 ],
 "leave empty to keep": [
 "frontend/js/mail.js"
-],
-"light": [
-"frontend/js/app.js"
 ],
 "lighttpd rejected that change, it was undone:\n{0}": [
 "backend/appconfig.py"
@@ -23493,6 +23517,9 @@
 ],
 "{0} is not mounted": [
 "backend/storage.py"
+],
+"{0} is on": [
+"frontend/js/app.js"
 ],
 "{0} is on port 80": [
 "frontend/js/app.js"

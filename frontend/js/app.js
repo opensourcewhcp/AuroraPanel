@@ -252,6 +252,7 @@
     t_account: '<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="10" r="3.2"/><path d="M6.3 18.6a6.6 6.6 0 0 1 11.4 0"/>',
     t_contact: '<rect x="2" y="4" width="20" height="16" rx="2.5"/><circle cx="8" cy="11" r="2.6"/><path d="M4.4 17a3.6 3.6 0 0 1 7.2 0"/><path d="M14.5 9h5M14.5 13h5"/>',
     t_lang: '<path d="M3 5h10M8 3v2M5.5 5c.6 3.2 2.7 6 6.5 8"/><path d="M10.6 5c-.6 3.2-2.8 6-7.1 8"/><path d="m12 21.5 4.5-10 4.5 10M13.5 18.2h6"/>',
+    t_theme: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.9 2-2 0-.5-.2-1-.5-1.4-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.2A3.8 3.8 0 0 0 21 10.6C21 6.4 17 3 12 3z"/><circle cx="7.5" cy="11.5" r="1.1"/><circle cx="10" cy="7.5" r="1.1"/><circle cx="14.5" cy="7.2" r="1.1"/>',
     t_usergear: '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 10.6-6"/><circle cx="18" cy="17" r="2.3"/><path d="M18 12.8v1.6M18 19.6v1.6M13.8 17h1.6M20.6 17h1.6M15 14l1.1 1.1M19.9 18.9 21 20M15 20l1.1-1.1M19.9 15.1 21 14"/>',
     metrics: '<path d="M3 21h18"/><rect x="4.5" y="15" width="3" height="6" rx="1"/><rect x="10.5" y="12" width="3" height="9" rx="1"/><rect x="16.5" y="13.5" width="3" height="7.5" rx="1"/><polyline points="4 10 9 6 13 8.5 20 3"/><polyline points="16 3 20 3 20 7"/>',
     chart: '<path d="M3 3v18h18"/><polyline points="7 15 11 10 14 13 20 6"/>',
@@ -316,6 +317,11 @@
     search: '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/>',
     moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+    aurora: '<path d="M3 8c3-3 5 3 8 0s5-3 10 0"/><path d="M5 8v7M9.5 8.6v9M14 7.4v8M18.5 6.6v10"/><path d="M3 21h18"/>',
+    sunrise: '<path d="M12 3v3M4.6 9.6l1.8 1.8M19.4 9.6l-1.8 1.8M2 17h3M19 17h3"/><path d="M7 17a5 5 0 0 1 10 0"/><path d="M3 21h18"/>',
+    mountain: '<path d="m2.5 20 6.5-11 4 6.2 2.2-3.2L21.5 20z"/><path d="m7.4 11.8 1.6 1.5 1.7-1.3"/>',
+    cup: '<path d="M5 9h11v5.5a5.5 5.5 0 0 1-11 0z"/><path d="M16 10.5h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M4 21h13"/><path d="M8 3c-.8 1 .8 2 0 3M12 3c-.8 1 .8 2 0 3"/>',
+    palette: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.9 2-2 0-.5-.2-1-.5-1.4-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.2A3.8 3.8 0 0 0 21 10.6C21 6.4 17 3 12 3z"/><circle cx="7.5" cy="11.5" r="1.1"/><circle cx="10" cy="7.5" r="1.1"/><circle cx="14.5" cy="7.2" r="1.1"/>',
     menu: '<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>',
     chevron: '<polyline points="9 6 15 12 9 18"/>',
     dot: '<circle cx="12" cy="12" r="3"/>',
@@ -735,11 +741,62 @@
   // ======================================================================
   //  Theme toggle
   // ======================================================================
+  // key, name, what it looks like, the icon of the header button, the browser bar colour.
+  // A look is a mode and, for some, a skin. The mode is the data-theme attribute ("dark" means none) and picks
+  // the base rules in style.css; the skin is the data-skin attribute and recolours that mode. So Borealis has
+  // a dark and a light version from one set of rules, on top of the dark base and the Daylight overrides.
+  // glass is the data-glass attribute: how see-through a skin's panes are (Mona is Mona Matte with clear panes).
+  const THEMES = [
+    { key: "dark", name: "Ember", text: "Warm near-black with orange light. The look AuroraPanel started with.", icon: "moon", bar: "#0b1220" },
+    { key: "light", name: "Daylight", text: "Bright and clean, for a sunny room.", icon: "sun", bar: "#f3f4f6" },
+    { key: "borealis", name: "Twilight", mode: "dark", skin: "borealis", text: "Night-sky ink with a trace of northern lights, in the colours of the logo.", icon: "aurora", bar: "#080b13" },
+    { key: "borealis-light", name: "Twilight Light", mode: "light", skin: "borealis", text: "The same calm indigo on cool white paper, for daytime.", icon: "sunrise", bar: "#f3f5fa" },
+    { key: "mona-clear", name: "Mona", mode: "light", skin: "mona", glass: "clear", text: "The same black ink with nothing in the way: clear panes straight over the mountain.", icon: "mountain", bar: "#e8e9eb" },
+    { key: "mona", name: "Mona Matte", mode: "light", skin: "mona", text: "Black ink on frosted white glass over a mountain in snow. Colour only where it means something.", icon: "mountain", bar: "#e8e9eb" },
+    { key: "maki", name: "Moki", text: "Espresso dark over roasted beans, with cream ink and pale gold.", icon: "cup", bar: "#17100d" },
+  ];
+  const themeOf = (key) => THEMES.find((t) => t.key === key) || THEMES[0];
+  // Looks that belong together. A theme with a dark and a light side is one choice on the Theme page, and the
+  // header button flips between its two sides; a theme with one look has nothing to flip.
+  const THEME_FAMILIES = [
+    { key: "ember", name: "Ember & Daylight", dark: "dark", light: "light" },
+    { key: "twilight", name: "Twilight", dark: "borealis", light: "borealis-light" },
+    { key: "mona", name: "Mona", dark: "mona", light: "mona-clear" },
+    { key: "maki", name: "Moki", only: "maki" },
+  ];
+  const familyOf = (key) => THEME_FAMILIES.find((f) => f.dark === key || f.light === key || f.only === key) || THEME_FAMILIES[0];
+  // "light" when the look is the light side of its theme, otherwise "dark" (a single look counts as dark).
+  const sideOf = (key) => (familyOf(key).light === key ? "light" : "dark");
+  // The other look of the same theme, or null when the theme has only one.
+  const otherSide = (key) => { const f = familyOf(key); return f.only ? null : (f.light === key ? f.dark : f.light); };
+  let themeKey = "dark";
+  let redrawThemes = null;   // set by themeCard() while its cards are on the page
+  function currentTheme() { return themeKey; }
   function applyTheme(theme) {
-    if (theme === "light") document.documentElement.setAttribute("data-theme", "light");
-    else document.documentElement.removeAttribute("data-theme");
+    const t = themeOf(theme), root = document.documentElement, mode = t.mode || t.key;
+    themeKey = t.key;
+    if (mode === "dark") root.removeAttribute("data-theme");
+    else root.setAttribute("data-theme", mode);
+    if (t.skin) root.setAttribute("data-skin", t.skin);
+    else root.removeAttribute("data-skin");
+    if (t.glass) root.setAttribute("data-glass", t.glass);
+    else root.removeAttribute("data-glass");
+    const bar = document.querySelector('meta[name="theme-color"]');
+    if (bar) bar.setAttribute("content", t.bar);
+    // The header button shows the side one click away: a sun while on the dark side, a moon on the light one.
+    const other = otherSide(t.key);
     const btn = $("#theme-btn");
-    if (btn) { btn.textContent = ""; btn.appendChild(icon(theme === "light" ? "moon" : "sun", 17)); }
+    if (btn) {
+      btn.textContent = "";
+      btn.appendChild(icon(other ? (sideOf(t.key) === "dark" ? "sun" : "moon") : t.icon, 17));
+      btn.title = other ? `Switch to ${themeOf(other).name}` : "This theme has one look";
+      btn.classList.toggle("is-off", !other);
+      btn.setAttribute("aria-disabled", String(!other));
+    }
+  }
+  function saveTheme(theme) {
+    applyTheme(theme);
+    try { localStorage.setItem("aurora-theme", themeOf(theme).key); } catch (e) {}
   }
   function initTheme() {
     let t = "dark";
@@ -747,10 +804,10 @@
     applyTheme(t);
     const btn = $("#theme-btn");
     if (btn) btn.addEventListener("click", () => {
-      const cur = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
-      const next = cur === "light" ? "dark" : "light";
-      applyTheme(next);
-      try { localStorage.setItem("aurora-theme", next); } catch (e) {}
+      const other = otherSide(currentTheme());
+      if (!other) return;
+      saveTheme(other);
+      if (redrawThemes) redrawThemes();
     });
   }
 
@@ -10511,7 +10568,7 @@
         } catch (e) { toast(e.message, "bad"); }
         rename.disabled = false;
       } });
-      const theme = el("select", { id: "ac-theme" }, ["dark", "light"].map((t) => el("option", { value: t, text: t, ...(p.default_theme === t ? { selected: "selected" } : {}) })));
+      const theme = el("select", { id: "ac-theme" }, THEMES.map((t) => el("option", { value: t.key, text: t.name, ...(p.default_theme === t.key ? { selected: "selected" } : {}) })));
       body.append(el("div", { class: "ps-grid" }, [
         el("div", { class: "card" }, [
           el("h3", { text: "Account name" }),
@@ -10524,10 +10581,11 @@
           el("p", { class: "muted", style: "margin:0 0 12px", text: "The look a browser gets the first time it opens this panel. The moon button in the header switches it for this browser only." }),
           el("div", { style: "display:flex;gap:10px;max-width:440px;align-items:center" }, [theme,
             el("button", { class: "btn btn-primary", text: "Save", onclick: async () => {
-              try { await API.prefsSet({ default_theme: theme.value }); applyTheme(theme.value); try { localStorage.setItem("aurora-theme", theme.value); } catch (e) {} toast("Saved", "good"); }
+              try { await API.prefsSet({ default_theme: theme.value }); saveTheme(theme.value); if (redrawThemes) redrawThemes(); toast("Saved", "good"); }
               catch (e) { toast(e.message, "bad"); } } })]),
         ]),
       ]));
+      body.append(themeCard());
     })();
   }
 
@@ -10881,6 +10939,53 @@
         grid,
       ]));
     })();
+  }
+
+  // ---- Preferences: Theme (a card inside Account Preferences) ----
+  // One card per theme. A theme with two sides shows both as small pictures of the panel (the .th-shot-<key>
+  // rules in style.css) and a switch to pick one; the card itself keeps the side you are on. Everything
+  // changes this browser at once; nothing is sent to the server.
+  function themeCard() {
+    const grid = el("div", { class: "th-grid" });
+    const shot = (key) => el("span", { class: `th-shot th-shot-${key}`, "aria-hidden": "true" }, [
+      el("span", { class: "th-rail" }, [el("i"), el("i"), el("i"), el("i")]),
+      el("span", { class: "th-page" }, [
+        el("span", { class: "th-title" }),
+        el("span", { class: "th-row" }, [el("i", { class: "th-a" }), el("i"), el("i")]),
+        el("span", { class: "th-row th-row-2" }, [el("i"), el("i", { class: "th-b" })]),
+      ]),
+    ]);
+    const sync = () => { const sel = document.getElementById("ac-theme"); if (sel) sel.value = currentTheme(); };   // the Default theme box follows the pick
+    const pick = (key) => { if (key === currentTheme()) return; saveTheme(key); draw(); sync(); toast(`${themeOf(key).name} is on`, "good"); };
+    const draw = () => {
+      const cur = currentTheme(), side = sideOf(cur);
+      grid.innerHTML = "";
+      THEME_FAMILIES.forEach((f) => {
+        const looks = f.only ? [f.only] : [f.light, f.dark];
+        const on = looks.includes(cur);
+        // a click on the card takes this theme on the side you are already on
+        const target = on ? cur : (f.only || f[side]);
+        const seg = f.only ? null : el("span", { class: "th-seg", role: "group" }, looks.map((k) => el("button", { type: "button", class: k === cur ? "on" : "", "aria-pressed": String(k === cur),
+          onclick: (e) => { e.stopPropagation(); pick(k); } }, [el("span", { class: "ic" }, icon(k === f.light ? "sun" : "moon", 14)), el("span", { raw: true, text: themeOf(k).name })])));
+        grid.append(el("div", { class: `th-card ${on ? "active" : ""}`, role: "button", tabindex: "0", "aria-pressed": String(on),
+          onclick: () => pick(target), onkeydown: (e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pick(target); } } }, [
+          el("span", { class: "th-shots" }, looks.map(shot)),
+          el("span", { class: "th-info" }, [
+            el("span", { class: "th-name" }, [el("span", { class: "ic" }, icon(themeOf(f.only || f.dark).icon, 16)), el("b", { raw: true, text: f.name }),
+              ...[on ? el("span", { class: "pill good", text: "Active" }) : null].filter(Boolean)]),
+            el("span", { class: "muted", text: themeOf(target).text }),
+            ...[seg].filter(Boolean),
+          ]),
+        ]));
+      });
+    };
+    draw();
+    redrawThemes = () => { if (grid.isConnected) { draw(); sync(); } else redrawThemes = null; };
+    return el("div", { class: "card th-wrap" }, [
+      el("h3", { text: "Theme" }),
+      el("p", { class: "muted", style: "margin:0 0 16px", text: "Choose how the panel looks in this browser. A theme with a light and a dark side switches between them here or with the button at the top right." }),
+      grid,
+    ]);
   }
 
   // ======================================================================
