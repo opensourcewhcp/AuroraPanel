@@ -8,7 +8,7 @@ window.AuroraNginx = (ui) => {
     const editing = !!site;
     const s = site || { mode: "php", https: "none", max_body_mb: 64, aliases: [] };
     const name = el("input", { type: "text", value: s.server_name || "", placeholder: "blog.example.com", disabled: editing });
-    const aliases = el("input", { type: "text", value: (s.aliases || []).join(" "), placeholder: "www.blog.example.com" });
+    const aliases = el("input", { type: "text", value: (s.aliases || []).join(" "), placeholder: "www.blog.example.com", autocomplete: "off" });
     const mode = el("select", {}, Object.entries(MODE).map(([v, t]) => el("option", { value: v, text: t })));
     mode.value = s.mode;
     const docroot = el("input", { type: "text", value: s.docroot || "", placeholder: "Leave empty for /var/www/<name>" });
@@ -25,8 +25,34 @@ window.AuroraNginx = (ui) => {
     mode.onchange = sync;
     sync();
     const notice = el("div");
+    // A new website is a domain of its own, or a folder at http://<this server>/<name> that needs no domain.
+    let local = false;
+    const lname = el("input", { type: "text", placeholder: "mysite", autocomplete: "off" });
+    const kind = el("div", { class: "cw-seg cw-seg-sm", style: "margin-bottom:14px" });
+    const domBox = el("div"), locBox = el("div", { hidden: true }, [
+      field("Name", lname),
+      el("p", { class: "muted", style: "font-size:13px", text: `A website at http://${location.hostname}/<name>/, with no domain needed. Its files live in ${"/var/www/html"}/<name>.` })]);
+    const setKind = (v) => {
+      local = v; domBox.hidden = v; locBox.hidden = !v;
+      [...kind.children].forEach((b, i) => b.classList.toggle("active", (i === 1) === v));
+      if (v) setTimeout(() => lname.focus(), 30);
+    };
+    kind.append(el("button", { type: "button", text: "Domain", onclick: () => setKind(false) }),
+      el("button", { type: "button", raw: true, text: `${location.hostname}/name`, title: "A folder on this server's address, no domain needed", onclick: () => setKind(true) }));
+    setKind(false);
+    if (!editing) setTimeout(() => name.focus(), 60);
+    const createLocal = async () => {
+      const r = await API.webFolderCreate(lname.value.trim());
+      closeModal();
+      toast(`http://${location.hostname}/${r.name}/ is ready`, "good");
+      after();
+    };
     const save = btn(editing ? "Save" : "Create site", async () => {
-      const data = { server_name: name.value.trim(), aliases: aliases.value.split(/[\s,]+/).filter(Boolean), mode: mode.value, docroot: docroot.value.trim(), proxy: proxy.value.trim(),
+      if (local && !editing) { try { await createLocal(); } catch (e) { notice.replaceChildren(el("p", { class: "dm-note warn", style: "white-space:pre-wrap", text: e.message })); } return; }
+      // A name typed into "Other names" with the first field left empty is the website's name: take it, don't refuse.
+      const others = aliases.value.split(/[\s,]+/).filter(Boolean);
+      if (!editing && !name.value.trim() && others.length) { name.value = others.shift(); aliases.value = others.join(" "); }
+      const data = { server_name: name.value.trim(), aliases: others, mode: mode.value, docroot: docroot.value.trim(), proxy: proxy.value.trim(),
         https: https.value, force_https: force.checked, max_body_mb: Number(body.value), custom: custom.value };
       try {
         const r = editing ? await API.nginxSiteSave(s.server_name, data) : await API.nginxSiteCreate(data);
@@ -35,11 +61,10 @@ window.AuroraNginx = (ui) => {
         after();
       } catch (e) { notice.replaceChildren(el("p", { class: "dm-note warn", style: "white-space:pre-wrap", text: e.message })); }
     }, "btn-primary");
-    openModal(editing ? `Edit ${s.server_name}` : "New website on Nginx", el("div", {}, [
-      field("Domain or subdomain", name), field("Other names", aliases), field("Type", mode), folderRow, proxyRow, field("HTTPS", https),
-      el("label", { style: "display:flex;gap:8px;align-items:center;margin:8px 0" }, [force, el("span", { text: "Send visitors from HTTP to HTTPS" })]),
-      field("Upload limit (MB)", body), field("Extra settings", custom), notice,
-    ]), [btn("Cancel", closeModal, "btn-ghost"), save]);
+    domBox.append(field("Domain or subdomain", name), field("Other names", aliases), field("Type", mode), folderRow, proxyRow, field("HTTPS", https),
+      el("label", { class: "dm-check" }, [force, el("span", { text: "Send visitors from HTTP to HTTPS" })]),
+      field("Upload limit (MB)", body), field("Extra settings", custom));
+    openModal(editing ? `Edit ${s.server_name}` : "New website on Nginx", el("div", {}, [editing ? null : kind, domBox, locBox, notice]), [btn("Cancel", closeModal, "btn-ghost"), save]);
   }
 
   function watchJob(jobId, okText, after) {
@@ -61,7 +86,7 @@ window.AuroraNginx = (ui) => {
     const notice = el("div");
     openModal(`Let's Encrypt: ${s.server_name}`, el("div", {}, [
       el("p", { class: "muted", text: "A free certificate browsers trust, renewed automatically. The domain must already point to this server, and port 80 must be reachable from the internet. Continuing accepts the Let's Encrypt Subscriber Agreement." }),
-      field("Email for expiry notices", email), el("label", { style: "display:flex;gap:8px;align-items:center;margin:8px 0" }, [force, el("span", { text: "Send visitors from HTTP to HTTPS" })]), notice,
+      field("Email for expiry notices", email), el("label", { class: "dm-check" }, [force, el("span", { text: "Send visitors from HTTP to HTTPS" })]), notice,
     ]), [btn("Cancel", closeModal, "btn-ghost"), btn("Get certificate", async () => {
       try { const r = await API.nginxCert(s.server_name, email.value.trim(), force.checked); closeModal(); toast("Asking Let's Encrypt…", "good"); watchJob(r.job, "HTTPS is on", after); }
       catch (e) { notice.replaceChildren(el("p", { class: "dm-note warn", text: e.message })); }
@@ -97,7 +122,7 @@ window.AuroraNginx = (ui) => {
     const files = el("input", { type: "checkbox" });
     openModal(`Remove ${s.server_name}?`, el("div", {}, [
       el("p", { text: "The site stops answering. Its database, if it has one, isn't touched." }),
-      s.mode === "proxy" ? "" : el("label", { style: "display:flex;gap:8px;align-items:center" }, [files, el("span", { text: `Also move ${s.docroot} to the recycle bin` })]),
+      s.mode === "proxy" ? "" : el("label", { class: "dm-check" }, [files, el("span", { text: `Also move ${s.docroot} to the recycle bin` })]),
     ]), [btn("Cancel", closeModal, "btn-ghost"), btn("Remove site", async () => {
       try { await API.nginxSiteDelete(s.server_name, files.checked); closeModal(); toast("Removed", "good"); after(); } catch (e) { toast(e.message, "bad"); }
     }, "btn-danger")]);
@@ -198,5 +223,34 @@ window.AuroraNginx = (ui) => {
     load();
   }
 
-  return { nginx: viewNginx };
+  // The WAF for Nginx, as a dialog of its own: the Domains page keeps one list of websites and a line per server.
+  async function wafDialog(after) {
+    const body = el("div", {}, el("div", { class: "loading", text: "Loading…" }));
+    openModal("WAF for Nginx", body, [btn("Close", closeModal, "btn-ghost")]);
+    const draw = async () => {
+      let w;
+      try { w = await API.nginxWaf(); } catch (e) { body.replaceChildren(el("p", { class: "dm-note warn", text: `Couldn't read the WAF's state, so don't assume these sites are protected: ${e.message}` })); return; }
+      const doing = (label, fn, cls) => btn(label, async () => { try { await fn(); } catch (e) { toast(e.message, "bad"); } await draw(); after(); }, cls || "btn-ghost");
+      if (!w.installed) {
+        body.replaceChildren(el("p", { class: "dm-note warn", text: "Not installed, so nothing is checking requests to these sites for attacks. Fail2ban and bans still apply." }),
+          btn("Install and turn on", async () => {
+            try {
+              const r = await API.nginxWafInstall();
+              closeModal();
+              toast("Installing. This takes a minute.", "good");
+              watchJob(r.job, "The WAF is on", after);
+            } catch (e) { toast(e.message, "bad"); }
+          }, "btn-primary"));
+        return;
+      }
+      const pills = { block: ["blocking attacks", "good"], detect: ["watching only, not blocking", "warn"], off: ["off", "bad"] };
+      const [text, tone] = pills[w.mode];
+      body.replaceChildren(el("div", { class: "toolbar" }, [pill(text, tone), el("span", { class: "muted", text: `OWASP Core Rule Set, ${w.rule_files} rule files` }),
+        ...["block", "detect", "off"].filter((m) => m !== w.mode).map((m) => doing({ block: "Block attacks", detect: "Only watch", off: "Turn off" }[m], async () => { await API.nginxWafMode(m); toast("Changed and checked", "good"); }))]),
+        el("p", { class: "muted", text: "Paranoia level, exceptions and trusted addresses come from the WAF Firewall page. To protect Caddy, Lighttpd or a Docker app, make it listen on 127.0.0.1 and add a Reverse proxy site here: its requests then pass through this WAF." }));
+    };
+    draw();
+  }
+
+  return { nginx: viewNginx, nginxTools: { siteForm, certDialog, wordpressDialog, logsDialog, deleteDialog, wafDialog } };
 };

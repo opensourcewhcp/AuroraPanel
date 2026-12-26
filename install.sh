@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AuroraPanel installer — Raspberry Pi OS / Debian / Ubuntu / Fedora / RHEL, AlmaLinux, Rocky Linux, CentOS Stream / openSUSE.
+# AuroraPanel installer — Raspberry Pi OS / Debian / Ubuntu / Fedora / RHEL, AlmaLinux, Rocky Linux, CentOS Stream.
 #
 #   sudo bash install.sh                 # interactive: asks which port
 #   sudo bash install.sh --port 9000     # non-interactive
@@ -327,16 +327,6 @@ if [ ${#NEED[@]} -gt 0 ]; then
       esac
     done
     dnf install -y -q "${DNF_NEED[@]}" >/dev/null
-  elif command -v zypper >/dev/null; then
-    # openSUSE's names: venv ships inside python3 itself.
-    ZYP_NEED=()
-    for p in "${NEED[@]}"; do
-      case "$p" in
-        python3-venv) ZYP_NEED+=(python3) ;;
-        *)            ZYP_NEED+=("$p") ;;
-      esac
-    done
-    zypper --non-interactive install --no-recommends "${ZYP_NEED[@]}" >/dev/null
   else
     die "Missing: ${NEED[*]} — install them and re-run."
   fi
@@ -409,16 +399,13 @@ fi
 .venv/bin/python -m pip install --quiet --upgrade pip || warn "Could not update pip, so this uses the one it has"
 if ! .venv/bin/python -m pip install --quiet -r requirements.txt; then
   # No prebuilt wheel for this Pi (e.g. 32-bit / older OS) — build from source.
-  command -v apt-get >/dev/null || command -v dnf >/dev/null || command -v zypper >/dev/null || venv_fail "pip install failed."
+  command -v apt-get >/dev/null || command -v dnf >/dev/null || venv_fail "pip install failed."
   warn "Prebuilt packages unavailable — installing build tools and retrying (this can take a while on older Pis)"
   # A Python installed beside the system's has its own headers package. The panel's own Python carries its headers.
   PY_DEV=python3
   case "$PY" in python3.*) PY_DEV="$PY" ;; esac
   if command -v apt-get >/dev/null; then
     DEBIAN_FRONTEND=noninteractive apt-get install -y -qq build-essential "${PY_DEV}-dev" libffi-dev >/dev/null \
-      || warn "Could not install the build tools"
-  elif command -v zypper >/dev/null && ! command -v dnf >/dev/null; then
-    zypper --non-interactive install --no-recommends gcc make python3-devel libffi-devel rust cargo >/dev/null \
       || warn "Could not install the build tools"
   else
     dnf install -y -q gcc make "${PY_DEV}-devel" libffi-devel rust cargo >/dev/null \
@@ -462,11 +449,6 @@ COMPAT_DIR=/usr/local/lib/aurora/compat
 UNIT_PATH=""
 if ! command -v apt-get >/dev/null && command -v dnf >/dev/null; then
   /usr/bin/python3 "$APP_DIR/backend/fedora_compat.py" install || die "Could not set up the compatibility commands."
-  UNIT_PATH="Environment=PATH=${COMPAT_DIR}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-  ok "Compatibility commands ready"
-elif ! command -v apt-get >/dev/null && command -v zypper >/dev/null; then
-  # openSUSE. The panel's own Python runs the commands: openSUSE Leap's python3 is too old for them.
-  "$APP_DIR/.venv/bin/python" "$APP_DIR/backend/fedora_compat.py" install || die "Could not set up the compatibility commands."
   UNIT_PATH="Environment=PATH=${COMPAT_DIR}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
   ok "Compatibility commands ready"
 fi

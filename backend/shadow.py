@@ -84,6 +84,17 @@ def targets() -> list[dict]:
                 out.append({"id": f"folder:{f['name']}", "kind": "folder", "name": f"/{f['name']}", "path": root, "enabled_site": True})
     except Exception as quiet_exc:
         problems.quiet(quiet_exc)
+    try:
+        # Folder sites made on Nginx or Caddy. Without Apache every folder in the web root is one of them.
+        from . import sites as S, webfolders
+        apache = S.AVAIL.is_dir()
+        for f in webfolders.list_folders().get("sites", []):
+            root = f.get("path")
+            if root and root not in seen and (f.get("owned") or not apache) and Path(root).is_dir():
+                seen.add(root)
+                out.append({"id": f"folder:{f['name']}", "kind": "folder", "name": f"/{f['name']}", "path": root, "enabled_site": True})
+    except Exception as quiet_exc:
+        problems.quiet(quiet_exc)
     return out
 
 

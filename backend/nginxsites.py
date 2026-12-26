@@ -392,7 +392,8 @@ def status() -> dict:
     v = _run(["nginx", "-v"], 10)
     active = _active("nginx")
     other = [p.name for p in CONF_DIR.glob("*.conf") if not p.name.startswith(PREFIX) and p != DEFAULT_CONF]
-    return {"installed": True, "active": active, "version": (v.stderr or v.stdout).strip().split("/")[-1][:30], "apache_active": _active(_apache_unit()), "config": test_config(),
+    hp, sp = _ports()
+    return {"installed": True, "active": active, "ports": {"http": hp, "https": sp}, "version": (v.stderr or v.stdout).strip().split("/")[-1][:30], "apache_active": _active(_apache_unit()), "config": test_config(),
             "php_socket": php_socket(), "default_site": DEFAULT_CONF.exists(), "other_default": _other_default_server(), "sites": list_sites(probe=active), "other_configs": sorted(other), "proxy_blocked": proxy_blocked()}
 
 

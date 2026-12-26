@@ -138,7 +138,7 @@ def test_one_click_installs_refresh_the_package_lists_first(monkeypatch):
 
 
 def test_missing_package_lists_are_fetched_before_saying_a_package_is_not_there(monkeypatch):
-    """Fresh AlmaLinux or openSUSE: "Install Apache" answered "the repositories don't have apache2" until the lists
+    """Fresh AlmaLinux: "Install Apache" answered "the repositories don't have apache2" until the lists
     existed. The lists are fetched by the install job, not while the button waits for an answer."""
     lists, calls, started = [], [], []
 
@@ -156,7 +156,7 @@ def test_missing_package_lists_are_fetched_before_saying_a_package_is_not_there(
             return 0
 
     monkeypatch.setattr(requires.shutil, "which", lambda *a, **k: "/usr/bin/apt-get")
-    monkeypatch.setattr(requires.distro, "is_rpm", lambda: True)
+    monkeypatch.setattr(requires.distro, "is_dnf", lambda: True)
     monkeypatch.setattr(requires.distro, "name", lambda: "AlmaLinux")
     monkeypatch.setattr(requires, "installed", lambda cid: ("install",) in calls)
     monkeypatch.setitem(requires.COMPONENTS["apache"], "precheck", lambda: (True, ""))

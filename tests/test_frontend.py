@@ -265,23 +265,35 @@ def test_settings_form_can_show_fields_only_for_certain_values():
 
 
 def test_domains_is_one_page_for_every_web_server():
-    """Domains must not insist on Apache: Nginx and Caddy sites show there too, each under its server's label,
-    and a server with no web server at all is offered all three."""
+    """Domains must not insist on Apache. Websites on Apache, Nginx and Caddy are rows of one list, each marked with
+    its server (A, N, C), and a server with no web server at all is offered all three."""
     app_js = (FRONT / "js" / "app.js").read_text(encoding="utf-8")
     needs = app_js[app_js.index("const VIEW_NEEDS = {"):app_js.index("const SOFT_WHY")]
     assert "vhosts:" not in needs
-    hub = app_js[app_js.index("async function viewDomains(root)"):app_js.index("function viewApacheDomains(root)")]
-    for s in ("API.nginxStatus()", "API.caddyStatus()", 'API.requires(["apache"])', "nginxViews().nginx(body, { embedded: true, first: ng })",
-              "caddyViews().caddy(body, { embedded: true, first: cd })", "viewApacheDomains(body)", "webServerPick(ap, again, !!lt)",
-              "Pick a web server for your domains", "API.sysappInstall(s.id, swap)", 'API.sysappControl(s.id, "start", swap)',
+    hub = app_js[app_js.index("async function viewDomains(root)"):app_js.index("function viewApacheDomains(root, ext)")]
+    for s in ("API.nginxStatus()", "API.caddyStatus()", 'API.requires(["apache"])', "viewApacheDomains(body, ext)", "noApache: !have.apache",
+              "webServerPick(ap, again, !!lt)", "Pick a web server for your domains", "API.sysappInstall(s.id, sw, port)", 'API.sysappControl(s.id, "start", swap)',
               'wsMark("lighttpd")', "installed outside this panel"):
         assert s in hub, s
-    # No "Apache, Websites on Apache" heading: each row says which server it runs on with a small mark.
-    assert "ws-head" not in app_js and "Websites on ${" not in app_js and 'wsMark("apache"), " ", s.server_name' in app_js
-    for f, api in (("nginx.js", "nginxStatus"), ("caddy.js", "caddyStatus")):
-        js = (FRONT / "js" / f).read_text(encoding="utf-8")
-        assert "opts.embedded ? [body]" in js and f"d = first || await API.{api}(); first = null;" in js
-        assert f'wsMark("{f[:-3]}")' in js
+    # no block of its own per server under the list, and no "Apache, Websites on Apache" heading
+    assert "embedded: true" not in hub and "ws-head" not in app_js and "Websites on ${" not in app_js
+    lst = app_js[app_js.index("function viewApacheDomains(root, ext)"):app_js.index("function createDomainModal(")]
+    for s in ("function otherRows(q)", "wsMark(id)", 'wsMark("apache"), " ", s.server_name', "[...rows, ...more]", "function drawServers()", "function newDomain()",
+              "tools.siteForm(s, load)", "tools.deleteDialog(s, load)", "API.nginxSiteEnable", "API.caddySiteEnable",
+              # http://<this server>/<name> works without Apache too
+              "function folderSectionOther(q)", "API.webFolders()", "API.webFolderCreate(", "API.webFolderRemove("):
+        assert s in lst, s
+    # No block about the servers above the list: a gear next to "Create a New Domain" leads to System Applications.
+    assert 'navigate("sysapps") }, icon("packages", 18))' in lst and "ws-bar" not in app_js and "ws-switch" not in app_js and "sysappSwitch" not in app_js
+    assert "const stoppedPill = (id) =>" in lst and "apacheDown()" in lst and lst.count('stoppedPill("apache")') == 3      # websites and folder sites
+    # access can be switched off and on again, per website and per folder site, and "Show nothing by IP" has a way back
+    for s in ('API.siteToggle(s.system ? s.conf : s.server_name, "enabled", !s.enabled)', "API.folderSiteEnabled(f.name, f.enabled === false)", "access off"):
+        assert s in lst, s
+    assert "API.sitesBareOpen()" in app_js and "Turn access by IP on" in app_js
+    assert "nginxTools: { siteForm, certDialog, wordpressDialog, logsDialog, deleteDialog, wafDialog }" in (FRONT / "js" / "nginx.js").read_text(encoding="utf-8")
+    assert "caddyTools: { siteForm, logsDialog, deleteDialog }" in (FRONT / "js" / "caddy.js").read_text(encoding="utf-8")
+    for f in ("nginx.js", "caddy.js"):
+        assert 'display:flex;gap:8px;align-items:center' not in (FRONT / "js" / f).read_text(encoding="utf-8")   # the tick boxes sat far from their text
 
 
 def test_apache_tools_do_not_push_apache_onto_an_nginx_server():
@@ -292,6 +304,67 @@ def test_apache_tools_do_not_push_apache_onto_an_nginx_server():
     assert 'st.web_servers) || []).filter((w) => w.id !== "apache")' in gate
     assert "wantsApache && others.length ? apacheToolCard(view, others) : requireCard(" in gate
     card = app_js[app_js.index("const APACHE_TOOL_ELSEWHERE"):app_js.index("function requireCard(")]
-    for view in ("revproxy", "redirects", "ssl", "autossl", "instawaff", "modsec", "visitors", "analytics", "rawaccess", "appstore", "app", "wordpress", "phpver"):
+    # Statistics are not on the list: they read Nginx and Caddy logs too, so the page opens.
+    assert 'spec.anyWeb && others.some((w) => w.id === "nginx" || w.id === "caddy")) return render(root);' in gate
+    assert 'visitors: { need: ["apache"], anyWeb: true }' in app_js and "visitors:" not in card
+    for view in ("revproxy", "redirects", "ssl", "autossl", "instawaff", "modsec", "appstore", "app", "wordpress", "phpver"):
         assert re.search(rf"\b{view}:", card), view
     assert "works with Apache" in card and 'navigate("vhosts")' in card and 'navigate("sysapps")' in card and "requireInstall" not in card
+
+
+def test_auromail_opens_on_the_mailboxes_and_moves_around_in_place():
+    """AuroMail starts with the list of mailboxes, a click opens one, and folders switch without a reload."""
+    js = (FRONT / "js" / "auromail.js").read_text(encoding="utf-8")
+    assert 'if (!address || address === "boxes") return viewHome(root);' in js and "chatHome" not in js
+    assert "aum-switch" not in js and '" All mailboxes"' in js                       # no drop-down of mailboxes
+    assert "history.pushState(" in js and "host.replaceChildren(next)" in js         # the next screen is swapped in, nothing blanks out
+    assert 'returnTo = [address, "with", contact]' in js                             # back from a message returns to its conversation
+    assert '(state.auroStatus || "all")' in js and '"waiting") : "all"' not in js
+    app_js = (FRONT / "js" / "app.js").read_text(encoding="utf-8")
+    css = (FRONT / "css" / "style.css").read_text(encoding="utf-8")
+    assert "tab-aurora" not in app_js and "tab-aurora" not in css                    # a tab like the others
+    assert ".da-form .em-rcard { align-items: flex-start; }" in css and 'class: "da-form"' in (FRONT / "js" / "mail.js").read_text(encoding="utf-8")
+
+
+def test_applications_overview_numbers_show_the_list_and_a_missing_app_can_be_removed():
+    app_js = (FRONT / "js" / "app.js").read_text(encoding="utf-8")
+    hub = app_js[app_js.index("function viewAppHub(root)"):app_js.index("function viewAppPageRoute(root)")]
+    # "4 web apps" used to open the App Installer: it shows those four in the list on this page
+    assert "const showInstalled = (kind, view) =>" in hub and "(n ? showInstalled(kind, view) : navigate(view))" in hub
+    # an app whose folder is gone had no way off the list
+    assert "x.missing ? el(\"button\", { class: \"btn btn-sm btn-danger\"" in hub and "API.appRemove2(x.path, db.checked, false)" in hub
+
+
+def test_a_new_domain_goes_on_the_running_web_server_without_asking():
+    app_js = (FRONT / "js" / "app.js").read_text(encoding="utf-8")
+    nd = app_js[app_js.index("    function newDomain() {"):app_js.index("    // Folder sites on a server without Apache:")]
+    assert "on which web server?" not in app_js and "ws-pick" not in app_js
+    assert "up.find((p) => p[3]) || up[0]" in nd and 'navigate("sysapps")' in nd
+
+
+def test_access_by_ip_is_a_quiet_line_with_a_gear():
+    app_js = (FRONT / "js" / "app.js").read_text(encoding="utf-8")
+    note = app_js[app_js.index("  function bareNote(parent, bare, reload) {"):app_js.index("  // Web servers can run side by side")]
+    assert 'class: "dm-note dm-ipnote"' in note and "API.sitesBareOpen()" in note and "API.sitesBareClose()" in note
+    assert 'gearBtn("Access by IP address", dialog)' in note and "parent.append(node)" in note      # a gear, at the bottom
+    assert "Turn access by IP back on" not in app_js and 'gearBtn("Lighttpd settings"' in app_js
+
+
+def test_a_folder_site_goes_on_the_running_server_and_keeps_its_mark():
+    """Apache installed but stopped, Caddy running: "New folder site" makes it on Caddy, and it is listed with a C."""
+    app_js = (FRONT / "js" / "app.js").read_text(encoding="utf-8")
+    assert 'const newFolderSite = () => (folderServer() === "apache" ? createDomainModal("folder") : otherFolderCreate());' in app_js
+    sec = app_js[app_js.index("    function folderSection(q) {"):app_js.index("    let folders = { sites: [] }")]
+    assert "onclick: newFolderSite" in sec and "...theirs.map((f) => otherFolderRow(f, f.server, 4))," in sec and "f.owned" in sec
+    row = app_js[app_js.index("    const otherFolderRow = (f, srv, cols) =>"):app_js.index("    function folderSectionOther(q) {")]
+    assert "shadowBtn(`folder:${f.name}`)" in row and "disabled: true" in row            # shadow copies; the file list switch is Apache's
+
+
+def test_a_new_website_on_nginx_or_caddy_can_be_a_folder_on_the_ip_address():
+    """ "I cannot create ip/website1": the form only took a domain name."""
+    for name in ("nginx.js", "caddy.js"):
+        js = (FRONT / "js" / name).read_text(encoding="utf-8")
+        form = js[js.index("  function siteForm(site, after) {"):]
+        assert "API.webFolderCreate(lname.value.trim())" in form and "if (local && !editing)" in form and "editing ? null : kind" in form
+        # the domain typed into "Other names" by mistake is taken as the name
+        assert "if (!editing && !name.value.trim() && others.length) { name.value = others.shift();" in form

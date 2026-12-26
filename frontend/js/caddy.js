@@ -9,7 +9,7 @@ window.AuroraCaddy = (ui) => {
     const editing = !!site;
     const s = site || { mode: "php", https: "none", aliases: [] };
     const name = el("input", { type: "text", value: s.server_name || "", placeholder: "blog.example.com", disabled: editing });
-    const aliases = el("input", { type: "text", value: (s.aliases || []).join(" "), placeholder: "www.blog.example.com" });
+    const aliases = el("input", { type: "text", value: (s.aliases || []).join(" "), placeholder: "www.blog.example.com", autocomplete: "off" });
     const mode = el("select", {}, Object.entries(MODE).map(([v, t]) => el("option", { value: v, text: t })));
     mode.value = s.mode;
     const docroot = el("input", { type: "text", value: s.docroot || "", placeholder: "Leave empty for /var/www/<name>" });
@@ -23,10 +23,36 @@ window.AuroraCaddy = (ui) => {
     mode.onchange = sync;
     sync();
     const notice = el("div");
-    openModal(editing ? `Edit ${s.server_name}` : "New website on Caddy", el("div", {}, [
-      field("Domain or subdomain", name), field("Other names", aliases), field("Type", mode), folderRow, proxyRow, field("HTTPS", https), field("Extra settings", custom), notice,
-    ]), [btn("Cancel", closeModal, "btn-ghost"), btn(editing ? "Save" : "Create site", async () => {
-      const data = { server_name: name.value.trim(), aliases: aliases.value.split(/[\s,]+/).filter(Boolean), mode: mode.value, docroot: docroot.value.trim(), proxy: proxy.value.trim(), https: https.value, custom: custom.value };
+    // A new website is a domain of its own, or a folder at http://<this server>/<name> that needs no domain.
+    let local = false;
+    const lname = el("input", { type: "text", placeholder: "mysite", autocomplete: "off" });
+    const kind = el("div", { class: "cw-seg cw-seg-sm", style: "margin-bottom:14px" });
+    const domBox = el("div"), locBox = el("div", { hidden: true }, [
+      field("Name", lname),
+      el("p", { class: "muted", style: "font-size:13px", text: `A website at http://${location.hostname}/<name>/, with no domain needed. Its files live in ${"/var/www/html"}/<name>.` })]);
+    const setKind = (v) => {
+      local = v; domBox.hidden = v; locBox.hidden = !v;
+      [...kind.children].forEach((b, i) => b.classList.toggle("active", (i === 1) === v));
+      if (v) setTimeout(() => lname.focus(), 30);
+    };
+    kind.append(el("button", { type: "button", text: "Domain", onclick: () => setKind(false) }),
+      el("button", { type: "button", raw: true, text: `${location.hostname}/name`, title: "A folder on this server's address, no domain needed", onclick: () => setKind(true) }));
+    setKind(false);
+    if (!editing) setTimeout(() => name.focus(), 60);
+    const createLocal = async () => {
+      const r = await API.webFolderCreate(lname.value.trim());
+      closeModal();
+      toast(`http://${location.hostname}/${r.name}/ is ready`, "good");
+      after();
+    };
+    domBox.append(field("Domain or subdomain", name), field("Other names", aliases), field("Type", mode), folderRow, proxyRow, field("HTTPS", https), field("Extra settings", custom));
+    openModal(editing ? `Edit ${s.server_name}` : "New website on Caddy", el("div", {}, [editing ? null : kind, domBox, locBox, notice]),
+    [btn("Cancel", closeModal, "btn-ghost"), btn(editing ? "Save" : "Create site", async () => {
+      if (local && !editing) { try { await createLocal(); } catch (e) { notice.replaceChildren(el("p", { class: "dm-note warn", style: "white-space:pre-wrap", text: e.message })); } return; }
+      // A name typed into "Other names" with the first field left empty is the website's name: take it, don't refuse.
+      const others = aliases.value.split(/[\s,]+/).filter(Boolean);
+      if (!editing && !name.value.trim() && others.length) { name.value = others.shift(); aliases.value = others.join(" "); }
+      const data = { server_name: name.value.trim(), aliases: others, mode: mode.value, docroot: docroot.value.trim(), proxy: proxy.value.trim(), https: https.value, custom: custom.value };
       try {
         if (editing) await API.caddySiteSave(s.server_name, data); else await API.caddySiteCreate(data);
         closeModal();
@@ -39,7 +65,7 @@ window.AuroraCaddy = (ui) => {
   function deleteDialog(s, after) {
     const files = el("input", { type: "checkbox" });
     openModal(`Remove ${s.server_name}?`, el("div", {}, [el("p", { text: "The site stops answering." }),
-      s.mode === "proxy" ? "" : el("label", { style: "display:flex;gap:8px;align-items:center" }, [files, el("span", { text: `Also move ${s.docroot} to the recycle bin` })]),
+      s.mode === "proxy" ? "" : el("label", { class: "dm-check" }, [files, el("span", { text: `Also move ${s.docroot} to the recycle bin` })]),
     ]), [btn("Cancel", closeModal, "btn-ghost"), btn("Remove site", async () => {
       try { await API.caddySiteDelete(s.server_name, files.checked); closeModal(); toast("Removed", "good"); after(); } catch (e) { toast(e.message, "bad"); }
     }, "btn-danger")]);
@@ -98,5 +124,5 @@ window.AuroraCaddy = (ui) => {
     load();
   }
 
-  return { caddy: viewCaddy };
+  return { caddy: viewCaddy, caddyTools: { siteForm, logsDialog, deleteDialog } };
 };

@@ -74,7 +74,7 @@ class _GZipFrontend(GZipMiddleware):
 
 
 app.add_middleware(_GZipFrontend, minimum_size=1024)
-from . import caddysites, nginxsites, nginxwaf  # noqa: E402
+from . import caddysites, nginxsites, nginxwaf, webfolders  # noqa: E402
 from . import auromail  # noqa: E402
 
 
@@ -207,6 +207,43 @@ class CaddySiteBody(BaseModel):
     proxy: str = ""
     https: str = "none"
     custom: str = ""
+
+
+class WebFolderBody(BaseModel):
+    name: str
+
+
+def _webfolder_call(fn):
+    try:
+        return fn()
+    except (webfolders.FolderError, OSError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/webfolders")
+def api_webfolders(user: str = auth.CurrentUser):
+    """Folder sites (http://<this server>/<name>) on a server whose websites run on Nginx or Caddy."""
+    return webfolders.list_folders()
+
+
+@app.post("/api/webfolders/create")
+def api_webfolders_create(body: WebFolderBody, user: str = auth.CurrentUser):
+    return _webfolder_call(lambda: webfolders.create(body.name))
+
+
+class WebFolderEnabledBody(BaseModel):
+    name: str
+    enabled: bool
+
+
+@app.post("/api/webfolders/enabled")
+def api_webfolders_enabled(body: WebFolderEnabledBody, user: str = auth.CurrentUser):
+    return _webfolder_call(lambda: webfolders.set_enabled(body.name, body.enabled))
+
+
+@app.post("/api/webfolders/remove")
+def api_webfolders_remove(body: WebFolderBody, user: str = auth.CurrentUser):
+    return _webfolder_call(lambda: webfolders.remove(body.name))
 
 
 @app.get("/api/caddy")
@@ -2524,6 +2561,12 @@ def api_sites(user: str = auth.CurrentUser):
     return sites.list_sites()
 
 
+@app.post("/api/sites/bare/open")
+def api_sites_bare_open(user: str = auth.CurrentUser):
+    """The bare IP address shows Apache's built-in site again (the way back from "Show nothing by IP")."""
+    return _site_call(catchall.show_builtin)
+
+
 @app.post("/api/sites/bare/close")
 def api_sites_bare_close(user: str = auth.CurrentUser):
     """The bare IP address shows no website at all: Apache's built-in sites are switched off."""
@@ -2576,6 +2619,11 @@ def api_site_system_adopt(body: SystemAdoptBody, user: str = auth.CurrentUser):
 class FolderIndexesBody(BaseModel):
     name: str
     on: bool
+
+
+@app.post("/api/sites/folders/enabled")
+def api_folder_site_enabled(body: FolderIndexesBody, user: str = auth.CurrentUser):
+    return _site_call(sites.set_folder_site_enabled, body.name, body.on)
 
 
 @app.post("/api/sites/folders/indexes")

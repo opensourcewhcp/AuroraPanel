@@ -21,14 +21,17 @@ from pathlib import Path
 from . import config, problems
 
 IS_LINUX = platform.system() == "Linux"
-APPS = ("nginx", "lighttpd", "caddy")
+APPS = ("nginx", "lighttpd", "caddy", "openlitespeed")
 DEFAULTS = {"http": 80, "https": 443}
 CANDIDATES = {"http": (8081, 8080, 8000, 8880, 9080, 8082, 8090), "https": (8443, 8444, 9443, 4443, 10443)}
 PANEL_PORT = 8088
 NGINX_DIR = Path("/etc/nginx")
 LIGHTTPD_CONF = Path("/etc/lighttpd/lighttpd.conf")
 CADDYFILE = Path("/etc/caddy/Caddyfile")
-UNITS = {"nginx": "nginx", "lighttpd": "lighttpd", "caddy": "caddy"}
+UNITS = {"nginx": "nginx", "lighttpd": "lighttpd", "caddy": "caddy", "openlitespeed": "lshttpd"}
+OLS_CONF = Path("/usr/local/lsws/conf/httpd_config.conf")
+_OLS_LISTENER = re.compile(r"(?ms)^[ \t]*listener[ \t]+\S+[ \t]*\{(.*?)^[ \t]*\}")
+_OLS_ADDR = re.compile(r"(?m)^([ \t]*address[ \t]+\S*:)(\d+)[ \t]*$")
 _LISTEN = re.compile(r"(?m)^(\s*listen\s+(?:[^\s;]*:)?)(\d+)(?=[\s;])")
 _REDIRECT = re.compile(r"https://\$host(?::\d+)?\$request_uri")
 _LIGHTTPD_PORT = re.compile(r"(?m)^[ \t]*server\.port[ \t]*=[ \t]*(\d+)[ \t]*$")
@@ -60,6 +63,11 @@ def ports(app: str) -> dict:
         return {"http": apacheport.get_port(), "https": DEFAULTS["https"]}
     s = _saved().get(app) or {}
     out = {k: _port(s.get(k), d) for k, d in DEFAULTS.items()}
+    if app == "openlitespeed":  # the file is what counts: a fresh install listens on 8088, this panel's own port
+        try:
+            out.update(ols_ports(OLS_CONF.read_text(encoding="utf-8", errors="replace")))
+        except OSError:
+            pass
     if app == "lighttpd":  # its settings form writes the file too, so the file is what counts
         try:
             m = _LIGHTTPD_PORT.search(LIGHTTPD_CONF.read_text(encoding="utf-8", errors="replace"))
@@ -67,6 +75,18 @@ def ports(app: str) -> dict:
                 out["http"] = _port(m.group(1), out["http"])
         except OSError:
             pass
+    return out
+
+
+def ols_ports(text: str) -> dict:
+    """The ports of OpenLiteSpeed's listeners: the first plain one is http, the first secure one https."""
+    out = {}
+    for m in _OLS_LISTENER.finditer(text or ""):
+        addr = _OLS_ADDR.search(m.group(1))
+        if not addr:
+            continue
+        kind = "https" if re.search(r"(?m)^[ \t]*secure[ \t]+1[ \t]*$", m.group(1)) else "http"
+        out.setdefault(kind, int(addr.group(2)))
     return out
 
 
@@ -181,6 +201,9 @@ def _rewrite(app: str, path: Path, text: str, old: dict, new: dict) -> str:
         if path.name.startswith("aurora-site-"):
             text = _REDIRECT.sub("https://$host" + ("" if new["https"] == 443 else f":{new['https']}") + "$request_uri", text)
         return text
+    if app == "openlitespeed":
+        swap = {old[k]: new[k] for k in DEFAULTS if old[k] != new[k]}
+        return _OLS_ADDR.sub(lambda m: m.group(1) + str(swap.get(int(m.group(2)), m.group(2))), text)
     if app == "lighttpd":
         line = f"server.port = {new['http']}"
         return _LIGHTTPD_PORT.sub(line, text, count=1) if _LIGHTTPD_PORT.search(text) else text.rstrip("\n") + f"\n{line}\n"
@@ -191,8 +214,8 @@ def _rewrite(app: str, path: Path, text: str, old: dict, new: dict) -> str:
 
 def _check_cmd(app: str) -> list[str] | None:
     cmd = {"nginx": ["nginx", "-t"], "lighttpd": ["lighttpd", "-tt", "-f", str(LIGHTTPD_CONF)],
-           "caddy": ["caddy", "validate", "--adapter", "caddyfile", "--config", str(CADDYFILE)]}[app]
-    return cmd if shutil.which(cmd[0]) else None
+           "caddy": ["caddy", "validate", "--adapter", "caddyfile", "--config", str(CADDYFILE)]}.get(app)
+    return cmd if cmd and shutil.which(cmd[0]) else None   # OpenLiteSpeed has no check of its own: its start is the check
 
 
 def _active(unit: str) -> bool:
@@ -219,7 +242,7 @@ def set_ports(app: str, http=None, https=None, restart: bool = True) -> dict:
             continue
         if new[kind] != old["http"] and new[kind] != old["https"] and not free(new[kind]):
             raise PortError(f"Port {new[kind]} is already in use on this server")
-    files = _nginx_files() if app == "nginx" else [LIGHTTPD_CONF] if app == "lighttpd" else [CADDYFILE]
+    files = _nginx_files() if app == "nginx" else [LIGHTTPD_CONF] if app == "lighttpd" else [OLS_CONF] if app == "openlitespeed" else [CADDYFILE]
     backups: dict[Path, str] = {}
     changed: list[str] = []
 

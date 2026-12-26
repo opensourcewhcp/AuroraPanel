@@ -609,7 +609,7 @@
     const pill = (label, active, onclick) => el("button", { class: `tab ${active ? "active" : ""}`, text: label, onclick });
     tabs.append(pill("Home", !g, () => navigate("dashboard")));
     if (!g) NAV_GROUPS.forEach((x) => tabs.append(pill(x.name, false, () => { state.group = x.name; navigate(x.items[0].view); })));
-    else g.items.forEach((i) => { const t = pill(i.label, i.view === navView(view), () => navigate(i.view)); if (i.view === "auromail") t.classList.add("tab-aurora"); tabs.append(t); });
+    else g.items.forEach((i) => { tabs.append(pill(i.label, i.view === navView(view), () => navigate(i.view))); });
     foldTabs();
     const user = $("#user-label").textContent;
     const h = new Date().getHours();
@@ -1227,7 +1227,7 @@
     revproxy: ["apache"], redirects: ["apache"], hotlink: ["apache"], indexes: ["apache"], mime: ["apache"], errorpages: ["apache"],
     handlers: ["apache"], dirprivacy: ["apache"], webdisk: ["apache"], phpver: ["web"],
     appstore: ["web", "mariadb"], app: ["web", "mariadb"], wordpress: ["web", "mariadb"],
-    instawaff: { need: ["apache"], soft: ["modsecurity"] }, modsec: { need: ["apache"], soft: ["modsecurity"] }, dockerapps: ["docker"], autossl: { need: ["apache"], soft: ["certbot"] }, visitors: ["apache"], analytics: ["apache"], rawaccess: ["apache"], ddnshosts: { soft: ["bind9"] }, ssl: { need: ["apache"], soft: ["certbot"] },
+    instawaff: { need: ["apache"], soft: ["modsecurity"] }, modsec: { need: ["apache"], soft: ["modsecurity"] }, dockerapps: ["docker"], autossl: { need: ["apache"], soft: ["certbot"] }, visitors: { need: ["apache"], anyWeb: true }, analytics: { need: ["apache"], anyWeb: true }, rawaccess: { need: ["apache"], anyWeb: true }, ddnshosts: { soft: ["bind9"] }, ssl: { need: ["apache"], soft: ["certbot"] },
     mysql: ["mariadb"], mysqlwiz: ["mariadb"], pgsql: ["postgresql"], pgwiz: ["postgresql"],
     ftpaccounts: ["ftp"], git: ["git"], cron: ["cron"], virus: ["clamav"], firewall: ["ufw"], leech: ["fail2ban"],
     zones: { soft: ["bind9"] },
@@ -1258,6 +1258,8 @@
       // Its websites run on Nginx or Caddy: say where the same job is done there, and don't push Apache onto the server.
       const others = ((st && st.web_servers) || []).filter((w) => w.id !== "apache");
       const wantsApache = missing.some((c) => c.id === "apache" || (c.needs || []).includes("apache"));
+      // Statistics read the logs of Nginx and Caddy websites too: with one of them here the page has work to do.
+      if (wantsApache && spec.anyWeb && others.some((w) => w.id === "nginx" || w.id === "caddy")) return render(root);
       root.append(wantsApache && others.length ? apacheToolCard(view, others) : requireCard(missing, TITLES[view] || "This page", false, again));
       return;
     }
@@ -1271,12 +1273,11 @@
     redirects: "On Nginx and Caddy a redirect goes into the website's Extra settings on the Domains page.",
     ssl: "Nginx and Caddy websites get their certificates on the Domains page: Get certificate on an Nginx website, the HTTPS setting on a Caddy one.",
     instawaff: "Nginx has a WAF of its own: turn it on in the Nginx block of the Domains page.",
-    visitors: "These statistics are read from Apache's logs. Every Nginx and Caddy website shows its own visitor log on the Domains page.",
     appstore: "The App Installer sets apps up on Apache. On Nginx, WordPress installs from the website's row on the Domains page.",
     phpver: "Nginx and Caddy run PHP through PHP-FPM, which is set up under System Applications.",
   };
-  Object.assign(APACHE_TOOL_ELSEWHERE, { autossl: APACHE_TOOL_ELSEWHERE.ssl, modsec: APACHE_TOOL_ELSEWHERE.instawaff, analytics: APACHE_TOOL_ELSEWHERE.visitors,
-    rawaccess: APACHE_TOOL_ELSEWHERE.visitors, app: APACHE_TOOL_ELSEWHERE.appstore, wordpress: APACHE_TOOL_ELSEWHERE.appstore });
+  Object.assign(APACHE_TOOL_ELSEWHERE, { autossl: APACHE_TOOL_ELSEWHERE.ssl, modsec: APACHE_TOOL_ELSEWHERE.instawaff,
+    app: APACHE_TOOL_ELSEWHERE.appstore, wordpress: APACHE_TOOL_ELSEWHERE.appstore });
 
   function apacheToolCard(view, others) {
     const names = others.map((w) => w.name);
@@ -6718,6 +6719,9 @@
     ].filter(Boolean)), [go]);
   }
 
+  // A gear at the end of a quiet line: "set this up", without a wide button.
+  const gearBtn = (label, onclick) => el("button", { type: "button", class: "btn btn-ghost dm-gearbtn", title: label, "aria-label": label, onclick }, icon("gear", 16));
+
   // What a visit to the server's bare IP address shows. None of the domains must ever show there.
   function bareNote(parent, bare, reload) {
     const old = document.getElementById("sites-bare-note");
@@ -6728,26 +6732,88 @@
     let node;
     if (open.length) node = el("div", { class: "dm-note warn" }, [icon("warning", 15),
       el("span", { text: `Visiting this server by its bare IP address over ${open.join(" and ")} shows one of your websites. The panel is putting that right, reload in a moment.` })]);
-    else if (!built.length) node = el("div", { class: "dm-note good" }, [icon("shield", 15),
-      el("span", { text: "Visiting this server by its bare IP address shows a placeholder page, never one of your domains. To show a page of your own there, turn on Apache's built-in site below and put your page into its folder." })]);
-    else node = el("div", { class: "dm-note" }, [icon("info", 15),
-      el("span", {}, [el("span", { text: `Visiting this server by its bare IP address over ${built.join(" and ")} shows Apache's built-in site, never one of your domains.` }),
-        bare.https === "folder" ? el("span", { text: ` Over https it shows the same folder, ${bare.folder}.` })
-          : bare.https === "closed" ? el("span", { text: ` Over https it shows a placeholder page until you put a page of your own into ${bare.folder}.` })
-          : bare.http === "closed" ? el("span", { text: " Over http it shows a placeholder page." }) : null].filter(Boolean)),
-      btn("Show nothing by IP", () => {
-        const go = el("button", { class: "btn btn-primary", text: "Show nothing by IP", onclick: async () => {
+    else {
+      // One quiet line at the bottom of the page with a gear, in place of a banner on top. The gear opens what there is to choose.
+      const on = built.length > 0;
+      const dialog = () => {
+        const go = el("button", { class: "btn btn-primary", text: on ? "Show nothing by IP" : "Turn access by IP on", onclick: async () => {
           go.disabled = true;
-          try { await API.sitesBareClose(); closeModal(); toast("The bare IP address now shows only a placeholder page", "good"); reload(); }
-          catch (e) { toast(e.message, "bad"); go.disabled = false; }
+          try {
+            if (on) { await API.sitesBareClose(); toast("The bare IP address now shows only a placeholder page", "good"); }
+            else { await API.sitesBareOpen(); toast("The IP address shows the web folder again", "good"); }
+            closeModal(); reload();
+          } catch (e) { toast(e.message, "bad"); go.disabled = false; }
         } });
-        openModal("Show nothing on the bare IP address", el("div", { class: "em-form" }, [
+        openModal("Access by IP address", el("div", { class: "em-form" }, on ? [
           el("p", { class: "muted", style: "margin:0", text: "Apache's built-in sites are switched off, and the bare IP address shows only a placeholder page over http and https. Your domains keep working as they are." }),
-          el("div", { class: "dm-note warn", style: "margin:0" }, [icon("warning", 15), el("span", { text: "Things opened by IP stop answering: local sites (the IP address followed by a folder name), and phpMyAdmin or webmail opened by IP. They still open under your domains. Switch a built-in site back on in the list below to undo this." })]),
-        ]), [go]);
-      }, "btn-sm btn-ghost")]);
-    node.id = "sites-bare-note"; node.style.marginBottom = "14px";
-    parent.prepend(node);
+          el("div", { class: "dm-note warn", style: "margin:0" }, [icon("warning", 15), el("span", { text: "Things opened by IP stop answering: local sites (the IP address followed by a folder name), and phpMyAdmin or webmail opened by IP. They still open under your domains. The same gear turns it back on at any time." })]),
+        ] : [
+          el("p", { class: "muted", style: "margin:0", text: `The IP address opens the web folder (${bare.folder}) again, with its folder sites, and phpMyAdmin and webmail open by IP. It never shows one of your domains.` }),
+        ]), [btn("Cancel", closeModal, "btn-ghost"), go]);
+      };
+      node = el("div", { class: "dm-note dm-ipnote" }, [icon("shield", 15),
+        el("span", { text: on ? `Access by IP address is on: the bare address opens the web folder (${bare.folder}), never one of your domains.`
+          : "Access by IP address is off: the bare address shows a placeholder page, and folder sites, phpMyAdmin and webmail don't open by IP." }),
+        gearBtn("Access by IP address", dialog)]);
+    }
+    node.id = "sites-bare-note";
+    if (open.length) { node.style.marginBottom = "14px"; parent.prepend(node); } else parent.append(node);
+  }
+
+  // Web servers can run side by side, each on a port of its own (System Applications and Domains both ask this way).
+  // The port is taken by another web server: ask in the page what to do. Resolves to
+  // { port } (run next to it on another port), { switch: true } (stop the other one) or null.
+  function portChoice(c) {
+    return new Promise((resolve) => {
+      let pick = "beside", done = false;
+      const finish = (v) => { if (done) return; done = true; resolve(v); closeModal(); };
+      const port = el("input", { type: "number", min: "1", max: "65535", value: String(c.suggested), class: "sa-port-inp", onclick: (ev) => ev.stopPropagation() });
+      const addr = el("code", { raw: true });
+      const showAddr = () => { addr.textContent = `http://${location.hostname}:${port.value || c.suggested}/`; };
+      port.oninput = showAddr; showAddr();
+      const opt = (key, title, badge, body) => {
+        const n = el("button", { type: "button", class: "sa-choice", onclick: () => { pick = key; paint(); } }, [
+          el("span", { class: "sa-choice-dot" }),
+          el("div", { class: "sa-choice-txt" }, [el("div", { class: "sa-choice-h" }, [el("b", { text: title }), badge ? el("span", { class: "pill good", text: badge }) : null]), ...body]),
+        ]);
+        n.dataset.key = key;
+        return n;
+      };
+      const beside = opt("beside", `Run ${c.app_name} next to ${c.other_name}`, "Recommended", [
+        el("p", { class: "muted", text: `Both servers keep running. ${c.other_name} stays on port ${c.port}, and ${c.app_name} gets its own port. You can change it later with the gear button on its card.` }),
+        el("div", { class: "sa-choice-row" }, [el("span", { class: "muted", text: "Port" }), port, el("span", { class: "muted", text: "Address" }), addr]),
+      ]);
+      const sw = opt("switch", `Switch to ${c.app_name}`, null, [
+        el("p", { class: "muted", text: `${c.other_name} is stopped and ${c.app_name} takes port ${c.port}. ${c.other_name} stays installed, and you can switch back at any time.` }),
+        c.other === "apache" ? el("p", { class: "muted", text: `The websites in this panel run on Apache, so they go offline until you switch back, together with phpMyAdmin, the .htaccess tools and the InstaWAFF firewall. Nothing is deleted.` }) : null,
+      ]);
+      const go = el("button", { class: "btn btn-primary", text: "Continue", onclick: () => {
+        if (pick === "switch") return finish({ switch: true });
+        const p = parseInt(port.value, 10);
+        if (!p || p < 1 || p > 65535) { toast("Enter a port between 1 and 65535", "bad"); port.focus(); return; }
+        if (p === c.port) { toast(`Port ${c.port} is the one ${c.other_name} uses, pick another`, "bad"); port.focus(); return; }
+        finish({ port: p });
+      } });
+      const paint = () => { [beside, sw].forEach((n) => n.classList.toggle("on", n.dataset.key === pick)); go.textContent = pick === "switch" ? `Stop ${c.other_name} and switch` : `Run on port ${port.value || c.suggested}`; };
+      port.addEventListener("input", paint);
+      paint();
+      openModal(`Port ${c.port} is in use by ${c.other_name}`, el("div", { class: "sa-choices" }, [
+        el("p", { class: "muted", text: `Only one web server can answer on a port. Choose how ${c.app_name} should start:` }), beside, sw]), [go]);
+      const m = document.querySelector("#modal");
+      if (m) { const obs = new MutationObserver(() => { if (!document.body.contains(m)) { obs.disconnect(); if (!done) { done = true; resolve(null); } } }); obs.observe(document.body, { childList: true }); }
+    });
+  }
+  // Run an action; when the port is busy (409) ask what to do and retry with the answer.
+  async function withSwitch(fn) {
+    try { return await fn(false, null); }
+    catch (e) {
+      if (e.status !== 409) { toast(e.message, "bad"); return null; }
+      const c = e.data && e.data.conflict;
+      if (!c || !c.app_name) { toast(e.message, "bad"); return null; }
+      const choice = await portChoice(c);
+      if (!choice) return null;
+      try { return await fn(!!choice.switch, choice.port || null); } catch (e2) { toast(e2.message, "bad"); return null; }
+    }
   }
 
   // Domains is one page for every web server: each server's sites sit under its own label.
@@ -6758,7 +6824,7 @@
   ];
 
   // The small mark that says which web server a website runs on. A letter on the server's colour, no logos.
-  const WS_NAMES = { apache: "Apache", nginx: "Nginx", caddy: "Caddy", lighttpd: "Lighttpd" };
+  const WS_NAMES = { apache: "Apache", nginx: "Nginx", caddy: "Caddy", lighttpd: "Lighttpd", openlitespeed: "OpenLiteSpeed" };
   const wsMark = (id) => el("span", { class: `ws-mark ws-${id}`, title: `Runs on ${WS_NAMES[id]}`, "aria-label": WS_NAMES[id], raw: true, text: WS_NAMES[id][0] });
 
   async function viewDomains(root) {
@@ -6776,22 +6842,28 @@
     const others = (rq && rq.web_servers) || [];
     const have = { apache: !ap || ap.installed, nginx: !!(ng && (ng.installed || ng.external)), caddy: !!(cd && cd.installed) };
     const here = WEB_SERVERS.filter((s) => have[s.id]);
-    // No headings: each row carries its server's mark, so the page stays one list of websites.
-    here.forEach((s) => {
+    // One list of websites for every web server: each row carries its server's mark (A, N, C), and the servers
+    // themselves get a line each above the list.
+    if (here.length) {
+      const ext = { ng, cd, noApache: !have.apache, barHost: el("div"),
+        refresh: async () => { [ext.ng, ext.cd] = await Promise.all([API.nginxStatus().catch(() => ext.ng), API.caddyStatus().catch(() => ext.cd)]); } };
       const body = el("div");
-      root.append(el("section", { class: "ws-sec" }, body));
-      if (s.id === "apache") viewApacheDomains(body);
-      else if (s.id === "nginx") nginxViews().nginx(body, { embedded: true, first: ng });
-      else caddyViews().caddy(body, { embedded: true, first: cd });
-    });
+      root.append(el("section", { class: "ws-sec" }, [ext.barHost, body]));
+      viewApacheDomains(body, ext);
+    }
     // Lighttpd serves one web folder: it has no websites of its own to list, so say where it is set up.
     const lt = others.find((w) => w.id === "lighttpd");
     if (lt) root.append(el("section", { class: "ws-sec" }, el("div", { class: "dm-note" }, [wsMark("lighttpd"),
       el("span", { text: lt.external ? "Lighttpd was installed outside this panel, so the panel leaves its settings alone."
         : "Lighttpd serves a single web folder, set under System Applications. For a website per domain use Apache, Nginx or Caddy: any of them can run next to it." }),
-      lt.external ? null : btn("Lighttpd settings", () => navigate("sysapps", { arg: "lighttpd" }), "btn-sm btn-ghost")])));
+      lt.external ? null : gearBtn("Lighttpd settings", () => navigate("sysapps", { arg: "lighttpd" }))])));
+    // OpenLiteSpeed keeps its websites in its own WebAdmin console: say where, and where the panel's part of it is.
+    const ols = others.find((w) => w.id === "openlitespeed");
+    if (ols) root.append(el("section", { class: "ws-sec" }, el("div", { class: "dm-note" }, [wsMark("openlitespeed"),
+      el("span", { text: `OpenLiteSpeed ${ols.active ? "is running" : "is stopped"}. Its websites are set up in its own WebAdmin console; its ports, limits and the console's password are under System Applications.` }),
+      gearBtn("OpenLiteSpeed settings", () => navigate("sysapps", { arg: "openlitespeed" }))])));
     // A hand-built Apache or Caddy keeps its settings where the panel doesn't write (Nginx says so in its own block).
-    others.filter((w) => w.external && !have[w.id] && w.id !== "lighttpd").forEach((w) => root.append(el("p", { class: "dm-note warn" }, [
+    others.filter((w) => w.external && !have[w.id] && w.id !== "lighttpd" && w.id !== "openlitespeed").forEach((w) => root.append(el("p", { class: "dm-note warn" }, [
       el("span", { text: `${w.name} is on this server at ` }), el("code", { raw: true, text: w.external }),
       el("span", { text: ", installed outside this panel, so its websites aren't managed here. Use the tools it came with." })])));
     if (!here.length) {
@@ -6817,12 +6889,12 @@
       host.replaceChildren(card);
       card.querySelector(".rq-actions .btn-primary").click();
     };
-    const install = async (s, swap) => {
+    const install = async (s) => {
       lock(true);
       note.replaceChildren(el("div", { class: "ax-stage" }, [el("span", { class: "bk-spin" }), el("b", { text: `Installing ${s.name}…` })]));
-      let r;
-      try { r = await API.sysappInstall(s.id, swap); }
-      catch (e) { return failed(e.message, e.status === 409 && !swap ? [btn(`Stop it and install ${s.name}`, () => install(s, true), "btn-sm btn-primary")] : []); }
+      let swap = false;
+      const r = await withSwitch((sw, port) => { swap = sw; return API.sysappInstall(s.id, sw, port); });
+      if (!r) { lock(false); note.replaceChildren(); return; }
       const tick = async () => {
         let j;
         try { j = await API.job(r.job); } catch (e) { timer = setTimeout(tick, 2000); return; }
@@ -6835,7 +6907,7 @@
       tick();
     };
     const rows = WEB_SERVERS.map((s, i) => {
-      const b = btn(`Install ${s.name}`, () => (s.id === "apache" ? installApache() : install(s, false)), i ? "btn-sm" : "btn-sm btn-primary");
+      const b = btn(`Install ${s.name}`, () => (s.id === "apache" ? installApache() : install(s)), i ? "btn-sm" : "btn-sm btn-primary");
       buttons.push(b);
       return el("li", { class: "rq-item" }, [el("span", { class: "rq-ico" }, icon("globe", 18)),
         el("div", { class: "rq-txt" }, [el("b", { raw: true, text: s.name }), el("span", { class: "muted", text: s.why })]), b]);
@@ -6851,8 +6923,9 @@
     return host;
   }
 
-  function viewApacheDomains(root) {
+  function viewApacheDomains(root, ext) {
     if (domState.manage) { const n = domState.manage; domState.manage = null; return viewDomainManage(root, n); }
+    ext = ext || {};
     const bar = el("div", { class: "dm-bar" });
     const search = el("input", { type: "search", placeholder: "Search domains…", class: "dm-search" });
     const bulk = el("select", { class: "dm-bulk" }, [
@@ -6866,11 +6939,181 @@
     ]);
     const applyBtn = el("button", { class: "btn btn-sm", text: "Apply" });
     bar.append(search, bulk, applyBtn, el("span", { class: "grow" }),
-      el("button", { class: "btn btn-primary", onclick: createDomainModal }, [icon("globe", 15), " Create a New Domain"]));
+      el("button", { class: "btn btn-primary", onclick: () => newDomain() }, [icon("globe", 15), " Create a New Domain"]),
+      el("button", { class: "btn dm-gear", title: "Web servers: choose which one runs and set it up (System Applications)", "aria-label": "Web servers",
+        onclick: () => navigate("sysapps") }, icon("packages", 18)));
+    if (ext.noApache) { bulk.hidden = true; applyBtn.hidden = true; }   // bulk actions are Apache's
     const body = el("div", {}, el("div", { class: "loading", text: "Loading…" }));
-    root.append(el("p", { class: "muted dm-intro", text: "Manage your websites: document roots, HTTPS, redirects and more. Changes are tested with apache2ctl before they go live." }), bar, body);
+    root.append(el("p", { class: "muted dm-intro", text: ext.noApache ? "Manage your websites: folders, HTTPS and more. Every change is checked by the web server before it goes live."
+      : "Manage your websites: document roots, HTTPS, redirects and more. Changes are tested with apache2ctl before they go live." }), bar, body);
     let data = null;
     const selected = new Set();
+
+    // ---- Websites on Nginx and Caddy: rows of the same list, each with its server's mark ----
+    const WS_SSL = { none: ["No SSL", "dim"], selfsigned: ["Self-signed", "warn"], letsencrypt: ["Let's Encrypt", "good"], internal: ["Caddy's own", "warn"], auto: ["Automatic", "good"] };
+    const otherServers = () => [["nginx", ext.ng, (nginxViews().nginxTools || {})], ["caddy", ext.cd, (caddyViews().caddyTools || {})]].filter(([, st]) => st && st.installed);
+    const portOf = (st, https) => { const p = st.ports && (https ? st.ports.https : st.ports.http); return p && p !== (https ? 443 : 80) ? `:${p}` : ""; };
+    // "Apache stopped" on a row: the server this website or folder site belongs to isn't running, so it can't be reached.
+    const stoppedPill = (id) => {
+      const o = otherServers().find(([x]) => x === id);
+      const down = id === "apache" ? apacheDown() : !!(o && !o[1].active);
+      return down ? el("span", { class: "pill warn", title: `${WS_NAMES[id]} isn't running, so this website can't be reached`, text: `${WS_NAMES[id]} stopped` }) : null;
+    };
+    const apacheDown = () => !!(data && data.server && data.server.apache_active === false);
+    const otherTotal = () => otherServers().reduce((n, [, st]) => n + (st.sites || []).length, 0);
+    function otherRows(q) {
+      const out = [];
+      otherServers().forEach(([id, st, tools]) => (st.sites || []).forEach((s) => {
+        const hay = [s.server_name, ...(s.aliases || []), s.docroot || "", s.proxy || ""].join(" ").toLowerCase();
+        if (q && !hay.includes(q)) return;
+        const https = !!s.https && s.https !== "none";
+        const [sslText, sslTone] = WS_SSL[s.https] || [s.https || "No SSL", "dim"];
+        const ico = (title, name, fn, cls) => el("button", { class: `btn btn-sm btn-ghost dm-ico ${cls || ""}`, title, onclick: fn }, icon(name, 14));
+        const doing = async (fn, ok) => { try { await fn(); if (ok) toast(ok, "good"); } catch (e) { toast(e.message, "bad"); } load(); };
+        const cb = el("input", { type: "checkbox", class: "dm-cb" });
+        cb.disabled = true;
+        const settings = { server_name: s.server_name, aliases: s.aliases || [], mode: s.mode, docroot: s.docroot || "", proxy: s.proxy || "", https: s.https, force_https: !!s.force_https, max_body_mb: s.max_body_mb || 64, custom: s.custom || "" };
+        out.push(el("tr", { class: s.enabled && st.active ? "" : "dm-off" }, [
+          el("td", {}, cb),
+          el("td", {}, el("div", { class: "dm-name" }, [
+            el("a", { href: `${https ? "https" : "http"}://${s.server_name}${portOf(st, https)}/`, target: "_blank", rel: "noopener", title: "Open site" }, [wsMark(id), " ", el("span", { raw: true, text: s.server_name })]),
+            (s.aliases || []).length ? el("span", { class: "dm-alias", text: "+ " + s.aliases.join(", ") }) : null,
+            el("span", { class: "dm-tags" }, [
+              st.active ? null : el("span", { class: "pill warn", title: `${WS_NAMES[id]} isn't running, so this website can't be reached`, text: `${WS_NAMES[id]} stopped` }),
+              s.enabled ? null : el("span", { class: "pill warn", text: "disabled" }),
+              s.mode === "proxy" ? el("span", { class: "pill dim", text: "reverse proxy" }) : s.mode === "php" ? el("span", { class: "pill dim", raw: true, text: "PHP" }) : null,
+              st.active && s.enabled && s.answer && !/^[23]/.test(String(s.answer)) ? el("span", { class: "pill warn", title: "What this server answered for the website when asked just now", text: `answers ${s.answer}` }) : null,
+            ]),
+          ])),
+          el("td", {}, el("span", { class: "dm-root" }, [icon(s.mode === "proxy" ? "redirect" : "home", 13), " ", el("span", { raw: true, text: s.mode === "proxy" ? s.proxy : s.docroot })])),
+          el("td", { class: "muted", text: "Not Redirected" }),
+          id === "nginx" ? el("td", {}, sw(!!s.force_https, (v, inp) => doing(async () => {
+            try { await API.nginxSiteSave(s.server_name, { ...settings, force_https: v }); } catch (e) { inp.checked = !v; throw e; }
+          }, `Force HTTPS ${v ? "on" : "off"} · ${s.server_name}`), { disabled: !https, title: https ? "Redirect all HTTP traffic to HTTPS" : "Turn HTTPS on for this website first (Manage)" }))
+            : el("td", { class: "muted", title: "Caddy sends http to https by itself once the website has HTTPS", text: https ? "automatic" : "-" }),
+          el("td", {}, el("span", { class: `pill ${sslTone}`, text: sslText })),
+          el("td", { class: "muted", title: "The file list switch is for websites on Apache", text: "-" }),
+          el("td", { class: "actions" }, el("div", { class: "dm-acts" }, [
+            el("button", { class: "btn btn-sm", onclick: () => tools.siteForm(s, load) }, [icon("services", 13), " Manage"]),
+            dmSlot(s.mode !== "proxy" && s.docroot, () => ico(`Files: open ${s.docroot} in the File Manager`, "folder", () => { fmState.cwd = s.docroot; navigate("files"); })),
+            dmSlot(id === "nginx" && s.https !== "letsencrypt", () => ico("Get a free Let's Encrypt certificate", "lock", () => tools.certDialog(s, load))),
+            dmSlot(id === "nginx" && s.mode === "php", () => ico("Install WordPress into this website", "wand", () => tools.wordpressDialog(s, load))),
+            ico(id === "nginx" ? "Logs: errors and visitors" : "Visitor log", "listing", () => tools.logsDialog(s)),
+            ico(s.enabled ? "Turn this website off" : "Turn this website on", s.enabled ? "pause" : "play",
+              () => doing(() => (id === "nginx" ? API.nginxSiteEnable : API.caddySiteEnable)(s.server_name, !s.enabled), `${s.server_name} is ${s.enabled ? "off" : "on"}`)),
+            ico(`Delete ${s.server_name}`, "trash", () => tools.deleteDialog(s, load), "dm-del"),
+          ])),
+        ]));
+      }));
+      return out;
+    }
+
+    // Nothing about the servers themselves sits above the list: they are started, stopped and set up under System
+    // Applications (the gear next to "Create a New Domain"). Only what stops websites from answering is said here.
+    function drawServers() {
+      if (!ext.barHost) return;
+      const servers = otherServers();
+      const ng = ext.ng, notes = [];
+      const run = (label, fn, cls) => btn(label, async () => { try { await fn(); } catch (e) { toast(e.message, "bad"); } load(); }, `btn-sm ${cls || "btn-ghost"}`);
+      const apacheOn = !ext.noApache && !apacheDown();
+      if (servers.length && !apacheOn && !servers.some(([, st]) => st.active)) notes.push(el("div", { class: "dm-note warn" }, [icon("error", 15),
+        el("span", { text: "No web server is running, so no website here answers." }), btn("Start one", () => navigate("sysapps"), "btn-sm btn-primary")]));
+      servers.filter(([, st]) => st.active).forEach(([id, st]) => {
+        const name = WS_NAMES[id];
+        if (id === "nginx" && !st.default_site && !st.other_default) notes.push(el("div", { class: "dm-note warn" }, [icon("error", 15),
+          el("span", { text: "Requests by IP address or an unknown name get Nginx's sample page, not /var/www/html, so folder sites aren't visible." }),
+          run("Serve /var/www/html", async () => { await API.nginxDefault(); toast("Done", "good"); }, "btn-primary")]));
+        if (st.config && !st.config.ok) notes.push(el("pre", { class: "dm-note warn", style: "white-space:pre-wrap", text: `The ${name} configuration has an error:\n${st.config.output}` }));
+        if (id === "nginx" && st.proxy_blocked && (st.sites || []).some((x) => x.mode === "proxy")) notes.push(el("div", { class: "dm-note warn" }, [icon("error", 15),
+          el("span", { text: "SELinux is stopping Nginx from reaching your reverse proxy apps, so visitors get a 502 error." }), run("Allow it", async () => { await API.nginxAllowProxy(); toast("Allowed", "good"); }, "btn-primary")]));
+      });
+      if (ng && !ng.installed && ng.external) notes.push(el("p", { class: "dm-note warn" }, [el("span", { text: "Nginx is on this server at " }), el("code", { raw: true, text: ng.external }),
+        el("span", { text: ", installed outside this panel (by hand or by another control panel). It keeps its settings somewhere this page doesn't write to, so its websites aren't managed here. Use the tools it came with." })]));
+      ext.barHost.replaceChildren(...notes);
+    }
+
+    // "Create a New Domain" never asks which web server: the website goes on the one that is running (the one picked under
+    // System Applications). With several running it is the one on port 80; with none, the only one installed.
+    function newDomain() {
+      const picks = [ext.noApache ? null : ["apache", () => createDomainModal(), !apacheDown(), true],
+        ...otherServers().map(([id, st, tools]) => [id, () => tools.siteForm(null, load), !!st.active, !st.ports || st.ports.http === 80])].filter(Boolean);
+      if (!picks.length) return createDomainModal();
+      const up = picks.filter((p) => p[2]);
+      const pick = up.length ? (up.find((p) => p[3]) || up[0]) : picks.length === 1 ? picks[0] : null;
+      if (pick) return pick[1]();
+      openModal("No web server is running", el("p", { class: "muted", style: "margin:0", text: "Start the web server you want under System Applications, then create the website: it goes on the server that is running." }),
+        [btn("Cancel", closeModal, "btn-ghost"), btn("Open System Applications", () => { closeModal(); navigate("sysapps"); }, "btn-primary")]);
+    }
+
+    // Folder sites on a server without Apache: folders in /var/www/html, answered by Nginx or Caddy at http://<this server>/<name>.
+    // A folder site on Nginx or Caddy: a folder in /var/www/html that the running one of them answers for.
+    function otherFolderCreate() {
+      const host = location.hostname, base = webf.base || "/var/www/html";
+      const name = el("input", { type: "text", placeholder: "mysite", autocomplete: "off" });
+      const notice = el("div");
+      const go = btn("Create folder site", async () => {
+        try { const r = await API.webFolderCreate(name.value.trim()); closeModal(); toast(`http://${host}/${r.name}/ is ready`, "good"); load(); }
+        catch (e) { notice.replaceChildren(el("p", { class: "dm-note warn", style: "white-space:pre-wrap", text: e.message })); }
+      }, "btn-primary");
+      openModal("New folder site", el("div", {}, [
+        el("p", { class: "muted", text: `A website at http://${host}/<name>/, with no domain needed. Its files live in ${base}/<name>.` }),
+        field("Name", name), notice]), [btn("Cancel", closeModal, "btn-ghost"), go]);
+      setTimeout(() => name.focus(), 50);
+    }
+    const otherFolderRemove = (f) => openModal(`Remove /${f.name}?`, el("div", {}, [
+      el("p", { text: `http://${location.hostname}/${f.name}/ stops answering, and ${f.path} moves to the recycle bin (/var/lib/aurora/trash), so it isn't gone for good.` })]),
+      [btn("Cancel", closeModal, "btn-ghost"), btn("Remove folder site", async () => {
+        try { await API.webFolderRemove(f.name); closeModal(); toast(`Removed /${f.name}`, "good"); load(); } catch (e) { toast(e.message, "bad"); }
+      }, "btn-danger")]);
+    // "New folder site" goes on the web server that is running, like "Create a New Domain": Nginx or Caddy when Apache is stopped.
+    const folderServer = () => {
+      if (ext.noApache) return (otherServers().find(([, st]) => st.active) || otherServers()[0] || ["nginx"])[0];
+      if (!apacheDown()) return "apache";
+      const up = otherServers().filter(([, st]) => st.active);
+      return ((up.find(([, st]) => !st.ports || st.ports.http === 80) || up[0] || ["apache"])[0]);
+    };
+    const newFolderSite = () => (folderServer() === "apache" ? createDomainModal("folder") : otherFolderCreate());
+    const otherFolderRow = (f, srv, cols) => el("tr", { class: f.enabled === false ? "dm-off" : "" }, [
+      el("td", {}, el("div", { class: "dm-name" }, [
+        el("a", { href: `http://${location.hostname}/${encodeURIComponent(f.name)}/`, target: "_blank", rel: "noopener", title: "Open site" }, [wsMark(f.server || srv), ` ${location.hostname}/${f.name}/`]),
+        el("span", { class: "dm-tags" }, [stoppedPill(f.server || srv),
+          f.enabled === false ? el("span", { class: "pill warn", title: "Visitors get Forbidden at this address until access is switched on again", text: "access off" }) : null,
+          f.has_index || f.enabled === false ? null : el("span", { class: "pill warn", title: "Visitors get an error at this address until the folder has an index.html or index.php", text: "no index page" })]),
+      ])),
+      el("td", {}, el("span", { class: "dm-root" }, [icon("home", 13), " ", f.path])),
+      cols === 4 ? el("td", {}, sw(false, () => {}, { disabled: true, title: `The file list is switched per folder on Apache only. On ${WS_NAMES[f.server || srv] || "this server"} a folder without an index page shows no list.` })) : null,
+      el("td", { class: "actions" }, el("div", { class: "dm-acts" }, [
+        el("button", { class: "btn btn-sm btn-ghost dm-ico", title: `Files: open ${f.path} in the File Manager`, onclick: () => { fmState.cwd = f.path; navigate("files"); } }, icon("folder", 14)),
+        shadowBtn(`folder:${f.name}`),
+        el("button", { class: "btn btn-sm btn-ghost dm-ico", title: f.enabled === false ? `Switch access to /${f.name} back on` : `Switch access to /${f.name} off: visitors get Forbidden, the files stay, and it can be switched on again`,
+          onclick: async (e) => {
+            const b = e.currentTarget;
+            b.disabled = true;
+            try { await API.webFolderEnabled(f.name, f.enabled === false); toast(`/${f.name}: access ${f.enabled === false ? "on" : "off"}`, "good"); load(); }
+            catch (err) { toast(err.message, "bad"); b.disabled = false; }
+          } }, icon(f.enabled === false ? "play" : "pause", 14)),
+        el("button", { class: "btn btn-sm btn-ghost dm-ico dm-del", title: "Remove this folder site (its files go to the recycle bin)", onclick: () => otherFolderRemove(f) }, icon("trash", 13)),
+      ])),
+    ]);
+
+    function folderSectionOther(q) {
+      const host = location.hostname, srv = folders.server || (otherServers()[0] || [])[0] || "nginx";
+      const items = (folders.sites || []).filter((f) => !q || f.name.toLowerCase().includes(q));
+      const box = el("div", { class: "dm-folders" }, [el("div", { class: "dm-folders-h" }, [
+        icon("folder", 16), el("h3", { text: "Folder sites" }),
+        el("span", { class: "muted", style: "font-size:13px", text: `http://${host}/name, no domain needed` }),
+        el("span", { class: "grow" }),
+        el("button", { class: "btn btn-sm", onclick: otherFolderCreate }, [icon("folder", 13), " New folder site"])])]);
+      if (!items.length) {
+        box.append(el("p", { class: "muted", text: q ? "No folder sites match." : `None yet. A folder site lives at http://${host}/<name>/, in ${folders.base || "/var/www/html"}/<name>.` }));
+        return box;
+      }
+      box.append(el("div", { class: "table-wrap" }, el("table", { class: "dm-table" }, [
+        el("thead", {}, el("tr", {}, ["Address", "Folder", ""].map((h) => el("th", { text: h })))),
+        el("tbody", {}, items.map((f) => otherFolderRow(f, srv, 3))),
+      ])));
+      return box;
+    }
 
     function render() {
       body.innerHTML = "";
@@ -6883,7 +7126,7 @@
         const cb = el("input", { type: "checkbox", class: "dm-cb", onchange: (e) => { e.target.checked ? selected.add(s.server_name) : selected.delete(s.server_name); } });
         cb.checked = selected.has(s.server_name); if (s.system) cb.disabled = true;
         const scheme = s.ssl !== "none" ? "https" : "http";
-        return el("tr", { class: s.enabled ? "" : "dm-off" }, [
+        return el("tr", { class: s.enabled && !apacheDown() ? "" : "dm-off" }, [
           el("td", {}, cb),
           el("td", {}, el("div", { class: "dm-name" }, [
             el("a", { href: `${scheme}://${s.server_name}/`, target: "_blank", rel: "noopener", title: "Open site" }, [wsMark("apache"), " ", s.server_name]),
@@ -6893,6 +7136,7 @@
             el("span", { class: "dm-tags" }, [
               s.system ? el("span", { class: "pill dim", text: "system" }) : null,
               !s.managed && !s.system ? el("span", { class: "pill dim", title: "Hand-written config, saving it once lets AuroraPanel manage it (original is backed up)", text: "manual" }) : null,
+              stoppedPill("apache"),
               !s.enabled ? el("span", { class: "pill warn", text: "disabled" }) : null,
               s.maintenance ? el("span", { class: "pill warn", text: "maintenance" }) : null,
               // No index page + no file list = Apache answers 403 Forbidden.
@@ -6922,41 +7166,52 @@
             dmSlot(!isIp(s.server_name), () => el("button", { class: "btn btn-sm btn-ghost dm-ico", title: "DNS records", onclick: () => openDns(s.server_name.replace(/^www\./, "")) }, icon("zone", 14))),
             dmSlot(!isIp(s.server_name), () => el("button", { class: "btn btn-sm btn-ghost dm-ico", title: "DNS & WHOIS check", onclick: () => showDomainInfo(s.server_name) }, icon("search", 13))),
             dmSlot(s.docroot, () => shadowBtn(`site:${s.server_name}`)),
+            el("button", { class: "btn btn-sm btn-ghost dm-ico", title: s.enabled ? `Switch access to ${s.server_name} off: it stops answering, and can be switched on again` : `Switch access to ${s.server_name} back on`,
+              onclick: async (e) => {
+                const b = e.currentTarget;
+                b.disabled = true;
+                try { await API.siteToggle(s.system ? s.conf : s.server_name, "enabled", !s.enabled); toast(`${s.server_name} is ${s.enabled ? "off" : "on"}`, "good"); load(); }
+                catch (err) { toast(err.message, "bad"); b.disabled = false; }
+              } }, icon(s.enabled ? "pause" : "play", 14)),
             dmSlot(!s.system, () => el("button", { class: "btn btn-sm btn-ghost dm-ico dm-del", title: `Delete ${s.server_name}`, onclick: () => removeDomainModal(s, (r) => removed(r, s.server_name)) }, icon("trash", 13))),
           ])),
         ]);
       });
-      body.append(el("div", { class: "dm-count muted", text: `Displaying ${list.length} of ${data.sites.length} domain${data.sites.length === 1 ? "" : "s"}` }));
-      if (!list.length) body.append(el("div", { class: "cw-empty" }, [icon("globe", 28), el("b", { text: q ? "No matches" : "No domains yet" }), el("span", { class: "muted", text: "Create one to get a site running on this Pi." })]));
+      const more = otherRows(q), total = data.sites.length + otherTotal();
+      body.append(el("div", { class: "dm-count muted", text: `Displaying ${list.length + more.length} of ${total} domain${total === 1 ? "" : "s"}` }));
+      if (!list.length && !more.length) body.append(el("div", { class: "cw-empty" }, [icon("globe", 28), el("b", { text: q ? "No matches" : "No domains yet" }), el("span", { class: "muted", text: "Create one to get a site running on this Pi." })]));
       else body.append(el("div", { class: "table-wrap" }, el("table", { class: "dm-table" }, [
         el("thead", {}, el("tr", {}, [el("th", {}, all), ...["Domain", "Document Root", "Redirects To", "Force HTTPS", "SSL", "File list", ""].map((h) => el("th", { text: h }))])),
-        el("tbody", {}, rows),
+        el("tbody", {}, [...rows, ...more]),
       ])));
-      body.append(folderSection(q));
+      body.append(ext.noApache ? folderSectionOther(q) : folderSection(q));
     }
 
     // Sites served from a folder on this Pi's own address: http(s)://<ip>/<name>.
     function folderSection(q) {
       const host = location.hostname;
       const items = (folders.sites || []).filter((f) => !q || f.name.includes(q) || f.path.toLowerCase().includes(q));
-      const found = (folders.found || []).filter((f) => !q || f.name.toLowerCase().includes(q) || f.path.toLowerCase().includes(q));
+      const theirs = (webf.sites || []).filter((f) => f.owned && !(folders.sites || []).some((x) => x.name === f.name) && (!q || f.name.toLowerCase().includes(q)));
+      const found = (folders.found || []).filter((f) => !theirs.some((x) => x.name === f.name) && (!q || f.name.toLowerCase().includes(q) || f.path.toLowerCase().includes(q)));
       const box = el("div", { class: "dm-folders" }, [el("div", { class: "dm-folders-h" }, [
         icon("folder", 16), el("h3", { text: "Folder sites" }),
         el("span", { class: "muted", style: "font-size:13px", text: `http(s)://${host}/name, no domain needed` }),
         el("span", { class: "grow" }),
-        el("button", { class: "btn btn-sm", onclick: () => createDomainModal("folder") }, [icon("folder", 13), " New folder site"])])]);
-      if (!items.length && !found.length) {
+        el("button", { class: "btn btn-sm", onclick: newFolderSite }, [icon("folder", 13), " New folder site"])])]);
+      if (!items.length && !found.length && !theirs.length) {
         box.append(el("p", { class: "muted", text: q ? "No folder sites match." : `None yet. A folder site lives at http://${host}/<name>/, in ${folders.base || "/var/www/html"}/<name> or any folder you pick.` }));
         return box;
       }
       box.append(el("div", { class: "table-wrap" }, el("table", { class: "dm-table" }, [
         el("thead", {}, el("tr", {}, ["Address", "Folder", "File list", ""].map((h) => el("th", { text: h })))),
-        el("tbody", {}, [...items.map((f) => el("tr", { class: f.exists ? "" : "dm-off" }, [
+        el("tbody", {}, [...items.map((f) => el("tr", { class: f.exists && f.enabled !== false ? "" : "dm-off" }, [
           el("td", {}, el("div", { class: "dm-name" }, [
-            el("a", { href: `http://${host}/${f.name}/`, target: "_blank", rel: "noopener", title: "Open site" }, [icon("link", 13), ` ${host}/${f.name}/`]),
+            el("a", { href: `http://${host}/${f.name}/`, target: "_blank", rel: "noopener", title: "Open site" }, [wsMark("apache"), ` ${host}/${f.name}/`]),
             el("span", { class: "dm-tags" }, [
+              stoppedPill("apache"),
               f.alias ? el("span", { class: "pill dim", title: "Outside the default site's folder, served through an Apache Alias", text: "alias" }) : null,
               f.exists ? null : el("span", { class: "pill warn", text: "folder missing" }),
+              f.enabled === false ? el("span", { class: "pill warn", title: "Visitors get Forbidden at this address until access is switched on again", text: "access off" }) : null,
               // No index page + no file list = Apache answers 403 Forbidden.
               f.exists && !f.has_index && !f.indexes ? el("span", { class: "pill warn", title: "Visitors get 403 Forbidden at this address: add an index.html, or turn on the file list", text: "no index page" }) : null]),
           ])),
@@ -6968,14 +7223,23 @@
           el("td", { class: "actions" }, el("div", { class: "dm-acts" }, [
             el("button", { class: "btn btn-sm btn-ghost dm-ico", title: `Files: open ${f.path} in the File Manager`, onclick: () => { fmState.cwd = f.path; navigate("files"); } }, icon("folder", 14)),
             shadowBtn(`folder:${f.name}`),
+            el("button", { class: "btn btn-sm btn-ghost dm-ico", title: f.enabled === false ? `Switch access to /${f.name} back on` : `Switch access to /${f.name} off: visitors get Forbidden, the files stay, and it can be switched on again`,
+              onclick: async (e) => {
+                const b = e.currentTarget;
+                b.disabled = true;
+                try { await API.folderSiteEnabled(f.name, f.enabled === false); toast(`/${f.name}: access ${f.enabled === false ? "on" : "off"}`, "good"); load(); }
+                catch (err) { toast(err.message, "bad"); b.disabled = false; }
+              } }, icon(f.enabled === false ? "play" : "pause", 14)),
             el("button", { class: "btn btn-sm btn-ghost dm-ico dm-del", title: "Remove this folder site (optionally its files, with a backup first)", onclick: () => removeFolderSite(f) }, icon("trash", 13)),
           ])),
         ])),
+        ...theirs.map((f) => otherFolderRow(f, f.server, 4)),
         // Folders already in the web root that nobody set up here: Apache serves them anyway, so show them and offer to adopt them.
         ...found.map((f) => el("tr", { class: "dm-found" }, [
           el("td", {}, el("div", { class: "dm-name" }, [
-            el("a", { href: `http://${host}/${encodeURIComponent(f.name)}/`, target: "_blank", rel: "noopener", title: "Open" }, [icon("link", 13), ` ${host}/${f.name}/`]),
+            el("a", { href: `http://${host}/${encodeURIComponent(f.name)}/`, target: "_blank", rel: "noopener", title: "Open" }, [wsMark("apache"), ` ${host}/${f.name}/`]),
             el("span", { class: "dm-tags" }, [
+              stoppedPill("apache"),
               el("span", { class: "pill warn", title: `Found in ${folders.base} but not set up as a folder site. Apache serves it all the same.`, text: "found, not set up" }),
               f.has_index ? null : el("span", { class: "pill dim", title: "No index page: visitors see a file list or 403 Forbidden", text: "no index page" }),
               el("span", { class: "pill dim", text: `${f.entries} item${f.entries === 1 ? "" : "s"}` }),
@@ -6997,7 +7261,7 @@
       ])));
       return box;
     }
-    let folders = { sites: [] }, shadowInfo = { sites: [] };
+    let folders = { sites: [] }, shadowInfo = { sites: [] }, webf = { sites: [] };   // webf: folder sites of Nginx and Caddy
     // Shadow Copies button: lit when the site keeps a version history; opens its timeline.
     const shadowBtn = (id) => {
       const s = (shadowInfo.sites || []).find((x) => x.id === id);
@@ -7046,21 +7310,26 @@
       ]), [go]);
     }
     const load = async () => { await guardedLoad(async () => {
-      [data, folders, shadowInfo] = await Promise.all([API.sites(), API.folderSites().catch(() => ({ sites: [] })), API.shadow().catch(() => ({ sites: [] }))]);
+      if (ext.refresh) await ext.refresh();
+      [data, folders, shadowInfo] = await Promise.all([
+        ext.noApache ? { supported: true, sites: [], server: {} } : API.sites(),
+        (ext.noApache ? API.webFolders() : API.folderSites()).catch(() => ({ sites: [] })), API.shadow().catch(() => ({ sites: [] }))]);
+      webf = ext.noApache ? folders : otherServers().length ? await API.webFolders().catch(() => ({ sites: [] })) : { sites: [] };
       render();
+      drawServers();
       otherDomains(otherBox, data, load);
       const srv = data.server || {};
       const old = document.getElementById("sites-server-note");
       if (old) old.remove();
       bareNote(otherBox.parentNode, data.bare, load);
-      if (srv.apache_active === false) {
+      // Apache stopped while another server answers: the switch above and the rows say so. Alone, it gets its banner.
+      if (srv.apache_active === false && !otherServers().length) {
         otherBox.parentNode.prepend(el("div", { id: "sites-server-note", class: "dm-note warn", style: "margin-bottom:14px" }, [
           icon("error", 15),
-          el("span", { text: `Apache isn't running${srv.other ? `, ${srv.other} is on port 80 instead` : ""}. The sites below are set up in Apache, so visitors can't reach them right now, and the WAF Firewall isn't protecting anything. Your files are safe.` }),
-          ...(srv.other === "nginx" ? [btn("Manage Nginx websites", () => navigate("nginx"), "btn-sm btn-primary")] : []),
-          btn("Switch back to Apache", async () => {
-            try { await API.sysappControl("apache", "start", true); toast("Apache is running", "good"); load(); } catch (e) { toast(e.message, "bad"); }
-          }, "btn-sm btn-ghost"),
+          el("span", { text: "Apache isn't running, so visitors can't reach the websites below right now. Your files are safe." }),
+          btn("Start Apache", async () => {
+            if (await withSwitch((sw, port) => API.sysappControl("apache", "start", sw, port))) { toast("Apache is running", "good"); load(); }
+          }, "btn-sm btn-primary"),
         ]));
       }
     }); };
@@ -9934,60 +10203,6 @@
     root.prepend(intro, body);
     state.cleanups.push(jp.stop);
 
-    // The port is taken by another web server: ask in the page what to do. Resolves to
-    // { port } (run next to it on another port), { switch: true } (stop the other one) or null.
-    function portChoice(c) {
-      return new Promise((resolve) => {
-        let pick = "beside", done = false;
-        const finish = (v) => { if (done) return; done = true; resolve(v); closeModal(); };
-        const port = el("input", { type: "number", min: "1", max: "65535", value: String(c.suggested), class: "sa-port-inp", onclick: (ev) => ev.stopPropagation() });
-        const addr = el("code", { raw: true });
-        const showAddr = () => { addr.textContent = `http://${location.hostname}:${port.value || c.suggested}/`; };
-        port.oninput = showAddr; showAddr();
-        const opt = (key, title, badge, body) => {
-          const n = el("button", { type: "button", class: "sa-choice", onclick: () => { pick = key; paint(); } }, [
-            el("span", { class: "sa-choice-dot" }),
-            el("div", { class: "sa-choice-txt" }, [el("div", { class: "sa-choice-h" }, [el("b", { text: title }), badge ? el("span", { class: "pill good", text: badge }) : null]), ...body]),
-          ]);
-          n.dataset.key = key;
-          return n;
-        };
-        const beside = opt("beside", `Run ${c.app_name} next to ${c.other_name}`, "Recommended", [
-          el("p", { class: "muted", text: `Both servers keep running. ${c.other_name} stays on port ${c.port}, and ${c.app_name} gets its own port. You can change it later with the gear button on its card.` }),
-          el("div", { class: "sa-choice-row" }, [el("span", { class: "muted", text: "Port" }), port, el("span", { class: "muted", text: "Address" }), addr]),
-        ]);
-        const sw = opt("switch", `Switch to ${c.app_name}`, null, [
-          el("p", { class: "muted", text: `${c.other_name} is stopped and ${c.app_name} takes port ${c.port}. ${c.other_name} stays installed, and you can switch back at any time.` }),
-          c.other === "apache" ? el("p", { class: "muted", text: `The websites in this panel run on Apache, so they go offline until you switch back, together with phpMyAdmin, the .htaccess tools and the InstaWAFF firewall. Nothing is deleted.` }) : null,
-        ]);
-        const go = el("button", { class: "btn btn-primary", text: "Continue", onclick: () => {
-          if (pick === "switch") return finish({ switch: true });
-          const p = parseInt(port.value, 10);
-          if (!p || p < 1 || p > 65535) { toast("Enter a port between 1 and 65535", "bad"); port.focus(); return; }
-          if (p === c.port) { toast(`Port ${c.port} is the one ${c.other_name} uses, pick another`, "bad"); port.focus(); return; }
-          finish({ port: p });
-        } });
-        const paint = () => { [beside, sw].forEach((n) => n.classList.toggle("on", n.dataset.key === pick)); go.textContent = pick === "switch" ? `Stop ${c.other_name} and switch` : `Run on port ${port.value || c.suggested}`; };
-        port.addEventListener("input", paint);
-        paint();
-        openModal(`Port ${c.port} is in use by ${c.other_name}`, el("div", { class: "sa-choices" }, [
-          el("p", { class: "muted", text: `Only one web server can answer on a port. Choose how ${c.app_name} should start:` }), beside, sw]), [go]);
-        const m = document.querySelector("#modal");
-        if (m) { const obs = new MutationObserver(() => { if (!document.body.contains(m)) { obs.disconnect(); if (!done) { done = true; resolve(null); } } }); obs.observe(document.body, { childList: true }); }
-      });
-    }
-    // Run an action; when the port is busy (409) ask what to do and retry with the answer.
-    async function withSwitch(fn) {
-      try { return await fn(false, null); }
-      catch (e) {
-        if (e.status !== 409) { toast(e.message, "bad"); return null; }
-        const c = e.data && e.data.conflict;
-        if (!c || !c.app_name) { toast(e.message, "bad"); return null; }
-        const choice = await portChoice(c);
-        if (!choice) return null;
-        try { return await fn(!!choice.switch, choice.port || null); } catch (e2) { toast(e2.message, "bad"); return null; }
-      }
-    }
     // A yes/no question in the page. `danger` is the label of the button that goes ahead.
     function ask(title, lines, danger) {
       return new Promise((resolve) => {
@@ -10106,10 +10321,10 @@
         body.innerHTML = "";
         if (!d.supported) { body.append(el("p", { class: "empty", text: "One-click install is not available on this system yet." })); return; }
         body.append(
-          el("h3", { text: "Web servers" }), grid(d.apps.filter((a) => a.group === "web")),
-          el("h3", { text: "Databases" }), grid(d.apps.filter((a) => a.group === "db")),
-          el("h3", { text: "Extras" }), grid(d.apps.filter((a) => a.group === "extra")),
-          el("h3", { text: "Mail, DNS & security" }), grid(d.apps.filter((a) => a.group === "server")),
+          el("h3", { class: "sa-group-h", text: "Web servers" }), grid(d.apps.filter((a) => a.group === "web")),
+          el("h3", { class: "sa-group-h", text: "Databases" }), grid(d.apps.filter((a) => a.group === "db")),
+          el("h3", { class: "sa-group-h", text: "Extras" }), grid(d.apps.filter((a) => a.group === "extra")),
+          el("h3", { class: "sa-group-h", text: "Mail, DNS & security" }), grid(d.apps.filter((a) => a.group === "server")),
         );
       });
     }
@@ -10122,7 +10337,7 @@
   // ======================================================================
   //  Software: one system application's configuration (#/sysapps/<id>[:tab])
   // ======================================================================
-  const APP_NAMES = { apache: "Apache", nginx: "Nginx", lighttpd: "Lighttpd", caddy: "Caddy", phpfpm: "PHP-FPM", mariadb: "MariaDB", postgresql: "PostgreSQL", redis: "Redis", memcached: "Memcached", vsftpd: "vsftpd (FTP)" };
+  const APP_NAMES = { apache: "Apache", nginx: "Nginx", lighttpd: "Lighttpd", caddy: "Caddy", openlitespeed: "OpenLiteSpeed", phpfpm: "PHP-FPM", mariadb: "MariaDB", postgresql: "PostgreSQL", redis: "Redis", memcached: "Memcached", vsftpd: "vsftpd (FTP)" };
   function viewAppConfig(root, id) {
     $("#view-title").textContent = `${APP_NAMES[id] || id}, configuration`;
     document.title = `${APP_NAMES[id] || id} · AuroraPanel`;
@@ -10156,19 +10371,34 @@
             if (id === "apache") pane.append(apachePortCard());
             if (d.pool_file) pane.append(el("p", { class: "dm-hint", text: `PHP ${d.version} pool: ${d.pool_file}` }));
             const form = settingsForm(d.schema, d.values, { boolValues: d.bool_values });
-            const save = btn("Save & apply", async () => {
+            // The bar under the form says what is waiting: nothing to save until something changed, then how much, with a way back.
+            const state = el("span", { class: "sf-bar-state" });
+            const discard = btn("Discard", () => { pane.innerHTML = ""; appSettingsTab(pane); }, "btn-ghost");
+            const save = el("button", { class: "btn btn-primary sf-save", onclick: async () => {
               const ch = form.changes();
-              if (!Object.keys(ch).length) { toast("Nothing changed", "good"); return; }
-              save.disabled = true;
+              if (!Object.keys(ch).length) return;
+              save.disabled = true; discard.disabled = true;
+              state.textContent = tr("Checking and applying…");
               try {
                 const r = await API.appSettingsSave(id, ch);
                 toast(`${APP_NAMES[id]} updated`, "good");
                 pane.innerHTML = ""; appSettingsTab(pane);
                 if (r && r.warnings && r.warnings.length) openModal("Almost done", el("pre", { class: "log", style: "white-space:pre-wrap", text: r.warnings.join("\n") }), []);
               }
-              catch (e) { toast("Not applied, see details", "bad"); openModal("Settings not applied", el("pre", { class: "log", text: e.message }), []); save.disabled = false; }
-            }, "btn-primary");
-            pane.append(form.node, el("div", { class: "sf-actions" }, [save]));
+              catch (e) { toast("Not applied, see details", "bad"); openModal("Settings not applied", el("pre", { class: "log", text: e.message }), []); paint(); }
+            } }, [icon("check", 15), el("span", { text: "Save and apply" })]);
+            const bar = el("div", { class: "sf-bar" }, [el("span", { class: "sf-bar-dot" }), state, el("span", { class: "grow" }), discard, save]);
+            const paint = () => {
+              const n = Object.keys(form.changes()).length;
+              state.textContent = tr(n ? (n === 1 ? "1 change not saved yet" : `${n} changes not saved yet`) : "Nothing to save. Change a setting to apply it.");
+              bar.classList.toggle("dirty", n > 0);
+              save.disabled = !n; discard.disabled = !n;
+            };
+            form.node.addEventListener("input", paint);
+            form.node.addEventListener("change", paint);
+            form.node.addEventListener("click", () => setTimeout(paint, 0));   // "custom · reset" is a button
+            paint();
+            pane.append(el("div", { class: "sf-form" }, [form.node, bar]));
           } catch (e) { pane.innerHTML = ""; pane.append(el("p", { class: "empty", text: e.message })); }
         })();
       }
@@ -11333,7 +11563,7 @@
           ok: it.exists !== false && !it.setup_url, state: it.exists === false ? "folder missing" : it.setup_url ? "finish setup" : "ready",
           color: wp ? KIND.wordpress[1] : a.color || KIND.web[1], tile: appTile(a, ""),
           manage: () => { if (!wp) return navigate("appstore", { arg: "mine" }); const t = document.querySelector("#ah-toolkit"); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); else navigate("wptoolkit"); },
-          manageLabel: wp ? "Toolkit" : "My apps" };
+          manageLabel: wp ? "Toolkit" : "My apps", path: it.path, missing: it.exists === false };
       });
       // A container someone stopped on purpose is just "stopped"; one that crashed (non-zero exit), vanished or keeps restarting needs a look.
       const dkTrouble = (c) => c.state === "missing" || c.state === "restarting" || c.state === "dead" || /^Exited \((?!0\))/.test(c.status || "");
@@ -11348,16 +11578,37 @@
       root.innerHTML = "";
 
       // Hero: the numbers that matter, each one a shortcut, and the two things people come here to do.
-      const stat = (n, label, sub, view) => el("button", { type: "button", class: "ah-stat", onclick: () => navigate(view) },
+      // A number about what is installed shows those apps in the list below; with nothing installed it opens the place to install one.
+      let redraw = null;
+      const showInstalled = (kind, view) => {
+        if (!redraw) return navigate(view);
+        filter = kind;
+        redraw();
+        const h = root.querySelector(".ah-head");
+        if (h) h.scrollIntoView({ behavior: "smooth", block: "start" });
+      };
+      const stat = (n, label, sub, view, kind) => el("button", { type: "button", class: "ah-stat", onclick: () => (n ? showInstalled(kind, view) : navigate(view)) },
         [el("b", { text: String(n) }), el("span", { text: label }), el("small", { class: "muted", text: sub })]);
+      // An app whose folder is gone can't be opened or repaired: let it be taken off the list.
+      const forget = (x) => {
+        const db = el("input", { type: "checkbox" });
+        const go = el("button", { class: "btn btn-danger", text: "Remove from the list", onclick: async () => {
+          go.disabled = true;
+          try { await API.appRemove2(x.path, db.checked, false); closeModal(); toast(`${x.name} removed from the list`, "good"); load(); }
+          catch (e) { toast(e.message, "bad"); go.disabled = false; }
+        } });
+        openModal(`Remove ${x.name}?`, el("div", { class: "em-form" }, [
+          el("p", { class: "muted", style: "margin:0", text: `Its folder ${x.path} is no longer there, so there is nothing left to open. This takes it off the list.` }),
+          el("label", { class: "dm-check" }, [db, el("span", { text: "Also delete its database, if it still has one" })])]), [go]);
+      };
       root.append(el("div", { class: "ax-hero ah-hero" }, [
         el("div", { class: "ah-hero-txt" }, [
           el("h2", {}, ["Applications ", el("span", { class: "ax-spark", text: "✦" })]),
           el("p", { text: all.length ? "Everything running on this server, in one place. Open an app, jump to its tools, or add something new in a click."
             : "Nothing is installed yet. Pick an app from the catalog, run one in Docker, or set up WordPress. Each takes about a minute." }),
           el("div", { class: "ah-stats" }, [
-            stat(web.length, web.length === 1 ? "web app" : "web apps", nWp ? `${nWp} of them WordPress` : "from the App Installer", "appstore"),
-            stat(docker.length, docker.length === 1 ? "Docker app" : "Docker apps", dockerReady ? `${nDkUp} running` : "Docker not set up yet", "dockerapps"),
+            stat(web.length, web.length === 1 ? "web app" : "web apps", nWp ? `${nWp} of them WordPress` : "from the App Installer", "appstore", web.some((x) => x.kind === "web") && !nWp ? "web" : "all"),
+            stat(docker.length, docker.length === 1 ? "Docker app" : "Docker apps", dockerReady ? `${nDkUp} running` : "Docker not set up yet", "dockerapps", "docker"),
             el("button", { type: "button", class: "ah-stat", onclick: () => { const t = document.querySelector("#ah-toolkit"); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); else navigate("wordpress"); } },
               [el("b", { text: String(nWp) }), el("span", { text: nWp === 1 ? "WordPress site" : "WordPress sites" }), el("small", { class: "muted", text: "updates, hardening, staging" })]),
           ]),
@@ -11385,7 +11636,7 @@
         root.append(el("div", { class: "ah-attn" }, [
           el("span", { class: "pop-ico" }, icon("info", 18)),
           el("b", { text: attention.length === 1 ? "One app needs a look" : `${attention.length} apps need a look` }),
-          ...attention.map((x) => el("button", { type: "button", class: "ah-attn-item", title: `Open ${x.manageLabel}`, onclick: x.manage }, [el("b", { text: x.name }), el("span", { class: "muted", text: x.state })])),
+          ...attention.map((x) => el("button", { type: "button", class: "ah-attn-item", title: x.missing ? "Take it off the list" : `Open ${x.manageLabel}`, onclick: () => (x.missing ? forget(x) : x.manage()) }, [el("b", { text: x.name }), el("span", { class: "muted", text: x.state })])),
         ]));
       }
 
@@ -11415,10 +11666,12 @@
               x.url ? el("a", { class: "btn btn-sm", href: x.url, target: "_blank", rel: "noopener noreferrer" }, [icon("link", 12), " Open"]) : null,
               x.admin ? el("a", { class: `btn btn-sm ${x.setup ? "btn-primary" : ""}`, href: x.admin, target: "_blank", rel: "noopener noreferrer" }, [icon(x.setup ? "wand" : "lock", 12), x.setup ? " Finish setup" : " Admin"]) : null,
               el("button", { class: "btn btn-sm btn-ghost", onclick: x.manage }, [icon("gear", 12), ` ${x.manageLabel}`]),
+              x.missing ? el("button", { class: "btn btn-sm btn-danger", title: "Its folder is gone: take it off the list", onclick: () => forget(x) }, [icon("trash", 12), " Remove"]) : null,
             ]),
           ]));
         });
       };
+      redraw = draw;
       draw();
       root.append(el("div", { class: "ah-head" }, [el("h3", { class: "ax-h", text: "Installed on this server" }), chips]), grid);
       // The WordPress Toolkit sits right here, so a WordPress is managed without leaving the overview.

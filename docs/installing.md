@@ -25,11 +25,6 @@ processors email uses the system's own Dovecot 2.3 (not tried on these systems y
 Rule Set from its GitHub release. PHP is the system's default: 8.0 on version 9, 8.3 on version 10. Tested in containers on
 AlmaLinux 9 and 10 and Rocky Linux 9, so SELinux and firewalld haven't been tried on these systems yet, and neither has RHEL itself.
 
-**openSUSE** (Leap 15.6 and Tumbleweed, a first step): the panel installs, and Apache, Nginx and Caddy install from the
-Domains page and from System Applications through zypper. Websites on all three were tested in containers, and so
-were the Packages and Updates pages. Updates there doesn't tell security updates apart or set up automatic updates yet, and
-email, the WAF, DNS, VPN, Docker and the App Installer haven't been tried there, so expect gaps. SUSE Linux Enterprise is detected the same way but hasn't been tried either.
-
 **Nginx and Caddy websites**: the Domains page lists the websites of every web server under its own label, and Nginx
 Websites and Caddy Websites create and run PHP, static and reverse proxy sites. Nginx sites can get Let's Encrypt
 certificates and WordPress; Caddy gets certificates on its own. The rest of the App Installer works with Apache. Nginx has its own WAF (ModSecurity 3 and the

@@ -714,7 +714,7 @@ window.AuroraMail = (ui) => {
     root.append(pageHead("Default Address", "What happens to mail sent to an address that doesn't exist on your domain."));
     if (!d.domains.length) { root.append(el("div", { class: "card" }, empty("at", "No mail domains yet", "Create an email account first.", btn("Email Accounts", () => navigate("mailaccounts"), "btn-primary")))); return; }
     const sel = domainSelect(MAIL.domains, state.mailDomain && MAIL.domains.includes(state.mailDomain) ? state.mailDomain : prefDomain());
-    const body = el("div");
+    const body = el("div", { class: "da-form" });
     root.append(el("div", { class: "card" }, [field("Domain", sel), body]));
     const draw = () => {
       state.mailDomain = sel.value;

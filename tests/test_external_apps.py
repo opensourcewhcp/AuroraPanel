@@ -186,3 +186,126 @@ def test_ordinary_installs_still_go_ahead(linux, monkeypatch):
     assert started == [("install Nginx", "nginx"), ("install mariadb-server", "mariadb-server"), ("install phpmyadmin", "phpmyadmin")]
     with pytest.raises(databases.DatabaseError, match="Unsupported"):
         databases.install_pkg("rm -rf")
+
+
+OLS_CONF = """serverName
+tuning  {
+  maxConnections          10000
+  maxSSLConnections       10000
+  keepAliveTimeout        5
+  maxKeepAliveReq         10000
+  enableGzipCompress      1
+}
+listener Default{
+    address                  *:8088
+    secure                   0
+    map                      Example *
+}
+"""
+
+
+def test_openlitespeed_ports_are_read_from_and_written_to_its_listeners():
+    """A fresh OpenLiteSpeed listens on 8088, which is this panel's own port."""
+    from backend import webports
+    assert webports.ols_ports(OLS_CONF) == {"http": 8088}
+    both = OLS_CONF + "listener SSL {\n    address   *:443\n    secure    1\n}\n"
+    assert webports.ols_ports(both) == {"http": 8088, "https": 443}
+    out = webports._rewrite("openlitespeed", webports.OLS_CONF, both, {"http": 8088, "https": 443}, {"http": 80, "https": 443})
+    assert "address                  *:80\n" in out and "*:8088" not in out and "address   *:443" in out
+    assert webports._check_cmd("openlitespeed") is None and "openlitespeed" in webports.APPS and webports.UNITS["openlitespeed"] == "lshttpd"
+
+
+def test_openlitespeed_and_nodejs_are_in_the_catalog(linux, monkeypatch):
+    assert sysapps.CATALOG["openlitespeed"]["group"] == "web" and "openlitespeed" in sysapps.WEB_SERVERS
+    assert sysapps.CATALOG["nodejs"]["group"] == "extra" and sysapps.CATALOG["nodejs"]["also"] == ["npm"]
+    started = []
+    monkeypatch.setattr(sysapps, "_unpackaged", lambda app_id: None)
+    monkeypatch.setattr(sysapps.jobs, "apt_install", lambda title, pkgs, **k: started.append((title, pkgs)) or "job")
+    assert sysapps.install("nodejs") == "job" and started == [("install Node.js", ["nodejs", "npm"])]
+    # LiteSpeed has no packages for Fedora: said plainly, before anything is added
+    monkeypatch.setattr(sysapps.distro, "is_dnf", lambda: True)
+    monkeypatch.setattr(sysapps.distro, "el_major", lambda: None)
+    with pytest.raises(sysapps.SysAppError, match="not for Fedora"):
+        sysapps._ols_repo(lambda line: None)
+    monkeypatch.setattr(sysapps, "_dpkg_status", lambda pkgs: {})
+    monkeypatch.setattr(sysapps, "_install_ols", lambda switch, port: pytest.fail("no job on Fedora"))
+    with pytest.raises(sysapps.SysAppError, match="not for Fedora"):
+        sysapps.install("openlitespeed")
+
+
+def test_openlitespeed_settings_change_only_what_was_asked(monkeypatch, tmp_path):
+    from backend import appconfig, webports
+    conf, admin = tmp_path / "httpd_config.conf", tmp_path / "admin_config.conf"
+    conf.write_text(OLS_CONF, encoding="utf-8")
+    admin.write_text("listener adminListener{\n  address               *:7080\n  secure                1\n}\n", encoding="utf-8")
+    applied, passwords = [], []
+    monkeypatch.setattr(appconfig, "OLS_CONF", conf)
+    monkeypatch.setattr(appconfig, "OLS_ADMIN_CONF", admin)
+    monkeypatch.setattr(webports, "OLS_CONF", conf)
+    monkeypatch.setattr(appconfig, "_apply", lambda writes, validate, unit, action="reload", extra_rollback=None: (applied.append((sorted(p.name for p in writes), validate, unit, action)), [p.write_text(t, encoding="utf-8") for p, t in writes.items()]))
+    monkeypatch.setattr(appconfig, "_active", lambda unit: False)
+    monkeypatch.setattr(appconfig.__dict__["sysapps"] if "sysapps" in appconfig.__dict__ else __import__("backend.sysapps", fromlist=["x"]), "ols_set_admin_password", lambda p: passwords.append(p))
+    s = appconfig.openlitespeed_settings()
+    assert s["values"]["http_port"] == "8088" and s["values"]["maxConnections"] == "10000" and s["values"]["enableGzipCompress"] == "On"
+    assert s["values"]["admin_port"] == "7080" and s["values"]["admin_password"] == ""
+    assert [g["title"] for g in s["schema"]] == ["Ports", "Server", "WebAdmin console"]
+    appconfig.openlitespeed_save({"maxConnections": "2000", "enableGzipCompress": "Off", "admin_port": "7443"})
+    text = conf.read_text(encoding="utf-8")
+    assert "maxConnections          2000" in text and "enableGzipCompress      0" in text and "keepAliveTimeout        5" in text and "*:8088" in text
+    assert "*:7443" in admin.read_text(encoding="utf-8") and applied[-1][1:] == (None, "lshttpd", "restart")
+    with pytest.raises(appconfig.AppConfigError, match="12 characters"):
+        appconfig.openlitespeed_save({"admin_password": "short"})
+    appconfig.openlitespeed_save({"admin_password": "a-long-enough-password"})
+    assert passwords == ["a-long-enough-password"]
+    with pytest.raises(appconfig.AppConfigError, match="taken"):
+        appconfig.openlitespeed_save({"admin_port": "8088"})
+    with pytest.raises(appconfig.AppConfigError, match="Unknown setting"):
+        appconfig.openlitespeed_save({"rm": "-rf"})
+
+
+def test_package_signing_keys_are_made_binary_without_gpg():
+    """A clean Debian has no gpg: the first try at installing OpenLiteSpeed there ended in "No such file: gpg"."""
+    import base64
+    raw = bytes(range(200)) * 3
+    b64 = base64.b64encode(raw)
+    armored = b"-----BEGIN PGP PUBLIC KEY BLOCK-----\nVersion: x\n\n" + b"\n".join(b64[i:i + 64] for i in range(0, len(b64), 64)) + b"\n=AbCd\n-----END PGP PUBLIC KEY BLOCK-----\n"
+    assert sysapps._dearmor(armored) == raw and sysapps._dearmor(armored + armored) == raw + raw
+    assert sysapps._dearmor(raw) == raw                                   # already binary: left as it is
+
+
+def test_openlitespeed_gets_its_systemd_unit_when_the_package_left_it_out(monkeypatch, tmp_path):
+    """Clean Debian 13: the package was installed, but "Unit lshttpd.service does not exist"."""
+    home, units, ran = tmp_path / "lsws", tmp_path / "units", []
+    (home / "admin/misc").mkdir(parents=True)
+    units.mkdir()
+    (home / "admin/misc/lshttpd.service").write_text("[Service]\nExecStart=/usr/local/lsws/bin/lswsctrl start\n", encoding="utf-8")
+    known = {"rc": 1}
+    monkeypatch.setattr(sysapps, "OLS_HOME", home)
+    monkeypatch.setattr(sysapps, "OLS_UNIT_DIR", units)
+    monkeypatch.setattr(sysapps.subprocess, "run", lambda argv, **k: (ran.append(argv), subprocess.CompletedProcess(argv, known["rc"] if argv[:2] == ["systemctl", "cat"] else 0, "", ""))[1])
+    sysapps._ols_unit("lshttpd")
+    assert "lswsctrl start" in (units / "lshttpd.service").read_text(encoding="utf-8") and ["systemctl", "daemon-reload"] in ran
+    ran.clear()
+    known["rc"] = 0                                                       # the unit is there: nothing is touched
+    (units / "lshttpd.service").unlink()
+    sysapps._ols_unit("lshttpd")
+    assert ran == [["systemctl", "cat", "lshttpd"]] and not (units / "lshttpd.service").exists()
+
+
+def test_openlitespeed_repository_on_the_red_hat_family(linux, monkeypatch, tmp_path):
+    """AlmaLinux 9: the repo package LiteSpeed used to publish answers 404 for el9. The repository file is written here."""
+    repo, key, got = tmp_path / "litespeed.repo", tmp_path / "rpm-gpg" / "KEY", []
+    monkeypatch.setattr(sysapps, "OLS_RPM_REPO", repo)
+    monkeypatch.setattr(sysapps, "OLS_RPM_KEY", key)
+    monkeypatch.setattr(sysapps.distro, "is_dnf", lambda: True)
+    monkeypatch.setattr(sysapps.distro, "el_major", lambda: 9)
+    monkeypatch.setattr(sysapps.subprocess, "run", lambda argv, **k: (got.append(argv), subprocess.CompletedProcess(argv, 0, b"KEYDATA", b""))[1])
+    sysapps._ols_repo(lambda line: None)
+    text = repo.read_text(encoding="utf-8")
+    assert "baseurl=https://rpms.litespeedtech.com/centos/9/$basearch/" in text and "baseurl=https://rpms.litespeedtech.com/centos/9/update/$basearch/" in text
+    assert f"gpgkey=file://{key}" in text and key.read_bytes() == b"KEYDATA" and got[0][-1].endswith("RPM-GPG-KEY-litespeed")
+    assert not any(a[:3] == ["dnf", "-y", "install"] for a in got)       # rpm -q said EPEL and Remi are there (rc 0 in this test)
+    assert ["dnf", "config-manager", "--set-enabled", "crb"] in got
+    got.clear()
+    sysapps._ols_repo(lambda line: None)                                  # already there: no key is fetched again
+    assert not any(a[0] == "curl" for a in got)

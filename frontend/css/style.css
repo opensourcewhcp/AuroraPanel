@@ -1287,6 +1287,20 @@ pre.log { background: rgba(0,0,0,0.35); border: 1px solid var(--stroke); border-
 .sf-switch:checked { background: var(--accent); border-color: var(--accent); }
 .sf-switch:checked::after { transform: translateX(16px); }
 .sf-switch:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+.sf-form { max-width: 1240px; }
+.sf-form .sf-grid { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px 22px; }
+.sf-form .sf-sec { padding: 22px 24px; }
+.sf-form .sf-sec h3 { margin-bottom: 16px; }
+.sf-bar { position: sticky; bottom: 14px; z-index: 5; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; padding: 12px 14px 12px 18px;
+  border-radius: var(--radius, 16px); border: 1px solid var(--stroke); background: var(--card, var(--w30)); backdrop-filter: blur(14px); box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+.sf-bar.dirty { border-color: var(--accent); }
+.sf-bar-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good, #34d399); flex: none; }
+.sf-bar.dirty .sf-bar-dot { background: var(--warn, #fbbf24); }
+.sf-bar-state { font-size: 13.5px; color: var(--text-dim); }
+.sf-bar.dirty .sf-bar-state { color: var(--text); }
+.sf-bar .btn { height: 40px; padding: 0 18px; }
+.sf-save { display: inline-flex; align-items: center; gap: 8px; }
+.sf-save:disabled, .sf-bar .btn:disabled { opacity: .45; cursor: default; box-shadow: none; }
 .sf-actions { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin: 4px 0 16px; }
 .php-head { margin-bottom: 12px; }
 .php-head select { max-width: 360px; }
@@ -1670,8 +1684,15 @@ pre.log { background: rgba(0,0,0,0.35); border: 1px solid var(--stroke); border-
 .ws-nginx { background: linear-gradient(135deg, #2fb36a, #17804a); }
 .ws-caddy { background: linear-gradient(135deg, #3f8cf0, #2360c4); }
 .ws-lighttpd { background: linear-gradient(135deg, #8f7bea, #5e49c0); }
+.ws-openlitespeed { background: linear-gradient(135deg, #22b8c9, #14808f); }
+/* System Applications: the group headings stand clear of the cards under them */
+.sa-group-h { margin: 26px 0 14px; }
+.sa-group-h:first-child { margin-top: 6px; }
 .dm-note > span.ws-mark { flex: 0 0 19px; }
 .ws-site { display: inline-flex; align-items: center; gap: 8px; }
+.dm-ipnote { margin-top: 18px; }
+.dm-gearbtn { flex: none; margin-left: auto; width: 34px; height: 34px; padding: 0; display: inline-grid; place-items: center; }
+.dm-gear { width: 44px; min-height: 40px; align-self: stretch; padding: 0; display: inline-grid; place-items: center; }
 .ws-more { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 26px; font-size: 13px; }
 .rq-item > .btn { flex: none; }
 /* ---- Requirements: "this page needs Apache + PHP" with a one-click install ---- */
@@ -4253,12 +4274,6 @@ button.cl-check:disabled { opacity: .4; cursor: default; }
 @media (max-width: 640px) { .eo .eo-groups { grid-template-columns: minmax(0, 1fr); } .eo .em-guard-stats { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---- AuroMail ---- */
-.tab.tab-aurora { color: #fff; font-weight: 700; border-color: transparent; background: linear-gradient(115deg, #19d3b5, #3b8bff 38%, #8a5cff 68%, #ff5fa8); background-size: 220% 100%;
-  box-shadow: 0 8px 22px -10px rgba(98, 110, 255, .75); text-shadow: 0 1px 2px rgba(0,0,0,.28); animation: aum-aurora 9s ease-in-out infinite alternate; }
-.tab.tab-aurora:hover { color: #fff; background: linear-gradient(115deg, #19d3b5, #3b8bff 38%, #8a5cff 68%, #ff5fa8); background-size: 220% 100%; filter: brightness(1.08); }
-.tab.tab-aurora.active { color: #fff; border-color: rgba(255,255,255,.55); box-shadow: 0 0 0 2px rgba(138, 92, 255, .35), 0 10px 26px -10px rgba(98, 110, 255, .9); }
-@keyframes aum-aurora { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
-@media (prefers-reduced-motion: reduce) { .tab.tab-aurora { animation: none; } }
 .aum-crumbs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 14px; font-size: 13px; }
 .aum-crumb { color: var(--text-dim); text-decoration: none; max-width: 520px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 a.aum-crumb:hover { color: var(--accent); } .aum-crumb.on { color: var(--text); } .aum-sep { color: var(--text-faint); }
@@ -4360,7 +4375,15 @@ a.aum-crumb:hover { color: var(--accent); } .aum-crumb.on { color: var(--text); 
   .aum-people { max-height: none; } .aum-thread { max-height: 60vh; } .aum-back { display: block; } .aum-thead { padding: 14px; } .aum-thead-t h3 { font-size: 22px; }
   .aum-thread, .aum-composer { padding-left: 14px; padding-right: 14px; }
 }
-.aum-switch { font-size: 18px; font-weight: 700; padding: 6px 34px 6px 12px; max-width: 100%; margin: 0 0 4px; }
+.aum-box { cursor: pointer; border-radius: 10px; }
+.aum-box:hover .aum-box-name b { color: var(--accent); }
+.aum-busy { opacity: .72; transition: opacity .12s; pointer-events: none; }
+/* Default Address: the choice sits at the top of its card, and the parts of the form keep their distance */
+.da-form { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
+.da-form .em-rcard { align-items: flex-start; }
+.da-form .em-rcard input[type=radio] { margin-top: 3px; }
+.da-form .toolbar { margin: 2px 0 0; }
+.da-form .dm-note { margin: 0; }
 .aum-mode { margin: 0 0 12px; }
 
 /* ===================================================================

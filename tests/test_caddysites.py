@@ -261,3 +261,42 @@ def test_sites_written_by_an_older_panel_are_brought_up_to_date(caddy):
     conf.write_text(old)
     assert C.refresh_sites() == 1 and "handle_errors {" in conf.read_text()
     assert C.refresh_sites() == 0
+
+
+def test_statistics_read_nginx_and_caddy_websites(monkeypatch, tmp_path):
+    """Visitors, analytics and raw logs used to know Apache only."""
+    from backend import metrics
+    ng, cd = tmp_path / "nginx", tmp_path / "caddy"
+    ng.mkdir()
+    cd.mkdir()
+    (ng / "shop.example.com-access.log").write_text(
+        '203.0.113.7 - - [24/Dec/2026:09:35:38 +0000] "GET /cart HTTP/1.1" 200 512 "https://example.org/" "Mozilla/5.0 (X11; Linux x86_64) Firefox/130.0"\n')
+    (ng / "shop.example.com-error.log").write_text("x\n")
+    (cd / "docs.example.com-access.log").write_text(json.dumps({
+        "ts": 1798104938.5, "status": 404, "size": 77, "request": {"client_ip": "198.51.100.9", "method": "GET", "uri": "/nope", "proto": "HTTP/2.0",
+                                                                   "host": "docs.example.com", "headers": {"User-Agent": ["curl/8.6"], "Referer": ["https://a.example/"]}}}) + "\nnot json\n")
+    monkeypatch.setattr(metrics, "SITES_DIR", tmp_path / "none")
+    monkeypatch.setattr(metrics, "LOG_DIR", tmp_path / "no-apache")
+    monkeypatch.setattr(metrics.problems, "quiet", lambda e: pytest.fail(str(e)))
+    for mod, d, name, https in ((N, ng, "shop.example.com", "selfsigned"), (C, cd, "docs.example.com", "none")):
+        monkeypatch.setattr(mod, "LOG_DIR", d)
+        monkeypatch.setattr(mod, "installed", lambda: True)
+        monkeypatch.setattr(mod, "list_sites", lambda probe=True, name=name, https=https: [{"server_name": name, "aliases": ["www." + name], "https": https}])
+    from backend import authz
+    monkeypatch.setattr(authz, "scope", lambda: None)
+    got = {s["id"]: s for s in metrics.sites()}
+    assert set(got) == {"nginx-shop.example.com", "caddy-docs.example.com"}          # and no Apache default site without Apache
+    n, c = got["nginx-shop.example.com"], got["caddy-docs.example.com"]
+    assert n["server"] == "nginx" and n["exists"] and n["ssl"] and n["names"] == ["shop.example.com", "www.shop.example.com"] and n["error_logs"]
+    assert c["server"] == "caddy" and c["fmt"] == "caddy" and not c["ssl"] and c["error_logs"] == []
+    e = metrics._parse((ng / "shop.example.com-access.log").read_text().strip(), n)
+    assert (e["ip"], e["url"], e["status"], e["size"]) == ("203.0.113.7", "/cart", 200, 512)
+    e = metrics._parse((cd / "docs.example.com-access.log").read_text().splitlines()[0], c)
+    assert (e["ip"], e["method"], e["url"], e["status"], e["size"], e["ua"], e["ref"], e["ts"]) == ("198.51.100.9", "GET", "/nope", 404, 77, "curl/8.6", "https://a.example/", 1798104938.5)
+    assert metrics._parse("not json", c) is None and metrics.parse_caddy('{"status": 200}') is None
+    # raw logs can be downloaded: the listed ones, and nothing else from those folders
+    (ng / "secret.log").write_text("x")
+    assert metrics.log_file("shop.example.com-access.log") == ng / "shop.example.com-access.log"
+    assert metrics.log_file("shop.example.com-error.log") == ng / "shop.example.com-error.log"
+    with pytest.raises(metrics.MetricsError):
+        metrics.log_file("secret.log")

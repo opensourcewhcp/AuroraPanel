@@ -60,7 +60,7 @@ class SiteError(RuntimeError):
 
 
 def _require():
-    # The folder too: on Fedora and openSUSE the apache2ctl command is the panel's own and is there without Apache.
+    # The folder too: on Fedora and Red Hat the apache2ctl command is the panel's own and is there without Apache.
     if not (IS_LINUX and shutil.which("apache2ctl") and AVAIL.is_dir()):
         raise SiteError("Apache is not available on this host")
 
@@ -1438,8 +1438,9 @@ def _folder_render(items: list[dict]) -> str:
         out.append(f"# /{it['name']}")
         if it["alias"]:
             out.append(f'Alias "/{it["name"]}" "{it["path"]}"')
+        # Access switched off: the folder and what is in it stay, visitors get "Forbidden" until it is switched on again.
         out += [f'<Directory "{it["path"]}">', f"    Options {'+' if it.get('indexes') else '-'}Indexes +FollowSymLinks", "    AllowOverride All",
-                "    Require all granted", "</Directory>", ""]
+                "    Require all denied" if it.get("disabled") else "    Require all granted", "</Directory>", ""]
     return "\n".join(out)
 
 
@@ -1473,6 +1474,7 @@ def list_folder_sites() -> dict:
         d = Path(it["path"])
         it["exists"] = d.is_dir()
         it["indexes"] = bool(it.get("indexes"))
+        it["enabled"] = not it.get("disabled")
         # Without an index page and with the file list off, Apache answers 403 Forbidden.
         it["has_index"] = it["exists"] and any((d / f).is_file() for f in _INDEX_FILES)
     base = default_docroot()
@@ -1520,6 +1522,21 @@ def set_folder_site_indexes(name: str, on: bool) -> dict:
     it["indexes"] = bool(on)
     _folder_apply(items)
     return {"ok": True}
+
+
+def set_folder_site_enabled(name: str, on: bool) -> dict:
+    """Switch visitors' access to a folder site off or on again. Nothing in the folder changes."""
+    _require()
+    items = _folder_state()
+    it = next((x for x in items if x["name"] == (name or "").strip().strip("/")), None)
+    if not it:
+        raise SiteError("No folder site with that name")
+    if on:
+        it.pop("disabled", None)
+    else:
+        it["disabled"] = True
+    _folder_apply(items)
+    return {"ok": True, "enabled": bool(on)}
 
 
 def create_folder_site(name: str, path: str = "") -> dict:

@@ -29,33 +29,9 @@ def _dnf() -> bool:
     return IS_LINUX and distro.is_dnf()
 
 
-def _zypper() -> bool:
-    return IS_LINUX and distro.is_zypper()
-
-
-# Another zypper may be running (the panel's own installs, or a refresh): wait for it the way apt waits for its lock.
-ZYPPER = ["zypper", "--non-interactive"]
-_ZYPP_ENV = {"PATH": distro.PATH, "LC_ALL": "C", "ZYPP_LOCK_TIMEOUT": "300"}
-
-
-def zypper_rows(text: str) -> list[list[str]]:
-    """The data rows of a table zypper prints: cells, without the heading and the rule under it."""
-    rows = []
-    for line in text.splitlines():
-        cells = [c.strip() for c in line.split("|")]
-        if len(cells) >= 3 and not set(line.strip()) <= set("-+") and cells[1] not in ("Name", "Repository"):
-            rows.append(cells)
-    return rows
-
-
-def zypper_updates(text: str) -> list[dict]:
-    """`zypper list-updates`: S | Repository | Name | Current Version | Available Version | Arch."""
-    return [{"name": c[2], "origin": c[1], "current": c[3], "new_version": c[4], "arch": c[5]} for c in zypper_rows(text) if len(c) >= 6 and c[0] == "v"]
-
-
 def _require_apt():
     if not IS_LINUX or not (shutil.which("apt-get") or distro.pkg_manager()):
-        raise PackageError("No supported package manager (apt, dnf or zypper) on this host")
+        raise PackageError("No supported package manager (apt or dnf) on this host")
 
 
 def _validate(pkg: str) -> str:
@@ -88,7 +64,7 @@ def parse_check_upgrade(text: str) -> list[tuple[str, str, str, str]]:
 
 
 def installed(limit: int = 500) -> list[dict]:
-    if _dnf() or _zypper():
+    if _dnf():
         return _rpm_installed(limit)
     if not IS_LINUX or not shutil.which("dpkg-query"):
         return []
@@ -111,9 +87,6 @@ def installed(limit: int = 500) -> list[dict]:
 
 def upgradable() -> list[dict]:
     _require_apt()
-    if _zypper():
-        out = subprocess.run([*ZYPPER, "list-updates"], capture_output=True, text=True, timeout=300, env=_ZYPP_ENV)
-        return [{"name": u["name"], "new_version": u["new_version"], "arch": u["arch"], "current": u["current"]} for u in zypper_updates(out.stdout)]
     if _dnf():
         out = subprocess.run(["dnf", "-q", "check-upgrade"], capture_output=True, text=True, timeout=180, env=_DNF_ENV)
         rows = parse_check_upgrade(out.stdout)
@@ -138,13 +111,6 @@ def search(term: str, limit: int = 60) -> list[dict]:
     _require_apt()
     if not term or len(term) > 100 or any(c in term for c in "\n\r`$;|&"):
         raise PackageError("Invalid search term")
-    if _zypper():
-        out = subprocess.run([*ZYPPER, "search", "-t", "package", "--", term], capture_output=True, text=True, timeout=180, env=_ZYPP_ENV)
-        results = []
-        for c in zypper_rows(out.stdout):   # S | Name | Summary | Type
-            if len(c) >= 3 and term.lower() in c[1].lower() and all(r["name"] != c[1] for r in results):
-                results.append({"name": c[1], "summary": c[2]})
-        return results[:limit]
     if _dnf():
         out = subprocess.run(["dnf", "-q", "search", "--", term], capture_output=True, text=True, timeout=120, env=_DNF_ENV)
         results = []
@@ -172,8 +138,6 @@ def search(term: str, limit: int = 60) -> list[dict]:
 # ---- mutating operations (background jobs) ----
 def job_update() -> jobs.Job:
     _require_apt()
-    if _zypper():
-        return jobs.launch("zypper refresh", [*ZYPPER, "refresh"], env=_ZYPP_ENV)
     if _dnf():
         return jobs.launch("dnf makecache", ["dnf", "-y", "makecache", "--refresh"], env=_DNF_ENV)
     return jobs.launch("apt update", ["apt-get", "update"], env=_APT_ENV)
@@ -181,8 +145,6 @@ def job_update() -> jobs.Job:
 
 def job_upgrade() -> jobs.Job:
     _require_apt()
-    if _zypper():
-        return jobs.launch("zypper update", [*ZYPPER, "update", "--auto-agree-with-licenses"], env=_ZYPP_ENV)
     if _dnf():
         return jobs.launch("dnf upgrade", ["dnf", "-y", "upgrade"], env=_DNF_ENV)
     return jobs.launch("apt upgrade", ["apt-get", "-y", "upgrade"], env=_APT_ENV)
@@ -193,8 +155,6 @@ def job_install(pkgs: list[str]) -> jobs.Job:
     valid = [_validate(p) for p in pkgs]
     if not valid:
         raise PackageError("No packages specified")
-    if _zypper():
-        return jobs.launch(f"install {' '.join(valid)}", [*ZYPPER, "install", "--auto-agree-with-licenses", "--", *valid], env=_ZYPP_ENV)
     if _dnf():
         return jobs.launch(f"install {' '.join(valid)}", ["dnf", "-y", "install", *valid], env=_DNF_ENV)
     return jobs.launch(f"install {' '.join(valid)}", ["apt-get", "-y", "install", *valid], env=_APT_ENV)
@@ -205,8 +165,6 @@ def job_remove(pkgs: list[str]) -> jobs.Job:
     valid = [_validate(p) for p in pkgs]
     if not valid:
         raise PackageError("No packages specified")
-    if _zypper():
-        return jobs.launch(f"remove {' '.join(valid)}", [*ZYPPER, "remove", "--", *valid], env=_ZYPP_ENV)
     if _dnf():
         return jobs.launch(f"remove {' '.join(valid)}", ["dnf", "-y", "remove", *valid], env=_DNF_ENV)
     return jobs.launch(f"remove {' '.join(valid)}", ["apt-get", "-y", "remove", *valid], env=_APT_ENV)

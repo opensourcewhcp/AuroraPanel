@@ -595,6 +595,86 @@ def lighttpd_module(name: str, on: bool) -> dict:
     return {"ok": True}
 
 
+# ================================================================ OpenLiteSpeed
+OLS_HOME = Path("/usr/local/lsws")
+OLS_CONF = OLS_HOME / "conf/httpd_config.conf"
+OLS_ADMIN_CONF = OLS_HOME / "admin/conf/admin_config.conf"
+OLS_FIELDS = [
+    ("maxConnections", "Connections at once", "int", {"min": 1, "max": 1000000, "help": "How many visitors are served at the same time."}),
+    ("maxSSLConnections", "HTTPS connections at once", "int", {"min": 1, "max": 1000000}),
+    ("keepAliveTimeout", "Keep-alive idle time (s)", "int", {"min": 1, "max": 3600}),
+    ("maxKeepAliveReq", "Keep-alive requests", "int", {"min": 0, "max": 1000000}),
+    ("enableGzipCompress", "Compress what it sends (gzip)", "bool", {}),
+]
+_OLS_ADMIN_PORT = re.compile(r"(?m)^([ \t]*address[ \t]+\S*:)(\d+)[ \t]*$")
+
+
+def _ols_get(text: str, key: str) -> str | None:
+    m = re.search(rf"(?m)^[ \t]*{re.escape(key)}[ \t]+(\S+)[ \t]*$", text)
+    return m.group(1) if m else None
+
+
+def openlitespeed_settings() -> dict:
+    text = _read(OLS_CONF)
+    ports = _port_fields("openlitespeed")
+    values = dict(ports["values"])
+    for k, _l, t, _e in OLS_FIELDS:
+        v = _ols_get(text, k)
+        values[k] = ("On" if v == "1" else "Off") if t == "bool" else (v or "")
+    m = _OLS_ADMIN_PORT.search(_read(OLS_ADMIN_CONF))
+    values["admin_port"] = m.group(2) if m else "7080"
+    values["admin_password"] = ""
+    schema = [ports["group"],
+              {"title": "Server", "fields": [{"key": k, "label": l, "type": t, **e} for k, l, t, e in OLS_FIELDS]},
+              {"title": "WebAdmin console", "fields": [
+                  {"key": "admin_port", "label": "WebAdmin port", "type": "port",
+                   "help": "OpenLiteSpeed's own console, at https://<this server>:7080 unless you change it. Websites, PHP versions and rewrite rules are set up there."},
+                  {"key": "admin_password", "label": "New WebAdmin password", "type": "password",
+                   "help": "For the user admin. Leave empty to keep the one it has. 12 characters or more."}]}]
+    return {"schema": schema, "values": values}
+
+
+def openlitespeed_save(changes: dict) -> dict:
+    rest = _save_ports("openlitespeed", changes)
+    fields = {k: (l, t, e) for k, l, t, e in OLS_FIELDS}
+    text, writes, restart = _read(OLS_CONF), {}, False
+    password = None
+    for k, v in rest.items():
+        if k == "admin_password":
+            password = str(v or "")
+        elif k == "admin_port":
+            port = _num(v, "WebAdmin port", 1, 65535)
+            if int(port) in (80, 443, 8088) or str(port) in _port_fields("openlitespeed")["values"].values():
+                raise AppConfigError(f"Port {port} is taken: pick another one for the WebAdmin console")
+            admin = _read(OLS_ADMIN_CONF)
+            if not _OLS_ADMIN_PORT.search(admin):
+                raise AppConfigError(f"{OLS_ADMIN_CONF} has no listener address to change")
+            writes[OLS_ADMIN_CONF] = _OLS_ADMIN_PORT.sub(lambda m: m.group(1) + port, admin, count=1)
+        elif k in fields:
+            l, t, e = fields[k]
+            val = ("1" if str(v).lower() in ("on", "yes", "true", "1") else "0") if t == "bool" else _num(v, l, e.get("min", 0), e.get("max", 1 << 40))
+            if _ols_get(text, k) is None:
+                raise AppConfigError(f"{OLS_CONF} has no {k} line to change")
+            text = re.sub(rf"(?m)^([ \t]*{re.escape(k)}[ \t]+)\S+[ \t]*$", lambda m: m.group(1) + val, text, count=1)
+            writes[OLS_CONF] = text
+        else:
+            raise AppConfigError(f"Unknown setting {k}")
+    if password:
+        if len(password) < 12:
+            raise AppConfigError("New WebAdmin password: 12 characters or more")
+        from . import sysapps
+        try:
+            sysapps.ols_set_admin_password(password)
+        except sysapps.SysAppError as exc:
+            raise AppConfigError(str(exc))
+        restart = True
+    if writes:
+        _apply(writes, None, "lshttpd", "restart")
+    elif restart and _active("lshttpd"):
+        _run(["systemctl", "restart", "lshttpd"], check=False)
+    return {"ok": True, **openlitespeed_settings()}
+
+
 # ================================================================ Caddy
 CADDYFILE = Path("/etc/caddy/Caddyfile")
 _EMAIL = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$")
@@ -1217,6 +1297,10 @@ APPS = {
                  "files": lambda: ["/etc/lighttpd/lighttpd.conf"],
                  "validate": lambda: ["lighttpd", "-tt", "-f", "/etc/lighttpd/lighttpd.conf"], "unit": lambda: "lighttpd", "action": "restart",
                  "logs": ["/var/log/lighttpd/error.log"]},
+    "openlitespeed": {"settings": openlitespeed_settings, "save": openlitespeed_save,
+                      "files": lambda: [str(OLS_CONF), str(OLS_HOME / "conf/vhosts/Example/vhconf.conf"), str(OLS_ADMIN_CONF)],
+                      "validate": lambda: None, "unit": lambda: "lshttpd", "action": "restart",
+                      "logs": [str(OLS_HOME / "logs/error.log"), str(OLS_HOME / "logs/access.log")]},
     "caddy": {"settings": caddy_settings, "save": caddy_save, "files": lambda: ["/etc/caddy/Caddyfile"],
               "validate": lambda: ["caddy", "validate", "--adapter", "caddyfile", "--config", "/etc/caddy/Caddyfile"],
               "unit": lambda: "caddy", "action": "reload", "logs": []},

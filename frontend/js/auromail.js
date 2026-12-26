@@ -15,7 +15,20 @@ window.AuroraAuroMail = (ui) => {
   const hue = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
   const avatar = (who, big) => el("span", { class: `em-av aum-av${big ? " big" : ""}`, style: `--h:${hue(who || "?")}`, text: (String(who || "?").trim()[0] || "?").toUpperCase() });
   const VIEW = "auromail", TITLE = "AuroMail";
-  const open = (...parts) => navigate(VIEW, { arg: parts.filter(Boolean).join(":") || undefined });
+  // Moving around inside AuroMail (another folder, a person, a message) swaps the screen in place: the next one is
+  // built off the page and shown once its mail has arrived, so nothing blanks out and reloads.
+  let host = null, seq = 0, returnTo = null;
+  async function open(...parts) {
+    const arg = parts.filter(Boolean).join(":");
+    if (!host || !document.body.contains(host) || state.view !== VIEW) return navigate(VIEW, { arg: arg || undefined });
+    const mine = ++seq;
+    state.viewArg = arg || null;
+    try { history.pushState(null, "", `#/${VIEW}${arg ? "/" + encodeURIComponent(arg).replace(/%3A/g, ":") : ""}`); } catch (e) { /* the address bar stays as it was */ }
+    const next = el("div");
+    host.classList.add("aum-busy");
+    try { await render(next, arg); } finally { if (mine === seq) host.classList.remove("aum-busy"); }
+    if (mine === seq && document.body.contains(host)) host.replaceChildren(next);
+  }
   const count = (n) => `${n} message${n === 1 ? "" : "s"}`;
   const when = (ts) => {
     const d = new Date(ts * 1000), now = new Date();
@@ -44,7 +57,6 @@ window.AuroraAuroMail = (ui) => {
     try { d = await API.auroMail(); } catch (e) { return fail(root, e); }
     root.innerHTML = "";
     const tile = (n, label) => el("div", { class: "aum-stat" }, [el("b", { text: String(n) }), el("span", { text: label })]);
-    if (d.mailboxes.length) root.append(crumbs([TITLE, () => open()], ["Mailboxes"]));
     root.append(el("div", { class: "em-head" }, [
       el("div", { class: "em-head-txt" }, [el("h2", { text: "Mailboxes" }), el("p", { class: "muted", text: "Read, write and answer the mail of every mailbox on this server. No mailbox password needed." })]),
       el("div", { class: "aum-stats" }, [tile(d.mailboxes.length, "Mailboxes"), tile(d.messages, "Messages")]),
@@ -88,7 +100,7 @@ window.AuroraAuroMail = (ui) => {
     // ---- the mailboxes
     const list = el("div", { class: "card aum-boxes" }, [el("h4", { class: "aum-cap", text: "Mailboxes" })]);
     if (!d.mailboxes.length) list.append(el("p", { class: "muted aum-none", text: "No mailboxes yet. Create the first one above." }));
-    d.mailboxes.forEach((b) => list.append(el("div", { class: "aum-box" }, [
+    d.mailboxes.forEach((b) => list.append(el("div", { class: "aum-box", title: `Open ${b.address}`, onclick: (e) => { if (!e.target.closest("button, a")) open(b.address); } }, [
       avatar(b.address),
       el("a", { class: "aum-box-name", href: "#", onclick: (e) => { e.preventDefault(); open(b.address); } }, addrText(b.address)),
       b.unread ? pill(`${b.unread} unread`, "warn") : el("span", {}),
@@ -103,19 +115,14 @@ window.AuroraAuroMail = (ui) => {
   }
 
   // ------------------------------------------------------------------ one mailbox: its head and folder tabs
-  function boxChrome(head, tabs, address, folder, c, reload, boxes) {
+  function boxChrome(head, tabs, address, folder, c, reload) {
     head.innerHTML = ""; tabs.innerHTML = "";
-    let name = el("h2", { text: address });
-    if (boxes && boxes.length > 1) {
-      name = el("select", { class: "aum-switch", onchange: (e) => { remember(e.target.value); open(e.target.value); } },
-        boxes.map((b) => el("option", { value: b.address, text: b.address + (b.unread ? ` (${b.unread})` : "") })));
-      name.value = address;
-    }
+    const name = el("h2", { text: address });
     head.append(el("div", { class: "aum-boxhead" }, [
       avatar(address, true),
       el("div", { class: "aum-boxhead-t" }, [name, el("span", { class: "muted", text: count(c.folders.inbox) + (c.unread ? ` · ${c.unread} unread` : "") })]),
       el("span", { class: "grow" }),
-      el("button", { class: "btn btn-ghost", onclick: () => open("boxes") }, [icon("users", 14), el("span", { text: " Mailboxes" })]),
+      el("button", { class: "btn btn-ghost", onclick: () => open() }, [icon("users", 14), el("span", { text: " All mailboxes" })]),
       el("button", { class: "btn", onclick: async () => { await reload(); toast("Checked for new mail", "good"); } }, [icon("refresh", 14), el("span", { text: " Check for new mail" })]),
       el("button", { class: "btn btn-primary", onclick: () => open(address, "write") }, [icon("send", 14), el("span", { text: " New message" })]),
     ]));
@@ -132,21 +139,8 @@ window.AuroraAuroMail = (ui) => {
   };
   const modeSwitch = (address, mode) => el("div", { class: "cw-seg cw-seg-sm aum-mode" }, MODES.map(([key, label]) =>
     el("button", { type: "button", class: key === mode ? "active" : "", text: label, onclick: () => { inboxMode(key); open(address); } })));
-  const remember = (address) => { try { localStorage.setItem("ap.auromail.box", address); } catch (e) {} };
-  // AuroMail opens on the mail, not on a list of mailboxes: it shows the mailbox
-  // used last, and the switcher in the head changes to another one.
-  async function chatHome(root) {
-    let d;
-    try { d = await API.auroMail(); } catch (e) { return fail(root, e); }
-    if (!d.ready || !d.mailboxes.length) return viewHome(root);
-    let saved = "";
-    try { saved = localStorage.getItem("ap.auromail.box") || ""; } catch (e) {}
-    const box = d.mailboxes.find((b) => b.address === saved) || d.mailboxes.slice().sort((a, b) => b.unread - a.unread || b.messages - a.messages)[0];
-    return inboxMode() === "list" ? viewBox(root, box.address, "inbox", d.mailboxes) : viewChat(root, box.address, "", d.mailboxes);
-  }
-  async function viewChat(root, address, contact, boxes) {
-    const view = { status: state.auroStatus || "all", q: "", data: null, thread: null, boxes: boxes || null };
-    remember(address);
+  async function viewChat(root, address, contact) {
+    const view = { status: state.auroStatus || "all", q: "", data: null, thread: null };
     const head = el("div"), tabs = el("div", { class: "aum-tabs" });
     const search = el("input", { type: "search", class: "aum-search", placeholder: "Search people…", oninput: (e) => { view.q = e.target.value.toLowerCase(); drawPeople(); } });
     const chips = el("div", { class: "aum-chips" }), list = el("div", { class: "aum-people" });
@@ -208,7 +202,7 @@ window.AuroraAuroMail = (ui) => {
         if (d !== day) { day = d; scroll.append(el("div", { class: "aum-day" }, el("span", { text: d }))); }
         const meta = [el("span", { text: new Date(m.ts * 1000).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) })];
         if (m.attachments) meta.push(el("span", { text: `${m.attachments} attachment${m.attachments === 1 ? "" : "s"}` }));
-        meta.push(el("a", { href: "#", text: m.more ? "Open full message" : "Open", onclick: (e) => { e.preventDefault(); open(address, m.folder, m.id); } }));
+        meta.push(el("a", { href: "#", text: m.more ? "Open full message" : "Open", onclick: (e) => { e.preventDefault(); returnTo = [address, "with", contact]; open(address, m.folder, m.id); } }));
         meta.push(el("a", { href: "#", text: "Trash", onclick: (e) => { e.preventDefault(); act(() => API.auroMove(address, m.folder, [m.id], "trash"), "Moved to the Trash"); } }));
         scroll.append(el("div", { class: `aum-msgrow${m.out ? " out" : ""}` }, [
           m.out ? null : avatar(t.name),
@@ -243,9 +237,8 @@ window.AuroraAuroMail = (ui) => {
       try {
         view.thread = contact ? await API.auroThread(address, contact) : null;   // first: opening it marks its mail as read
         view.data = await API.auroPeople(address);
-        if (!view.boxes) view.boxes = (await API.auroMail().catch(() => ({ mailboxes: [] }))).mailboxes;
       } catch (e) { return fail(pane, e); }
-      boxChrome(head, tabs, address, "inbox", view.data.counts, load, view.boxes);
+      boxChrome(head, tabs, address, "inbox", view.data.counts, load);
       drawPeople(); drawThread();
     }
     state.refreshHandler = () => load();
@@ -253,14 +246,12 @@ window.AuroraAuroMail = (ui) => {
   }
 
   // ------------------------------------------------------------------ one mailbox, one folder
-  async function viewBox(root, address, folder, boxes) {
-    const view = { status: folder === "inbox" ? (state.auroStatus || "waiting") : "all", rows: [], total: 0, counts: null };
+  async function viewBox(root, address, folder) {
+    const view = { status: folder === "inbox" ? (state.auroStatus || "all") : "all", rows: [], total: 0, counts: null };
     const head = el("div"), tabs = el("div", { class: "aum-tabs" }), chips = el("div", { class: "aum-chips" }), tools = el("div", { class: "aum-tools" });
     const list = el("div", { class: "card aum-list" }, el("div", { class: "loading", text: "Loading…" }));
     root.innerHTML = "";
-    remember(address);
     root.append(...[head, tabs, folder === "inbox" ? modeSwitch(address, "list") : null, chips, tools, list].filter(Boolean));
-    if (!boxes) boxes = (await API.auroMail().catch(() => ({ mailboxes: [] }))).mailboxes;
 
     const act = async (fn, done) => {
       try { const r = await fn(); if (done) toast(done, "good"); if (r && r.counts) view.counts = r.counts; await load(); } catch (e) { toast(e.message, "bad"); }
@@ -268,7 +259,7 @@ window.AuroraAuroMail = (ui) => {
     function drawChrome() {
       const c = view.counts;
       chips.innerHTML = ""; tools.innerHTML = "";
-      boxChrome(head, tabs, address, folder, c, load, boxes);
+      boxChrome(head, tabs, address, folder, c, load);
       if (folder === "inbox") STATUS.forEach(([key, label]) => chips.append(el("button", { class: `aum-chip${key === view.status ? " on" : ""}`,
         onclick: () => { view.status = state.auroStatus = key; load(); } }, [el("span", { text: label }), el("i", { text: String(key === "all" ? c.folders.inbox : c.status[key]) })])));
       if (folder === "trash" && c.folders.trash) tools.append(btn("Empty the Trash", () => ask("Empty the Trash?", `${count(c.folders.trash)} in the Trash of ${address} will be deleted for good.`,
@@ -339,7 +330,10 @@ window.AuroraAuroMail = (ui) => {
   async function viewMessage(root, address, folder, id) {
     let m;
     try { m = await API.auroMessage(address, folder, id); } catch (e) { return fail(root, e); }
-    const back = () => open(address, folder === "inbox" ? "" : folder);
+    // Opened from a conversation: go back to that conversation, not to an empty Inbox with nobody picked.
+    const from = returnTo;
+    returnTo = null;
+    const back = () => (from && from[0] === address ? open(...from) : open(address, folder === "inbox" ? "" : folder));
     const done = async (fn, text) => { try { await fn(); toast(text, "good"); back(); } catch (e) { toast(e.message, "bad"); } };
     const line = (k, v) => (v ? el("div", { class: "aum-kv" }, [el("span", { class: "muted", text: k }), el("span", { text: v })]) : null);
     const acts = [el("button", { class: "btn btn-primary", onclick: () => compose(root, address, { to: m.reply.to, subject: m.reply.subject, body: m.reply.body, reply_folder: folder, reply_id: m.id }, back) },
@@ -403,21 +397,24 @@ window.AuroraAuroMail = (ui) => {
     compose(root, address, { to: m.to, cc: m.cc, subject: m.subject === "(no subject)" ? "" : m.subject, body: m.text, draft_id: m.id }, () => open(address, "drafts"));
   }
 
-  // "#/auromail" (the mailbox used last), "#/auromail/boxes" (all mailboxes), "#/auromail/<address>" (conversations),
+  // "#/auromail" (every mailbox: pick one), "#/auromail/<address>" (its conversations),
   // "#/auromail/<address>:with:<person>",
   // "#/auromail/<address>:<folder>", "#/auromail/<address>:<folder>:<message>"
-  function view(root) {
-    const [address, folder, id] = String(state.viewArg || "").split(":");
-    root.append(el("div", { class: "loading", text: "Loading…" }));
-    if (address === "boxes") return viewHome(root);
-    if (!address) return chatHome(root);
+  function render(root, arg) {
+    const [address, folder, id] = String(arg || "").split(":");
+    if (!address || address === "boxes") return viewHome(root);
     if (folder === "write") return compose(root, address, {}, () => open(address));
-    if (folder === "with") return viewChat(root, address, String(state.viewArg).split(":").slice(2).join(":"));
+    if (folder === "with") return viewChat(root, address, String(arg).split(":").slice(2).join(":"));
     if (!folder) return inboxMode() === "list" ? viewBox(root, address, "inbox") : viewChat(root, address, "");
     const f = FOLDERS.some((x) => x[0] === folder) ? folder : "inbox";
     if (id && f === "drafts") return viewDraft(root, address, id);
     if (id) return viewMessage(root, address, f, id);
     return viewBox(root, address, f);
+  }
+  function view(root) {
+    host = root;
+    root.append(el("div", { class: "loading", text: "Loading…" }));
+    return render(root, state.viewArg || "");
   }
   return { auromail: view };
 };

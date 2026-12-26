@@ -13,9 +13,9 @@ import urllib.error
 import urllib.request
 from . import problems
 
-VERSION = "1.2.31"
+VERSION = "1.2.32"
 LABEL = "v" + VERSION
-RELEASED = "2026-12-25"
+RELEASED = "2026-12-26"
 VERSION_URL = "https://aurora51.com/version.json"
 CHANGELOG_URL = "https://aurora51.com/changelog.json"
 SITE = "https://aurora51.com"

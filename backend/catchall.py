@@ -406,6 +406,20 @@ def status() -> dict:
             "folder": folder}
 
 
+def show_builtin() -> dict:
+    """The way back from close(): switch Apache's built-in sites on again, so the bare address shows the web folder
+    (and folder sites, phpMyAdmin and webmail answer by IP again)."""
+    if not supported():
+        return {"supported": False}
+    from . import sites
+    for conf in ("000-default.conf", "default-ssl.conf"):
+        path = sites.AVAIL / conf
+        if path.is_file() and not sites._enabled(conf):
+            sites._set_system_enabled(path, True)
+    ensure()
+    return status()
+
+
 def close() -> dict:
     """Show nothing on the bare address: switch Apache's built-in sites off, which leaves the catch-all in front."""
     if not supported():

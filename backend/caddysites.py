@@ -80,6 +80,54 @@ def render(s: dict, socket: str | None) -> str:
     return "\n".join(out) + "\n"
 
 
+DEFAULT_FILE = "aurora-default.caddyfile"
+
+
+def _own_addresses() -> list[str]:
+    """This machine's addresses, as Caddy site names: Caddy has no "any other name" site next to named ones."""
+    out = ["localhost", "127.0.0.1"]
+    r = _run(["ip", "-4", "-o", "addr", "show", "scope", "global"], 15)
+    for line in (r.stdout or "").splitlines():
+        m = re.search(r"\binet (\d+\.\d+\.\d+\.\d+)/", line)
+        if m and m.group(1) not in out:
+            out.append(m.group(1))
+    return out
+
+
+def render_default(socket: str | None) -> str:
+    """Requests by IP address: the /var/www/html folder, the same one Apache's built-in site uses, folder sites included."""
+    port = nginxsites._ports("caddy")[0]
+    names = ", ".join(f"http://{a}" + ("" if port == 80 else f":{port}") for a in _own_addresses())
+    root = (nginxsites.WEB_BASE / "html").as_posix()
+    out = [nginxsites.HEADER.rstrip().replace("Nginx Websites", "Caddy Websites"), f"{names} {{", "\tencode gzip",
+           "\t@hidden {\n\t\tpath_regexp hidden /\\.\n\t\tnot path /.well-known/*\n\t}", "\trespond @hidden 403", f"\troot * {root}"]
+    if socket:
+        out.append(f"\tphp_fastcgi unix/{socket}")
+    out += ["\tfile_server",
+            "\thandle_errors {\n\t\t@missing expression {http.error.status_code} == 404\n\t\thandle @missing {\n"
+            f"\t\t\troot * {Path(nginxsites.NOT_FOUND_FILE).parent.as_posix()}\n\t\t\trewrite * /{Path(nginxsites.NOT_FOUND_FILE).name}\n\t\t\tfile_server\n\t\t}}\n\t}}", "}"]
+    return "\n".join(out) + "\n"
+
+
+def ensure_default() -> bool:
+    """Make Caddy answer this machine's own addresses from /var/www/html. True when the file changed."""
+    if not installed():
+        raise CaddyError("Caddy isn't installed")
+    (nginxsites.WEB_BASE / "html").mkdir(parents=True, exist_ok=True)
+    nginxsites._not_found_page()
+    _ensure_layout()
+    socket = nginxsites.php_socket()
+    if socket:
+        _allow_php()
+    path, text = SITES_DIR / DEFAULT_FILE, render_default(socket)
+    if path.exists() and path.read_text(encoding="utf-8") == text:
+        return False
+    _apply({path: text})
+    from . import firewall
+    firewall.allow_ports(f"{nginxsites._ports('caddy')[0]}/tcp")
+    return True
+
+
 def refresh_sites() -> int:
     """Bring the sites the panel wrote up to what it writes today. Caddy checks the result, and a refusal leaves
     every file as it was. Returns how many files changed."""
@@ -97,6 +145,11 @@ def refresh_sites() -> int:
             continue
         if text != path.read_text(encoding="utf-8", errors="replace"):
             changes[path] = text
+    own = SITES_DIR / DEFAULT_FILE
+    if own.exists():   # the machine's addresses may have changed since it was written
+        text = render_default(socket)
+        if text != own.read_text(encoding="utf-8", errors="replace"):
+            changes[own] = text
     if changes:
         _apply(changes)
     return len(changes)
@@ -211,7 +264,8 @@ def status() -> dict:
         return {"installed": False, "active": False, "sites": []}
     active = _active("caddy")
     v = _run(["caddy", "version"], 10)
-    return {"installed": True, "active": active, "version": v.stdout.split(" ")[0][:30], "config": validate(), "php_socket": nginxsites.php_socket(),
+    hp, sp = nginxsites._ports("caddy")
+    return {"installed": True, "active": active, "ports": {"http": hp, "https": sp}, "version": v.stdout.split(" ")[0][:30], "config": validate(), "php_socket": nginxsites.php_socket(),
             "nginx_active": _active("nginx"), "apache_active": _active(nginxsites._apache_unit()), "sites": list_sites(probe=active)}
 
 

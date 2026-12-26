@@ -46,6 +46,16 @@ CATALOG: dict[str, dict] = {
         "procs": ("caddy",), "ram": "~15–30 MB",
         "desc": "Modern web server that obtains and renews HTTPS certificates automatically.",
     },
+    "openlitespeed": {
+        "name": "OpenLiteSpeed", "group": "web", "pkg": "openlitespeed", "service": "lshttpd",
+        "procs": ("litespeed", "lshttpd", "openlitespeed", "lsphp"), "ram": "~30–60 MB",
+        "desc": "LiteSpeed's open-source web server: fast with PHP, with a WebAdmin console of its own. Installed from LiteSpeed's package repository.",
+    },
+    "nodejs": {
+        "name": "Node.js", "group": "extra", "pkg": "nodejs", "service": None, "also": ["npm"],
+        "procs": ("node",), "ram": "depends on the app",
+        "desc": "JavaScript runtime with npm: for Node apps and for building front ends.",
+    },
     "phpfpm": {
         "name": "PHP-FPM", "group": "extra", "pkg": "php-fpm", "service": None,
         "procs": ("php-fpm",), "ram": "~20–40 MB",
@@ -67,7 +77,7 @@ CATALOG: dict[str, dict] = {
         "desc": "In-memory key-value store for caches, sessions and queues (WordPress object cache, Laravel, Nextcloud). Listens on this server only.",
     },
     "memcached": {
-        "name": "Memcached", "group": "db", "pkg": "memcached", "service": "memcached",
+        "name": "Memcached", "group": "extra", "pkg": "memcached", "service": "memcached",
         "procs": ("memcached",), "ram": "~5–70 MB",
         "desc": "Simple in-memory cache that speeds up PHP and Python sites. Listens on this server only.",
     },
@@ -179,7 +189,7 @@ _EXT_PATH = distro.BASE_PATH + ":/usr/local/sbin:/usr/local/bin"
 def _owned(path: str) -> bool:
     """Does a package own this file? Asked of the system's own package manager, for the link and what it points to."""
     for p in dict.fromkeys((path, os.path.realpath(path))):
-        argv = ["rpm", "-qf", p] if distro.is_rpm() else ["dpkg-query", "-S", p]
+        argv = ["rpm", "-qf", p] if distro.is_dnf() else ["dpkg-query", "-S", p]
         try:
             r = subprocess.run(argv, capture_output=True, text=True, timeout=15, env={"PATH": distro.BASE_PATH, "LC_ALL": "C"})
         except (OSError, subprocess.TimeoutExpired):
@@ -485,7 +495,7 @@ def _install_beside(app_id: str, port) -> jobs.Job:
 
     def fn(log):
         made = False
-        if not distro.is_rpm() and not hold.exists():
+        if not distro.is_dnf() and not hold.exists():
             hold.write_text("#!/bin/sh\n# AuroraPanel: keeps a new web server from starting on a busy port during its install\nexit 101\n", encoding="utf-8")
             hold.chmod(0o755)
             made = True
@@ -500,11 +510,21 @@ def _install_beside(app_id: str, port) -> jobs.Job:
             raise SysAppError(f"Installing {v['name']} failed, see the lines above")
         log.progress(88, "Setting the port")
         try:
-            r = webports.set_ports(app_id, http=port, https="auto", restart=False)
+            if app_id == "apache":
+                # Apache's port is kept in its own place (the Apache tools read it from there).
+                from . import apacheport
+                try:
+                    apacheport.set_port(port, restart=False)
+                except apacheport.PortError as exc:
+                    raise SysAppError(str(exc))
+                r = {"http": port, "https": 443}
+            else:
+                r = webports.set_ports(app_id, http=port, https="auto", restart=False)
         except webports.PortError as exc:
             raise SysAppError(str(exc))
         log(f"• {v['name']} set to port {r['http']}" + (f", https on {r['https']}" if r["https"] != 443 else ""))
         log.progress(94, "Starting")
+        _ols_unit(v["service"])
         out = subprocess.run(["systemctl", "enable", "--now", v["service"]], capture_output=True, text=True, timeout=120)
         subprocess.run(["systemctl", "restart", v["service"]], capture_output=True, text=True, timeout=120)
         if not _active([v["service"]]).get(v["service"]):
@@ -514,6 +534,201 @@ def _install_beside(app_id: str, port) -> jobs.Job:
         return {"ok": True, "port": r["http"]}
 
     return jobs.launch_fn(f"install {v['name']} on port {port}", fn, meta={"app": app_id})
+
+
+OLS_HOME = Path("/usr/local/lsws")
+OLS_REPO_LIST = Path("/etc/apt/sources.list.d/litespeed.list")
+OLS_KEYRING = Path("/usr/share/keyrings/litespeed.gpg")
+OLS_KEYS = ("https://rpms.litespeedtech.com/debian/lst_repo.gpg", "https://rpms.litespeedtech.com/debian/lst_debian_repo.gpg")
+
+
+OLS_RPM_REPO = Path("/etc/yum.repos.d/litespeed.repo")
+OLS_RPM_KEY = Path("/etc/pki/rpm-gpg/RPM-GPG-KEY-litespeed")
+
+
+def _dearmor(data: bytes) -> bytes:
+    """Signing keys as apt wants them (binary), without needing gpg: a clean system doesn't have it.
+    Binary keys pass through; ASCII-armored blocks are decoded."""
+    import base64
+    if b"-----BEGIN PGP" not in data:
+        return data
+    out, block, inside = b"", [], False
+    for line in data.splitlines():
+        line = line.strip()
+        if line.startswith(b"-----BEGIN PGP"):
+            inside, block = True, []
+        elif line.startswith(b"-----END PGP"):
+            out += base64.b64decode(b"".join(block))
+            inside = False
+        elif inside and line and b":" not in line and not line.startswith(b"="):   # not a header, not the checksum
+            block.append(line)
+    return out
+
+
+def _ols_repo(log) -> None:
+    """OpenLiteSpeed comes from LiteSpeed's own package repository: Debian, Ubuntu and the Red Hat family."""
+    if distro.is_dnf():
+        major = distro.el_major()
+        if not major:
+            raise SysAppError("LiteSpeed publishes OpenLiteSpeed for Debian, Ubuntu and the Red Hat family, not for Fedora.")
+        if not OLS_RPM_REPO.exists():
+            # The repository file LiteSpeed's own setup script writes (their repo package has no build for every release).
+            key_url = "https://rpms.litespeedtech.com/centos/RPM-GPG-KEY-litespeed" + ("2025" if major > 9 else "")
+            k = subprocess.run(["curl", "-fsSL", "--max-time", "60", key_url], capture_output=True, timeout=90)
+            if k.returncode != 0 or not k.stdout:
+                raise SysAppError("Could not download LiteSpeed's package signing key: " + (k.stderr or b"no answer").decode("utf-8", "replace")[-200:])
+            try:
+                OLS_RPM_KEY.parent.mkdir(parents=True, exist_ok=True)
+                OLS_RPM_KEY.write_bytes(k.stdout)
+                base = f"https://rpms.litespeedtech.com/centos/{major}"
+                OLS_RPM_REPO.write_text("".join(
+                    f"[{name}]\nname=LiteSpeed Tech {title}Repository for EL {major}\nbaseurl={base}/{path}$basearch/\nenabled=1\ngpgcheck=1\ngpgkey=file://{OLS_RPM_KEY}\n\n"
+                    for name, title, path in (("litespeed", "", ""), ("litespeed-update", "Update ", "update/"))), encoding="utf-8")
+            except OSError as exc:
+                raise SysAppError(f"Could not add LiteSpeed's package repository: {exc}")
+        # Its PHP needs libraries the release itself doesn't carry (libgd: "nothing provides libgd.so.103" without
+        # them). These are the repositories LiteSpeed's own setup script adds: EPEL, and from release 9 on Remi and CRB.
+        # Best effort: where one can't be added, dnf names what is missing in the lines of the install itself.
+        def add(what: str, argv: list[str]) -> None:
+            e = subprocess.run(argv, capture_output=True, text=True, timeout=600)
+            log(f"• Added {what}, which OpenLiteSpeed's PHP needs" if e.returncode == 0 else f"! Could not add {what}: " + (e.stderr or e.stdout).strip()[-200:])
+
+        def have(pkg: str) -> bool:
+            return subprocess.run(["rpm", "-q", pkg], capture_output=True, text=True, timeout=60).returncode == 0
+
+        if not have("epel-release"):
+            add("the EPEL repository", ["dnf", "-y", "install", "epel-release"])
+        if major >= 9:
+            if not have("remi-release"):
+                add("the Remi repository", ["dnf", "-y", "install", f"https://rpms.remirepo.net/enterprise/remi-release-{major}.rpm"])
+            subprocess.run(["dnf", "config-manager", "--set-enabled", "crb"], capture_output=True, text=True, timeout=120)
+        # The server binary needs libatomic and its package doesn't ask for it (seen on AlmaLinux 9 on ARM:
+        # "error while loading shared libraries: libatomic.so.1", installed but never starting).
+        if not have("libatomic"):
+            subprocess.run(["dnf", "-y", "install", "libatomic"], capture_output=True, text=True, timeout=600)
+        log("• Added LiteSpeed's package repository")
+        return
+    if OLS_REPO_LIST.exists() and OLS_KEYRING.exists():
+        return
+    codename = distro.os_release().get("VERSION_CODENAME") or ""
+    if not re.fullmatch(r"[a-z]{3,20}", codename):
+        raise SysAppError("Could not tell which release of Debian or Ubuntu this is, so LiteSpeed's package repository can't be added.")
+    keys = b""
+    for url in OLS_KEYS:
+        k = subprocess.run(["curl", "-fsSL", "--max-time", "60", url], capture_output=True, timeout=90)
+        if k.returncode != 0 or not k.stdout:
+            raise SysAppError("Could not download LiteSpeed's package signing key: " + (k.stderr or b"no answer").decode("utf-8", "replace")[-200:])
+        keys += k.stdout
+    OLS_KEYRING.parent.mkdir(parents=True, exist_ok=True)
+    OLS_KEYRING.write_bytes(_dearmor(keys))
+    OLS_KEYRING.chmod(0o644)
+    OLS_REPO_LIST.write_text(f"deb [signed-by={OLS_KEYRING}] https://rpms.litespeedtech.com/debian/ {codename} main\n", encoding="utf-8")
+    log(f"• Added LiteSpeed's package repository ({codename})")
+
+
+OLS_UNIT_DIR = Path("/etc/systemd/system")
+
+
+def _ols_unit(service: str) -> None:
+    """The Debian package doesn't always register its systemd unit (seen on a clean Debian 13: "Unit lshttpd.service
+    does not exist", with the server started outside systemd). The unit file ships with the server: put it in place."""
+    if subprocess.run(["systemctl", "cat", service], capture_output=True, text=True, timeout=30).returncode == 0:
+        return
+    shipped = OLS_HOME / "admin/misc/lshttpd.service"
+    if not shipped.exists():
+        return
+    subprocess.run([str(OLS_HOME / "bin/lswsctrl"), "stop"], capture_output=True, text=True, timeout=60)   # the copy running outside systemd
+    try:
+        (OLS_UNIT_DIR / f"{service}.service").write_text(shipped.read_text(encoding="utf-8"), encoding="utf-8")
+    except OSError:
+        return
+    subprocess.run(["systemctl", "daemon-reload"], capture_output=True, text=True, timeout=60)
+
+
+def ols_set_admin_password(password: str) -> None:
+    """The WebAdmin console's login (user admin). A fresh install has a well-known one."""
+    php = next((p for p in (OLS_HOME / "admin/fcgi-bin/admin_php", OLS_HOME / "admin/fcgi-bin/admin_php5") if p.exists()), None)
+    if not php:
+        raise SysAppError("OpenLiteSpeed's WebAdmin console isn't installed")
+    r = subprocess.run([str(php), "-q", str(OLS_HOME / "admin/misc/htpasswd.php"), password], capture_output=True, text=True, timeout=30)
+    digest = (r.stdout or "").strip().splitlines()[-1] if (r.stdout or "").strip() else ""
+    if r.returncode != 0 or not digest.startswith("$"):
+        raise SysAppError("Could not set the WebAdmin password: " + (r.stderr or r.stdout).strip()[-200:])
+    f = OLS_HOME / "admin/conf/htpasswd"
+    f.write_text(f"admin:{digest}\n", encoding="utf-8")
+    f.chmod(0o600)
+    try:
+        shutil.chown(f, "lsadm", "lsadm")
+    except (LookupError, OSError):
+        pass
+
+
+def _install_ols(switch: bool, port) -> jobs.Job:
+    """OpenLiteSpeed: add LiteSpeed's repository, install without starting (a fresh one listens on 8088, this
+    panel's own port), move it to its port, replace the well-known WebAdmin password, then start."""
+    from . import webports
+    v = CATALOG["openlitespeed"]
+    if port is not None:
+        try:
+            port = webports._validate(port, "HTTP port")
+        except webports.PortError as exc:
+            raise SysAppError(str(exc))
+        claimed = webports._claimed("openlitespeed")
+        if port in claimed:
+            raise SysAppError(f"Port {port} belongs to {claimed[port].capitalize()}. Pick another one.")
+        if not webports.free(port):
+            raise SysAppError(f"Port {port} is already in use on this server")
+    else:
+        _check_port80("openlitespeed", switch)   # asks, or stops the server that has port 80
+        port = 80
+    hold = Path("/usr/sbin/policy-rc.d")
+
+    def fn(log):
+        log.progress(2, "Adding LiteSpeed's package repository")
+        _ols_repo(log)
+        made = False
+        if not distro.is_dnf() and not hold.exists():
+            hold.write_text("#!/bin/sh\n# AuroraPanel: keeps a new web server from starting before it has its port\nexit 101\n", encoding="utf-8")
+            hold.chmod(0o755)
+            made = True
+        try:
+            log.apt(["update"], span=(4, 12))
+            rc = log.apt(["install", v["pkg"]], span=(12, 85))
+        finally:
+            if made:
+                hold.unlink(missing_ok=True)
+        if rc != 0:
+            raise SysAppError("Installing OpenLiteSpeed failed, see the lines above")
+        subprocess.run(["systemctl", "stop", v["service"]], capture_output=True, text=True, timeout=90)   # the Red Hat package starts it
+        log.progress(88, "Setting the port")
+        try:
+            r = webports.set_ports("openlitespeed", http=port, https="auto", restart=False)
+        except webports.PortError as exc:
+            raise SysAppError(str(exc))
+        log(f"• OpenLiteSpeed set to port {r['http']}")
+        try:
+            import secrets
+            ols_set_admin_password(secrets.token_urlsafe(18))
+            log("• The WebAdmin console (port 7080) got a random password in place of the well-known one. Set your own with the gear button.")
+        except SysAppError as exc:
+            log(f"! {exc}")
+        try:
+            from . import firewall
+            firewall.allow_ports(f"{r['http']}/tcp")
+        except Exception as quiet_exc:
+            from . import problems
+            problems.quiet(quiet_exc)
+        log.progress(94, "Starting")
+        _ols_unit(v["service"])
+        out = subprocess.run(["systemctl", "enable", "--now", v["service"]], capture_output=True, text=True, timeout=120)
+        subprocess.run(["systemctl", "restart", v["service"]], capture_output=True, text=True, timeout=120)
+        if not _active([v["service"]]).get(v["service"]):
+            raise SysAppError("OpenLiteSpeed is installed but didn't start: " + (out.stderr or out.stdout).strip()[-300:])
+        log.progress(100, "Done")
+        log(f"✓ OpenLiteSpeed runs on port {r['http']}")
+        return {"ok": True, "port": r["http"]}
+
+    return jobs.launch_fn("install OpenLiteSpeed", fn, meta={"app": "openlitespeed"})
 
 
 def install(app_id: str, switch: bool = False, port: int | None = None) -> jobs.Job:
@@ -528,6 +743,10 @@ def install(app_id: str, switch: bool = False, port: int | None = None) -> jobs.
     _refuse_external(app_id)
     global _web_cache
     _web_cache = (0.0, None)
+    if app_id == "openlitespeed" and _dpkg_status([v["pkg"]]).get(v["pkg"]) is None:
+        if distro.is_dnf() and not distro.el_major():      # said before anything starts, not half-way through a job
+            raise SysAppError("LiteSpeed publishes OpenLiteSpeed for Debian, Ubuntu and the Red Hat family, not for Fedora.")
+        return _install_ols(switch, port)
     if port is not None and v["group"] == "web" and _dpkg_status([v["pkg"]]).get(v["pkg"]) is None:
         return _install_beside(app_id, port)
     _check_port80(app_id, switch, port if v["group"] == "web" else None)
@@ -535,7 +754,7 @@ def install(app_id: str, switch: bool = False, port: int | None = None) -> jobs.
         # A previous install stopped part-way: finish configuring it, then let apt fix up the rest.
         script = f"dpkg --force-confold --configure -a; {' '.join(_APT)} -f install && {' '.join(_APT)} install {v['pkg']}"
         return jobs.launch(f"repair {v['name']}", ["bash", "-c", script], env=_APT_ENV, meta={"app": app_id})
-    return jobs.apt_install(f"install {v['name']}", [v["pkg"]], meta={"app": app_id}, name=v["name"])
+    return jobs.apt_install(f"install {v['name']}", [v["pkg"], *v.get("also", [])], meta={"app": app_id}, name=v["name"])
 
 
 def uninstall(app_id: str) -> jobs.Job:

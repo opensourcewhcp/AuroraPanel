@@ -5,7 +5,7 @@ Websites, email, VPN, backups, security and monitoring, all from one browser tab
 Free, open source, MIT licensed.</p>
 
 <p align="center">
-  <a href="https://github.com/opensourcewhcp/AuroraPanel/releases"><img alt="Version 1.2.31" src="https://img.shields.io/badge/version-1.2.31-ff7a1a"></a>
+  <a href="https://github.com/opensourcewhcp/AuroraPanel/releases"><img alt="Version 1.2.32" src="https://img.shields.io/badge/version-1.2.32-ff7a1a"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-green"></a>
   <img alt="Python 3.15" src="https://img.shields.io/badge/python-3.15-blue">
   <img alt="Runs on Raspberry Pi" src="https://img.shields.io/badge/runs%20on-Raspberry%20Pi-c51a4a">
@@ -61,7 +61,7 @@ sudo bash install.sh
 Open the address it prints (`https://<pi-ip>:8088`) and sign in with the `admin` password shown by the
 installer. You choose your own password before anything else opens.
 
-Works on Raspberry Pi OS Bookworm or newer, Debian, Ubuntu, Fedora Server and the Red Hat family, with a first step on openSUSE. See
+Works on Raspberry Pi OS Bookworm or newer, Debian, Ubuntu, Fedora Server and the Red Hat family. See
 [supported systems and options](docs/installing.md).
 
 ## Why AuroraPanel

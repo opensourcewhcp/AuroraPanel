@@ -86,6 +86,26 @@ def parse_access(line: str, vhost_fmt: bool = False) -> dict | None:
             "vhost": vh, "port": port}
 
 
+def parse_caddy(line: str) -> dict | None:
+    """One visit from a Caddy website's log (JSON, one object a line), in the shape parse_access gives."""
+    try:
+        d = json.loads(line)
+        r = d["request"]
+        h = r.get("headers") or {}
+        first = lambda key: str((h.get(key) or [""])[0])   # noqa: E731
+        ip = r.get("client_ip") or r.get("remote_ip") or str(r.get("remote_addr", "")).rsplit(":", 1)[0]
+        return {"ts": float(d.get("ts") or 0), "ip": str(ip), "user": str(d.get("user_id") or ""), "method": str(r.get("method", ""))[:12],
+                "url": str(r.get("uri", ""))[:2000], "proto": str(r.get("proto", ""))[:12], "status": int(d["status"]), "size": int(d.get("size") or 0),
+                "ref": first("Referer")[:1000], "ua": first("User-Agent")[:500], "vhost": str(r.get("host", "")), "port": ""}
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def _parse(line: str, s: dict) -> dict | None:
+    """A line of this site's log, whichever web server wrote it."""
+    return parse_caddy(line) if s.get("fmt") == "caddy" else parse_access(line, bool(s["vhost_fmt"]))
+
+
 _BOT = re.compile(r"bot\b|bot/|crawl|spider|slurp|curl/|wget/|python|go-http|zgrab|masscan|nmap|scan|httpclient|java/|libwww|okhttp|"
                   r"headless|axios|node-fetch|facebookexternalhit|preview|monitor|uptime|checker|validator|fetcher|apache-httpclient|"
                   r"wordpress/|feedparser|ahrefs|semrush|mj12|dotbot|petalbot|bytespider|gptbot|ccbot|censys|expanse|"
@@ -181,7 +201,8 @@ def sites() -> list[dict]:
                     add(_apache_vars(cl.group(1)), cl.group(2), names, port, err)
                 else:
                     add(str(LOG_DIR / "other_vhosts_access.log"), "vhost_combined", names, port, err)
-    add(str(LOG_DIR / "access.log"), "combined", [], "", str(LOG_DIR / "error.log"))
+    if LOG_DIR.exists():   # no Apache here: no Apache default site to list
+        add(str(LOG_DIR / "access.log"), "combined", [], "", str(LOG_DIR / "error.log"))
     out = []
     for e in logs.values():
         p = Path(e["log"])
@@ -194,10 +215,11 @@ def sites() -> list[dict]:
         else:
             label, kind = (e["names"][0] if e["names"] else sid), "site"
         files = rotated(p)
-        out.append({"id": sid, "label": label, "kind": kind, "log": str(p), "names": e["names"], "vhost_fmt": e["vhost_fmt"],
+        out.append({"id": sid, "label": label, "kind": kind, "server": "apache", "log": str(p), "names": e["names"], "vhost_fmt": e["vhost_fmt"],
                     "ssl": "443" in e["ports"], "http": bool(e["ports"] - {"443"}) or not e["ports"],
                     "error_logs": sorted(e["error_logs"]), "exists": p.exists(),
                     "size": sum(f["size"] for f in files), "updated": max((f["mtime"] for f in files), default=0)})
+    out += _other_server_sites()
     order = {"site": 0, "shared": 1, "default": 2}
     from . import authz
     sc = authz.scope()
@@ -205,6 +227,32 @@ def sites() -> list[dict]:
         mine = {n.lower() for n in sc["domains"]} | {"www." + n for n in sc["domains"]}
         out = [s for s in out if s["kind"] == "site" and mine & {n.lower() for n in s["names"]}]
     return sorted(out, key=lambda s: (order[s["kind"]], s["label"]))
+
+
+def _other_server_sites() -> list[dict]:
+    """Websites on Nginx and Caddy: each writes a log of its own, Nginx in Apache's format and Caddy as JSON."""
+    out = []
+    try:
+        from . import caddysites, nginxsites
+    except Exception as quiet_exc:
+        problems.quiet(quiet_exc)
+        return out
+    for server, mod in (("nginx", nginxsites), ("caddy", caddysites)):
+        try:
+            listed = mod.list_sites(probe=False) if mod.installed() else []
+        except Exception as quiet_exc:
+            problems.quiet(quiet_exc)
+            continue
+        for st in listed:
+            slug = nginxsites._slug(st["server_name"])
+            p = Path(mod.LOG_DIR) / f"{slug}-access.log"
+            files = rotated(p)
+            out.append({"id": f"{server}-{slug}", "label": st["server_name"], "kind": "site", "server": server, "log": str(p),
+                        "names": [st["server_name"], *st.get("aliases", [])], "vhost_fmt": False, "fmt": "caddy" if server == "caddy" else "combined",
+                        "ssl": st.get("https", "none") != "none", "http": True,
+                        "error_logs": [str(Path(mod.LOG_DIR) / f"{slug}-error.log")] if server == "nginx" else [], "exists": p.exists(),
+                        "size": sum(f["size"] for f in files), "updated": max((f["mtime"] for f in files), default=0)})
+    return out
 
 
 def site(sid: str) -> dict:
@@ -251,7 +299,7 @@ def _entries(s: dict, since: float = 0, max_files: int = 30, names: list[str] | 
         if since and f["mtime"] < since:
             break
         for line in _read_lines(f["path"]):
-            e = parse_access(line, s["vhost_fmt"])
+            e = _parse(line, s)
             if not e or (since and e["ts"] < since):
                 continue
             if names and e["vhost"] and e["vhost"].lower() not in names:
@@ -703,7 +751,7 @@ def collect_bandwidth() -> None:
         for s in sites():
             p = Path(s["log"])
             for line in _tail_file(bw, p, first):
-                e = parse_access(line, s["vhost_fmt"])
+                e = _parse(line, s)
                 if e and e["ts"]:
                     _ingest_http(bw, s, e, now, uas)
         _journal_bytes(bw, now)
@@ -989,9 +1037,14 @@ def log_file(name: str) -> Path:
     if not re.fullmatch(r"[\w.-]+\.log(\.\d+)?(\.gz)?", name or ""):
         raise MetricsError("Unknown log file")
     p = LOG_DIR / name
-    if not p.is_file() or p.parent != LOG_DIR:
-        raise MetricsError("Unknown log file")
-    return p
+    if p.is_file() and p.parent == LOG_DIR:
+        return p
+    # A website on Nginx or Caddy: only the logs the panel lists for it, never any file of that name.
+    for s in _other_server_sites():
+        for f in rotated(Path(s["log"])) + [f for e in s["error_logs"] for f in rotated(Path(e))]:
+            if f["name"] == name and Path(f["path"]).is_file():
+                return Path(f["path"])
+    raise MetricsError("Unknown log file")
 
 
 def retention() -> dict:
@@ -1042,7 +1095,7 @@ def analytics(sid: str, days: int = 30, file: str = "", name: str = "") -> dict:
         p = log_file(file)
         if not p.name.startswith(Path(s["log"]).name):
             raise MetricsError("That file doesn't belong to this site")
-        src = ((0, e) for e in (parse_access(l, s["vhost_fmt"]) for l in _read_lines(str(p))) if e)
+        src = ((0, e) for e in (_parse(l, s) for l in _read_lines(str(p))) if e)
         since = 0
     else:
         src = _entries(s, since, names=names)

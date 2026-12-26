@@ -944,9 +944,9 @@ window.AuroraExtras = (ui) => {
     try { sites = (await API.metSites()).sites; } catch (e) { box.innerHTML = ""; box.append(el("p", { class: "empty", text: e.message })); return; }
     box.innerHTML = "";
     const real = sites.filter((s) => s.exists || s.size);
-    if (!real.length) { box.append(el("div", { class: "card" }, empty("globe", "No web server logs yet", "Once Apache serves a website its visits show up here.", btn("Domains", () => navigate("vhosts"), "btn-primary")))); return; }
+    if (!real.length) { box.append(el("div", { class: "card" }, empty("globe", "No web server logs yet", "Once a website here has visitors they show up on this page.", btn("Domains", () => navigate("vhosts"), "btn-primary")))); return; }
     box.append(el("div", { class: "mx-sites" }, real.map((s) => el("button", { type: "button", class: "mx-site", onclick: () => navigate(view, { arg: s.id }) }, [
-      el("div", { class: "mx-site-h" }, [icon(s.kind === "site" ? "globe" : "server", 18), el("b", { class: "mx-ell", text: s.label }), s.ssl ? pill("HTTPS", "good") : null]),
+      el("div", { class: "mx-site-h" }, [icon(s.kind === "site" ? "globe" : "server", 18), el("b", { class: "mx-ell", text: s.label }), s.server === "nginx" || s.server === "caddy" ? pill(s.server === "nginx" ? "Nginx" : "Caddy", "dim") : null, s.ssl ? pill("HTTPS", "good") : null]),
       el("div", { class: "muted mx-small mx-ell", text: s.names.length ? s.names.join(", ") : s.kind === "default" ? "Requests by IP address or names no site claims" : "" }),
       el("div", { class: "mx-site-f" }, [el("span", { text: fmtBytes(s.size) + " of logs" }), el("span", { class: "muted", text: s.updated ? "last hit " + ago(s.updated) : "no visits yet" })]),
     ]))));

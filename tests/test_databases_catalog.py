@@ -33,7 +33,8 @@ def test_database_catalog_entries():
 
 
 def test_sysapps_database_group():
-    assert {k for k, v in sysapps.CATALOG.items() if v["group"] == "db"} == {"mariadb", "postgresql", "redis", "memcached"}
+    assert {k for k, v in sysapps.CATALOG.items() if v["group"] == "db"} == {"mariadb", "postgresql", "redis"}
+    assert sysapps.CATALOG["memcached"]["group"] == "extra"      # a cache, not a database
     assert sysapps.CATALOG["redis"]["pkg"] == "redis-server"
 
 

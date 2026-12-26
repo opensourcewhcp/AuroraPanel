@@ -299,3 +299,44 @@ def test_apache_refusing_the_page_not_found_setting_leaves_nothing_behind(apache
     assert catchall.ensure_not_found() is False
     assert not (apache["root"] / "conf-enabled" / "aurora-404.conf").exists()
     assert not (apache["root"] / "conf-available" / "aurora-404.conf").exists()
+
+
+def test_there_is_a_way_back_from_show_nothing_by_ip(apache, monkeypatch, tmp_path):
+    """Both built-in sites off used to be a dead end: a banner said so and offered nothing."""
+    from backend import sites
+    avail = tmp_path / "sites-available"
+    avail.mkdir()
+    (avail / "000-default.conf").write_text("x")
+    (avail / "default-ssl.conf").write_text("x")
+    on = []
+    monkeypatch.setattr(sites, "AVAIL", avail)
+    monkeypatch.setattr(sites, "_enabled", lambda conf: conf in apache["builtin"])
+    monkeypatch.setattr(sites, "_set_system_enabled", lambda conf, v: (on.append((conf.name, v)), apache["builtin"].add(conf.name)))
+    r = catchall.show_builtin()
+    assert on == [("000-default.conf", True), ("default-ssl.conf", True)] and (r["http"], r["https"]) == ("builtin", "builtin")
+    on.clear()
+    catchall.show_builtin()
+    assert on == []                                                    # already on: nothing to do
+    (avail / "default-ssl.conf").unlink()                              # a system without a built-in https site
+    apache["builtin"].clear()
+    catchall.show_builtin()
+    assert on == [("000-default.conf", True)]
+
+
+def test_access_to_a_folder_site_can_be_switched_off_and_on(monkeypatch, tmp_path):
+    from backend import sites
+    conf = tmp_path / "zz-aurora-folders.conf"
+    monkeypatch.setattr(sites, "FOLDER_CONF", conf)
+    monkeypatch.setattr(sites, "_require", lambda: None)
+    applied = []
+    monkeypatch.setattr(sites, "_folder_apply", lambda items: (applied.append(sites._folder_render(items)), conf.write_text(sites._folder_render(items), encoding="utf-8")))
+    conf.write_text(sites._folder_render([{"name": "apps", "path": "/var/www/html/apps", "alias": False}, {"name": "crm", "path": "/srv/crm", "alias": True}]), encoding="utf-8")
+    assert sites.set_folder_site_enabled("apps", False) == {"ok": True, "enabled": False}
+    text = applied[-1]
+    apps, crm = text.split("# /crm")
+    assert "Require all denied" in apps and "Require all granted" not in apps and "Require all granted" in crm and 'Alias "/crm" "/srv/crm"' in crm
+    assert [x.get("disabled") for x in sites._folder_state()] == [True, None]
+    sites.set_folder_site_enabled("apps", True)
+    assert "Require all denied" not in applied[-1] and "disabled" not in sites._folder_state()[0]
+    with pytest.raises(sites.SiteError, match="No folder site"):
+        sites.set_folder_site_enabled("nope", False)

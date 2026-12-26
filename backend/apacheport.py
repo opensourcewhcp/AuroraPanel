@@ -22,6 +22,8 @@ from . import problems
 IS_LINUX = platform.system() == "Linux"
 DEFAULT = 80
 PORTS_CONF = Path("/etc/apache2/ports.conf")
+# Where the Listen line lives where there is no ports.conf: Fedora and the Red Hat family.
+OTHER_LISTEN = (Path("/etc/httpd/conf/httpd.conf"),)
 SITES_AVAIL = Path("/etc/apache2/sites-available")
 CANDIDATES = (8081, 8080, 8000, 8880, 9080)
 
@@ -137,14 +139,14 @@ def stop_other() -> dict:
 
 
 def _rewrite(text: str, path: Path, old: int, new: int) -> str:
-    if path.name == "ports.conf":
+    if path.name == "ports.conf" or path in OTHER_LISTEN:
         # Horizontal whitespace only: \s would swallow the newline and eat the blank line that follows.
         return re.sub(rf"(?m)^([ \t]*Listen[ \t]+(?:0\.0\.0\.0:|\[::\]:)?){old}[ \t]*$", rf"\g<1>{new}", text)
     return re.sub(rf"(?i)(<VirtualHost\s+[^>\s]*):{old}(\s*>)", rf"\g<1>:{new}\g<2>", text)
 
 
 def _files() -> list[Path]:
-    out = [PORTS_CONF] if PORTS_CONF.exists() else []
+    out = [PORTS_CONF] if PORTS_CONF.exists() else [p for p in OTHER_LISTEN if p.exists()]
     if SITES_AVAIL.is_dir():
         out += sorted(SITES_AVAIL.glob("*.conf"))
     return out

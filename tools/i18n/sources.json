@@ -68,6 +68,9 @@
 " Admin": [
 "frontend/js/app.js"
 ],
+" All mailboxes": [
+"frontend/js/auromail.js"
+],
 " Also delete its database and database user (posts, pages, settings, users). Keep this off if another site shares the database.": [
 "frontend/js/ops.js"
 ],
@@ -208,9 +211,6 @@
 " MHz": [
 "frontend/js/app.js"
 ],
-" Mailboxes": [
-"frontend/js/auromail.js"
-],
 " Manage": [
 "frontend/js/app.js"
 ],
@@ -248,15 +248,6 @@
 "frontend/js/mail.js"
 ],
 " Open admin": [
-"frontend/js/app.js"
-],
-" Over http it shows a placeholder page.": [
-"frontend/js/app.js"
-],
-" Over https it shows a placeholder page until you put a page of your own into {0}.": [
-"frontend/js/app.js"
-],
-" Over https it shows the same folder, {0}.": [
 "frontend/js/app.js"
 ],
 " Proxy: off (DNS only).": [
@@ -745,6 +736,7 @@
 "frontend/js/ops.js"
 ],
 ", installed outside this panel (by hand or by another control panel). It keeps its settings somewhere this page doesn't write to, so its websites aren't managed here. Use the tools it came with.": [
+"frontend/js/app.js",
 "frontend/js/nginx.js"
 ],
 ", installed outside this panel, so its websites aren't managed here. Use the tools it came with.": [
@@ -797,9 +789,6 @@
 ],
 ", {0} for security": [
 "frontend/js/ops.js"
-],
-", {0} is on port 80 instead": [
-"frontend/js/app.js"
 ],
 ", {0} lifting within the hour": [
 "frontend/js/app.js"
@@ -869,6 +858,9 @@
 "backend/ftp.py"
 ],
 "0 selected": [
+"frontend/js/app.js"
+],
+"1 change not saved yet": [
 "frontend/js/app.js"
 ],
 "1 day": [
@@ -1182,7 +1174,9 @@
 "frontend/js/app.js"
 ],
 "A folder on this server's address, no domain needed": [
-"frontend/js/app.js"
+"frontend/js/app.js",
+"frontend/js/caddy.js",
+"frontend/js/nginx.js"
 ],
 "A free certificate browsers trust, renewed automatically. The domain must already point to this server, and port 80 must be reachable from the internet. Continuing accepts the Let's Encrypt Subscriber Agreement.": [
 "frontend/js/nginx.js"
@@ -1358,6 +1352,11 @@
 "A virtual interface has no cable or radio, so there is no link speed": [
 "frontend/js/app.js"
 ],
+"A website at http://{0}/": [
+"frontend/js/app.js",
+"frontend/js/caddy.js",
+"frontend/js/nginx.js"
+],
 "A zone already exists for that domain": [
 "backend/dnszones.py"
 ],
@@ -1442,6 +1441,15 @@
 ],
 "Access (defaults for everyone)": [
 "backend/ftp.py"
+],
+"Access by IP address": [
+"frontend/js/app.js"
+],
+"Access by IP address is off: the bare address shows a placeholder page, and folder sites, phpMyAdmin and webmail don't open by IP.": [
+"frontend/js/app.js"
+],
+"Access by IP address is on: the bare address opens the web folder ({0}), never one of your domains.": [
+"frontend/js/app.js"
 ],
 "Access denied (try running as root)": [
 "backend/app.py"
@@ -1914,6 +1922,7 @@
 "frontend/js/app.js"
 ],
 "Allowed": [
+"frontend/js/app.js",
 "frontend/js/nginx.js"
 ],
 "Allowed Slack members (member IDs)": [
@@ -1975,6 +1984,9 @@
 ],
 "Also delete its data folder (settings, databases, uploads), can't be undone": [
 "frontend/js/ops.js"
+],
+"Also delete its database, if it still has one": [
+"frontend/js/app.js"
 ],
 "Also delete its files in ": [
 "frontend/js/app.js"
@@ -2092,6 +2104,9 @@
 ],
 "Anomaly threshold": [
 "frontend/js/extras.js"
+],
+"Another Nginx site is set as the default one, so requests by IP address go to it and not to {0}. Remove default_server from that site, or put the folder inside its web folder.": [
+"backend/webfolders.py"
 ],
 "Another address of this Pi. This Pi's own address ({0}) becomes {1}/{2} instead.": [
 "frontend/js/app.js"
@@ -2268,13 +2283,13 @@
 "Apache isn't running because {0} is on port 80, so phpPgAdmin can't be opened. Stop {1} or move it off port 80, then start Apache in System Applications.": [
 "frontend/js/app.js"
 ],
+"Apache isn't running, so visitors can't reach the websites below right now. Your files are safe.": [
+"frontend/js/app.js"
+],
 "Apache isn't running, start it in System Applications to use phpMyAdmin.": [
 "frontend/js/app.js"
 ],
 "Apache isn't running, start it in System Applications to use phpPgAdmin.": [
-"frontend/js/app.js"
-],
-"Apache isn't running{0}. The sites below are set up in Apache, so visitors can't reach them right now, and the WAF Firewall isn't protecting anything. Your files are safe.": [
 "frontend/js/app.js"
 ],
 "Apache now listens on port {0}": [
@@ -2666,6 +2681,9 @@
 "Automate checks, collect data and run tasks on a schedule with Cron Jobs.": [
 "frontend/js/cloud.js"
 ],
+"Automatic": [
+"frontend/js/app.js"
+],
 "Automatic HTTPS": [
 "backend/appconfig.py"
 ],
@@ -2684,9 +2702,6 @@
 "Automatic updates": [
 "frontend/js/app.js",
 "frontend/js/ops.js"
-],
-"Automatic updates aren't set up by the panel on openSUSE yet. Install updates from this page, or use the system's own tools.": [
-"backend/updates.py"
 ],
 "Automatic, from a public certificate authority": [
 "frontend/js/caddy.js"
@@ -3233,7 +3248,8 @@
 "Caddy": [
 "backend/sysapps.py",
 "frontend/js/app.js",
-"frontend/js/caddy.js"
+"frontend/js/caddy.js",
+"frontend/js/extras.js"
 ],
 "Caddy Websites": [
 "frontend/js/app.js",
@@ -3257,11 +3273,17 @@
 "Caddy rejected this, nothing changed:\n{0}": [
 "backend/caddysites.py"
 ],
+"Caddy sends http to https by itself once the website has HTTPS": [
+"frontend/js/app.js"
+],
 "Caddy wouldn't reload, nothing changed: {0}": [
 "backend/caddysites.py"
 ],
 "Caddy's local control port (2019). With it off, changes need a restart instead of a reload.": [
 "backend/appconfig.py"
+],
+"Caddy's own": [
+"frontend/js/app.js"
 ],
 "Caddy's own certificate (browsers warn)": [
 "frontend/js/caddy.js"
@@ -3643,6 +3665,9 @@
 ],
 "Checking again…": [
 "frontend/js/ops.js"
+],
+"Checking and applying…": [
+"frontend/js/app.js"
 ],
 "Checking every minute": [
 "frontend/js/ops.js"
@@ -4363,6 +4388,9 @@
 "Core {0}": [
 "frontend/js/app.js"
 ],
+"Could not add LiteSpeed's package repository: {0}": [
+"backend/sysapps.py"
+],
 "Could not be read": [
 "frontend/js/app.js"
 ],
@@ -4378,6 +4406,9 @@
 "Could not download Google's package signing key: {0}": [
 "backend/requires.py"
 ],
+"Could not download LiteSpeed's package signing key: {0}": [
+"backend/sysapps.py"
+],
 "Could not install Python 3.12 for the Google Cloud CLI: {0}": [
 "backend/requires.py"
 ],
@@ -4392,6 +4423,12 @@
 ],
 "Could not save Google's package signing key: {0}": [
 "backend/requires.py"
+],
+"Could not set the WebAdmin password: {0}": [
+"backend/sysapps.py"
+],
+"Could not tell which release of Debian or Ubuntu this is, so LiteSpeed's package repository can't be added.": [
+"backend/sysapps.py"
 ],
 "Couldn't apply the directives": [
 "frontend/js/app.js"
@@ -4487,6 +4524,9 @@
 "frontend/js/nginx.js"
 ],
 "Couldn't read the WAF's state, so don't assume these sites are protected.": [
+"frontend/js/nginx.js"
+],
+"Couldn't read the WAF's state, so don't assume these sites are protected: {0}": [
 "frontend/js/nginx.js"
 ],
 "Couldn't read the database settings from wp-config.php": [
@@ -4684,6 +4724,9 @@
 ],
 "Create folder": [
 "frontend/js/cloud.js"
+],
+"Create folder site": [
+"frontend/js/app.js"
 ],
 "Create list": [
 "frontend/js/mail.js"
@@ -5640,7 +5683,9 @@
 ],
 "Domain": [
 "frontend/js/app.js",
-"frontend/js/mail.js"
+"frontend/js/caddy.js",
+"frontend/js/mail.js",
+"frontend/js/nginx.js"
 ],
 "Domain added": [
 "frontend/js/mail.js"
@@ -7232,6 +7277,9 @@
 "For sites handling sensitive data. Expect to allow a few rules for your apps.": [
 "frontend/js/extras.js"
 ],
+"For the user admin. Leave empty to keep the one it has. 12 characters or more.": [
+"backend/appconfig.py"
+],
 "Forbidden": [
 "frontend/js/app.js",
 "frontend/js/extras.js"
@@ -8070,6 +8118,9 @@
 "How many visitors Apache answers at the same moment. Empty leaves Apache's own value. Each one takes memory, so keep it modest on a small board.": [
 "backend/appconfig.py"
 ],
+"How many visitors are served at the same time.": [
+"backend/appconfig.py"
+],
 "How much data your websites, mail and FTP send and receive, and all traffic through the network card, over the last day, week, month and year. History is kept even after logs are rotated.": [
 "frontend/js/extras.js"
 ],
@@ -8578,6 +8629,9 @@
 "Installing BIND9…": [
 "frontend/js/app.js"
 ],
+"Installing OpenLiteSpeed failed, see the lines above": [
+"backend/sysapps.py"
+],
 "Installing WordPress…": [
 "frontend/js/nginx.js"
 ],
@@ -8894,8 +8948,14 @@
 "Its card fills in as soon as it answers.": [
 "frontend/js/ops.js"
 ],
+"Its folder is gone: take it off the list": [
+"frontend/js/app.js"
+],
 "Its folder no longer exists": [
 "backend/antivirus.py"
+],
+"Its folder {0} is no longer there, so there is nothing left to open. This takes it off the list.": [
+"frontend/js/app.js"
 ],
 "Its format is not one browsers understand. Download it and open it with a player on your computer.": [
 "frontend/js/app.js"
@@ -8920,6 +8980,9 @@
 ],
 "Japanese": [
 "frontend/js/app.js"
+],
+"JavaScript runtime with npm: for Node apps and for building front ends.": [
+"backend/sysapps.py"
 ],
 "Jellyfin": [
 "backend/dockerapps.py"
@@ -9427,6 +9490,12 @@
 "Listing listening ports…": [
 "frontend/js/app.js"
 ],
+"LiteSpeed publishes OpenLiteSpeed for Debian, Ubuntu and the Red Hat family, not for Fedora.": [
+"backend/sysapps.py"
+],
+"LiteSpeed's open-source web server: fast with PHP, with a WebAdmin console of its own. Installed from LiteSpeed's package repository.": [
+"backend/sysapps.py"
+],
 "Live": [
 "frontend/js/extras.js"
 ],
@@ -9607,6 +9676,9 @@
 "frontend/js/ops.js"
 ],
 "Logs, {0}": [
+"frontend/js/app.js"
+],
+"Logs: errors and visitors": [
 "frontend/js/app.js"
 ],
 "Logs: {0}": [
@@ -9907,9 +9979,6 @@
 "frontend/index.html",
 "frontend/js/app.js"
 ],
-"Manage Nginx websites": [
-"frontend/js/app.js"
-],
 "Manage WordPress": [
 "frontend/js/app.js"
 ],
@@ -9929,6 +9998,9 @@
 "frontend/js/app.js"
 ],
 "Manage your websites: document roots, HTTPS, redirects and more. Changes are tested with apache2ctl before they go live.": [
+"frontend/js/app.js"
+],
+"Manage your websites: folders, HTTPS and more. Every change is checked by the web server before it goes live.": [
 "frontend/js/app.js"
 ],
 "Manage {0}": [
@@ -10379,9 +10451,11 @@
 ],
 "Name": [
 "frontend/js/app.js",
+"frontend/js/caddy.js",
 "frontend/js/cloud.js",
 "frontend/js/extras.js",
 "frontend/js/mail.js",
+"frontend/js/nginx.js",
 "frontend/js/ops.js",
 "frontend/js/storage.js"
 ],
@@ -10526,6 +10600,12 @@
 "frontend/js/app.js",
 "frontend/js/ops.js"
 ],
+"New WebAdmin password": [
+"backend/appconfig.py"
+],
+"New WebAdmin password: 12 characters or more": [
+"backend/appconfig.py"
+],
 "New backup": [
 "frontend/js/app.js"
 ],
@@ -10554,6 +10634,9 @@
 "frontend/js/cloud.js"
 ],
 "New folder name:": [
+"frontend/js/app.js"
+],
+"New folder site": [
 "frontend/js/app.js"
 ],
 "New group": [
@@ -10655,6 +10738,7 @@
 "backend/sysapps.py",
 "frontend/js/app.js",
 "frontend/js/caddy.js",
+"frontend/js/extras.js",
 "frontend/js/nginx.js"
 ],
 "Nginx Websites": [
@@ -10671,6 +10755,7 @@
 "frontend/js/app.js"
 ],
 "Nginx is on this server at ": [
+"frontend/js/app.js",
 "frontend/js/nginx.js"
 ],
 "Nginx is running": [
@@ -10976,7 +11061,8 @@
 "backend/apps.py"
 ],
 "No folder site with that name": [
-"backend/sites.py"
+"backend/sites.py",
+"backend/webfolders.py"
 ],
 "No folder sites match.": [
 "frontend/js/app.js"
@@ -11289,7 +11375,7 @@
 "No such website or folder site": [
 "backend/shadow.py"
 ],
-"No supported package manager (apt, dnf or zypper) on this host": [
+"No supported package manager (apt or dnf) on this host": [
 "backend/packages.py"
 ],
 "No systemd services (this host isn't running systemd).": [
@@ -11333,6 +11419,15 @@
 ],
 "No visits to “{0}” yet.": [
 "frontend/js/extras.js"
+],
+"No web server is installed. Add one on the Domains page first.": [
+"backend/webfolders.py"
+],
+"No web server is running": [
+"frontend/js/app.js"
+],
+"No web server is running, so no website here answers.": [
+"frontend/js/app.js"
 ],
 "No web server logs yet": [
 "frontend/js/extras.js"
@@ -11766,6 +11861,9 @@
 "Nothing to revert": [
 "backend/netmgr.py"
 ],
+"Nothing to save. Change a setting to apply it.": [
+"frontend/js/app.js"
+],
 "Nothing to set up, it works right away.": [
 "frontend/js/app.js"
 ],
@@ -11982,7 +12080,7 @@
 "On: the site is protected. Off: the firewall skips that site only.": [
 "frontend/js/extras.js"
 ],
-"Once Apache serves a website its visits show up here.": [
+"Once a website here has visitors they show up on this page.": [
 "frontend/js/extras.js"
 ],
 "One address that reaches a whole group, team@, members@, announcements@.": [
@@ -12304,6 +12402,7 @@
 ],
 "Open {0}": [
 "frontend/js/app.js",
+"frontend/js/auromail.js",
 "frontend/js/storage.js"
 ],
 "Open {0} automatically (UPnP)": [
@@ -12323,6 +12422,21 @@
 ],
 "Open: reachable from the internet": [
 "frontend/js/app.js"
+],
+"OpenLiteSpeed is installed but didn't start: {0}": [
+"backend/sysapps.py"
+],
+"OpenLiteSpeed settings": [
+"frontend/js/app.js"
+],
+"OpenLiteSpeed {0}. Its websites are set up in its own WebAdmin console; its ports, limits and the console's password are under System Applications.": [
+"frontend/js/app.js"
+],
+"OpenLiteSpeed's WebAdmin console isn't installed": [
+"backend/sysapps.py"
+],
+"OpenLiteSpeed's own console, at https://<this server>:7080 unless you change it. Websites, PHP versions and rewrite rules are set up there.": [
+"backend/appconfig.py"
 ],
 "OpenVPN": [
 "frontend/index.html",
@@ -12519,6 +12633,9 @@
 "frontend/js/app.js"
 ],
 "Owns files and runs services, but can't open a shell. For service accounts, mail and FTP-only users.": [
+"frontend/js/app.js"
+],
+"PHP": [
 "frontend/js/app.js"
 ],
 "PHP (WordPress and most apps)": [
@@ -13252,6 +13369,9 @@
 ],
 "Port {0} is in use by {1}": [
 "frontend/js/app.js"
+],
+"Port {0} is taken: pick another one for the WebAdmin console": [
+"backend/appconfig.py"
 ],
 "Port {0} is the one {1} uses, pick another": [
 "frontend/js/app.js"
@@ -14258,6 +14378,9 @@
 "frontend/js/nginx.js",
 "frontend/js/ops.js"
 ],
+"Remove /{0}?": [
+"frontend/js/app.js"
+],
 "Remove FTP access for {0}? The Linux user itself is kept.": [
 "frontend/js/app.js"
 ],
@@ -14273,7 +14396,13 @@
 "Remove client {0}? Its config stops working immediately.": [
 "frontend/js/app.js"
 ],
+"Remove folder site": [
+"frontend/js/app.js"
+],
 "Remove folder site /{0}": [
+"frontend/js/app.js"
+],
+"Remove from the list": [
 "frontend/js/app.js"
 ],
 "Remove from this list": [
@@ -14300,6 +14429,9 @@
 ],
 "Remove this destination": [
 "frontend/js/mail.js"
+],
+"Remove this folder site (its files go to the recycle bin)": [
+"frontend/js/app.js"
 ],
 "Remove this folder site (optionally its files, with a backup first)": [
 "frontend/js/app.js"
@@ -14329,6 +14461,7 @@
 "frontend/js/app.js"
 ],
 "Remove {0}?": [
+"frontend/js/app.js",
 "frontend/js/caddy.js",
 "frontend/js/nginx.js",
 "frontend/js/ops.js"
@@ -14566,6 +14699,7 @@
 "frontend/js/extras.js"
 ],
 "Requests by IP address or an unknown name get Nginx's sample page, not /var/www/html, so folder sites aren't visible.": [
+"frontend/js/app.js",
 "frontend/js/nginx.js"
 ],
 "Requests by IP address or names no site claims": [
@@ -15089,6 +15223,7 @@
 "frontend/js/storage.js"
 ],
 "SELinux is stopping Nginx from reaching your reverse proxy apps, so visitors get a 502 error.": [
+"frontend/js/app.js",
 "frontend/js/nginx.js"
 ],
 "SELinux wouldn't allow Nginx to reach the app: {0}": [
@@ -15259,6 +15394,9 @@
 "frontend/js/ops.js"
 ],
 "Save & update": [
+"frontend/js/app.js"
+],
+"Save and apply": [
 "frontend/js/app.js"
 ],
 "Save and continue": [
@@ -15775,6 +15913,7 @@
 "frontend/js/app.js"
 ],
 "Serve /var/www/html": [
+"frontend/js/app.js",
 "frontend/js/nginx.js"
 ],
 "Serve files reached through symlinks.": [
@@ -16113,9 +16252,6 @@
 "Show nothing by IP": [
 "frontend/js/app.js"
 ],
-"Show nothing on the bare IP address": [
-"frontend/js/app.js"
-],
 "Show only this visitor": [
 "frontend/js/extras.js"
 ],
@@ -16446,6 +16582,9 @@
 "frontend/js/mail.js",
 "frontend/js/ops.js"
 ],
+"Start Apache": [
+"frontend/js/app.js"
+],
 "Start by monitoring. Reports show every server sending as you; move up once only yours appear and they pass.": [
 "backend/dmarc.py"
 ],
@@ -16461,11 +16600,17 @@
 "Start now + enable on boot": [
 "frontend/js/app.js"
 ],
+"Start one": [
+"frontend/js/app.js"
+],
 "Start or stop only": [
 "backend/cloudapps.py"
 ],
 "Start the setup first": [
 "backend/sshtwofa.py"
+],
+"Start the web server you want under System Applications, then create the website: it goes on the server that is running.": [
+"frontend/js/app.js"
 ],
 "Start with none and read the reports for a few weeks: they list every server sending as you. Fix SPF/DKIM for your real senders, then move to quarantine, then reject. Only reject fully stops spoofing.": [
 "frontend/js/app.js"
@@ -16543,9 +16688,6 @@
 "frontend/js/app.js"
 ],
 "Stop hotspot": [
-"frontend/js/app.js"
-],
-"Stop it and install {0}": [
 "frontend/js/app.js"
 ],
 "Stop other sites from embedding your images and files.": [
@@ -16709,7 +16851,16 @@
 "Switch TCP timestamps off and drop ICMP timestamp requests in the firewall.": [
 "backend/secreport.py"
 ],
-"Switch back to Apache": [
+"Switch access to /{0} back on": [
+"frontend/js/app.js"
+],
+"Switch access to /{0} off: visitors get Forbidden, the files stay, and it can be switched on again": [
+"frontend/js/app.js"
+],
+"Switch access to {0} back on": [
+"frontend/js/app.js"
+],
+"Switch access to {0} off: it stops answering, and can be switched on again": [
 "frontend/js/app.js"
 ],
 "Switch each part of the record on or off. Changes are highlighted in the preview below.": [
@@ -16831,6 +16982,9 @@
 ],
 "Tags": [
 "frontend/js/ops.js"
+],
+"Take it off the list": [
+"frontend/js/app.js"
 ],
 "Take these off the menu; the mail stays in the mailbox": [
 "frontend/js/app.js"
@@ -17175,6 +17329,12 @@
 "The HTTPS redirect in {0} was written by hand — remove it there": [
 "backend/sites.py"
 ],
+"The IP address opens the web folder ({0}) again, with its folder sites, and phpMyAdmin and webmail open by IP. It never shows one of your domains.": [
+"frontend/js/app.js"
+],
+"The IP address shows the web folder again": [
+"frontend/js/app.js"
+],
 "The IP's name must match the server name.": [
 "frontend/js/mail.js"
 ],
@@ -17401,6 +17561,12 @@
 ],
 "The file list is still {0}: something else in Apache's config decides it for {1}": [
 "backend/sites.py"
+],
+"The file list is switched per folder on Apache only. On {0} a folder without an index page shows no list.": [
+"frontend/js/app.js"
+],
+"The file list switch is for websites on Apache": [
+"frontend/js/app.js"
 ],
 "The file needs at least one <VirtualHost> block": [
 "backend/sites.py"
@@ -17796,6 +17962,9 @@
 "The {0} command-line tool isn't installed yet": [
 "backend/cloudapps.py"
 ],
+"The {0} configuration has an error:\n{1}": [
+"frontend/js/app.js"
+],
 "The {0} is a GUID like 0b1c2d3e-4f50-6172-8394-a5b6c7d8e9f0": [
 "backend/cloudapps.py"
 ],
@@ -17871,9 +18040,6 @@
 "These apps are on the panel's list but their container no longer exists. Re-create brings the app back with its data folder; Forget drops it from the list and keeps the data folder.": [
 "frontend/js/ops.js"
 ],
-"These statistics are read from Apache's logs. Every Nginx and Caddy website shows its own visitor log on the Domains page.": [
-"frontend/js/app.js"
-],
 "They disappear from this list. fail2ban's own log file is not changed and any bans stay in place.": [
 "frontend/js/app.js"
 ],
@@ -17883,7 +18049,7 @@
 "They're created with each new email account.": [
 "frontend/js/mail.js"
 ],
-"Things opened by IP stop answering: local sites (the IP address followed by a folder name), and phpMyAdmin or webmail opened by IP. They still open under your domains. Switch a built-in site back on in the list below to undo this.": [
+"Things opened by IP stop answering: local sites (the IP address followed by a folder name), and phpMyAdmin or webmail opened by IP. They still open under your domains. The same gear turns it back on at any time.": [
 "frontend/js/app.js"
 ],
 "Think of everything that sends mail as you@domain: this server, Google Workspace or Microsoft 365, a newsletter or shop system, your printer.": [
@@ -18453,8 +18619,14 @@
 "Turkish": [
 "frontend/js/app.js"
 ],
+"Turn HTTPS on for this website first (Manage)": [
+"frontend/js/app.js"
+],
 "Turn Shadow on for this site to start keeping versions.": [
 "frontend/js/ops.js"
+],
+"Turn access by IP on": [
+"frontend/js/app.js"
 ],
 "Turn capabilities on or off for a whole role. A website manager loses a capability when it is off; a viewer loses its matching pages. Users in a group follow the group instead of these defaults.": [
 "frontend/js/ops.js"
@@ -18599,6 +18771,12 @@
 ],
 "Turn the site on first: Let's Encrypt has to reach it": [
 "backend/nginxsites.py"
+],
+"Turn this website off": [
+"frontend/js/app.js"
+],
+"Turn this website on": [
+"frontend/js/app.js"
 ],
 "Turn ufw on. Every port that serves something now stays open, so nothing stops working.": [
 "backend/secreport.py"
@@ -19246,7 +19424,8 @@
 "backend/openvpn.py"
 ],
 "Use a short name of letters, numbers, dots, dashes or underscores, e.g. mysite": [
-"backend/sites.py"
+"backend/sites.py",
+"backend/webfolders.py"
 ],
 "Use at least 8 characters.": [
 "frontend/js/app.js"
@@ -19545,13 +19724,10 @@
 "Visit duration": [
 "frontend/js/extras.js"
 ],
-"Visiting this server by its bare IP address over {0} shows Apache's built-in site, never one of your domains.": [
-"frontend/js/app.js"
-],
 "Visiting this server by its bare IP address over {0} shows one of your websites. The panel is putting that right, reload in a moment.": [
 "frontend/js/app.js"
 ],
-"Visiting this server by its bare IP address shows a placeholder page, never one of your domains. To show a page of your own there, turn on Apache's built-in site below and put your page into its folder.": [
+"Visitor log": [
 "frontend/js/app.js"
 ],
 "Visitors": [
@@ -19577,7 +19753,13 @@
 "Visitors get 403 Forbidden here: add an index.html, or turn on the file list": [
 "frontend/js/app.js"
 ],
+"Visitors get Forbidden at this address until access is switched on again": [
+"frontend/js/app.js"
+],
 "Visitors get a friendly “be right back” page (HTTP 503).": [
+"frontend/js/app.js"
+],
+"Visitors get an error at this address until the folder has an index.html or index.php": [
 "frontend/js/app.js"
 ],
 "Visitors, visits, pages, traffic sources, browsers and more, worked out from the web server's logs, no tracking script needed. Pick a site:": [
@@ -19736,6 +19918,9 @@
 "Web servers": [
 "frontend/js/app.js"
 ],
+"Web servers: choose which one runs and set it up (System Applications)": [
+"frontend/js/app.js"
+],
 "Web tool for browsing tables and running SQL. Log in with a user below that has a password, root has none (it only works from the Pi's own terminal). Tick “Admin” on a user for full access to every database.": [
 "frontend/js/app.js"
 ],
@@ -19747,6 +19932,12 @@
 ],
 "Web, mail, database, DNS, VPN, fail2ban, Docker…": [
 "frontend/js/ops.js"
+],
+"WebAdmin console": [
+"backend/appconfig.py"
+],
+"WebAdmin port": [
+"backend/appconfig.py"
 ],
 "WebDAV / Nextcloud": [
 "frontend/js/ops.js"
@@ -19894,6 +20085,9 @@
 "frontend/js/app.js"
 ],
 "What they were after": [
+"frontend/js/app.js"
+],
+"What this server answered for the website when asked just now": [
 "frontend/js/app.js"
 ],
 "What this server's token allows": [
@@ -20492,6 +20686,9 @@
 "access": [
 "frontend/js/nginx.js"
 ],
+"access off": [
+"frontend/js/app.js"
+],
 "account": [
 "frontend/js/mail.js"
 ],
@@ -20618,6 +20815,9 @@
 "answered with 403": [
 "frontend/js/extras.js"
 ],
+"answers {0}": [
+"frontend/js/app.js"
+],
 "any": [
 "frontend/js/app.js"
 ],
@@ -20723,6 +20923,7 @@
 "backend/appconfig.py"
 ],
 "automatic": [
+"frontend/js/app.js",
 "frontend/js/mail.js"
 ],
 "automatic off": [
@@ -21075,6 +21276,9 @@
 ],
 "dnf install {0} failed": [
 "backend/updates.py"
+],
+"docker": [
+"frontend/js/app.js"
 ],
 "dockerapps": [
 "frontend/js/app.js"
@@ -21606,8 +21810,14 @@
 "is larger than": [
 "frontend/js/mail.js"
 ],
+"is running": [
+"frontend/js/app.js"
+],
 "is smaller than": [
 "frontend/js/mail.js"
+],
+"is stopped": [
+"frontend/js/app.js"
 ],
 "isolated": [
 "frontend/js/ops.js"
@@ -21820,6 +22030,11 @@
 ],
 "myblog.com  or  blog.test": [
 "frontend/js/app.js"
+],
+"mysite": [
+"frontend/js/app.js",
+"frontend/js/caddy.js",
+"frontend/js/nginx.js"
 ],
 "mysite.test": [
 "frontend/js/app.js"
@@ -22207,6 +22422,9 @@
 "open ↗": [
 "frontend/js/ops.js"
 ],
+"openlitespeed": [
+"frontend/js/app.js"
+],
 "opens in a new tab": [
 "frontend/js/app.js"
 ],
@@ -22286,6 +22504,7 @@
 "frontend/js/ops.js"
 ],
 "pause": [
+"frontend/js/app.js",
 "frontend/js/ops.js"
 ],
 "paused": [
@@ -22344,6 +22563,7 @@
 "backend/netdiag.py"
 ],
 "play": [
+"frontend/js/app.js",
 "frontend/js/ops.js"
 ],
 "plug": [
@@ -22518,6 +22738,9 @@
 ],
 "restart needed": [
 "frontend/js/ops.js"
+],
+"reverse proxy": [
+"frontend/js/app.js"
 ],
 "root": [
 "frontend/js/app.js",
@@ -22818,6 +23041,7 @@
 "frontend/js/ops.js"
 ],
 "this server": [
+"frontend/js/app.js",
 "frontend/js/mail.js"
 ],
 "this server, remembered": [
@@ -23126,9 +23350,6 @@
 "frontend/js/app.js",
 "frontend/js/extras.js"
 ],
-"zypper failed (exit {0}): {1}": [
-"backend/updates.py"
-],
 "{ \"type\": \"service_account\", \"project_id\": … }": [
 "frontend/js/cloud.js"
 ],
@@ -23215,6 +23436,9 @@
 "{0} already exists, so /{1} is taken — pick another name": [
 "backend/sites.py"
 ],
+"{0} already exists, so /{1} is taken. Pick another name.": [
+"backend/webfolders.py"
+],
 "{0} already has a {1} record — remove it in the Zone Editor first": [
 "backend/ddnshosts.py"
 ],
@@ -23287,6 +23511,9 @@
 "frontend/js/ops.js"
 ],
 "{0} changed": [
+"frontend/js/app.js"
+],
+"{0} changes not saved yet": [
 "frontend/js/app.js"
 ],
 "{0} connected": [
@@ -23413,6 +23640,9 @@
 "{0} has no http (port {1}) part — turn on Force HTTPS on the default (http) site instead": [
 "backend/sites.py"
 ],
+"{0} has no listener address to change": [
+"backend/appconfig.py"
+],
 "{0} has no port {1}": [
 "backend/dockerapps.py"
 ],
@@ -23426,6 +23656,7 @@
 "backend/ddnshosts.py"
 ],
 "{0} has no {1} line to change": [
+"backend/appconfig.py",
 "backend/sites.py"
 ],
 "{0} has no {1}/ folder — the project may have changed its layout": [
@@ -23714,6 +23945,9 @@
 "{0} isn't running": [
 "frontend/js/app.js"
 ],
+"{0} isn't running, so this website can't be reached": [
+"frontend/js/app.js"
+],
 "{0} isolated": [
 "frontend/js/ops.js"
 ],
@@ -23876,6 +24110,9 @@
 "frontend/js/mail.js",
 "frontend/js/ops.js"
 ],
+"{0} removed from the list": [
+"frontend/js/app.js"
+],
 "{0} repairs are not done here, the check only looks": [
 "backend/storage.py"
 ],
@@ -23940,6 +24177,9 @@
 "frontend/js/app.js"
 ],
 "{0} still receives email on this server, and that needs the zone.": [
+"frontend/js/app.js"
+],
+"{0} stopped": [
 "frontend/js/app.js"
 ],
 "{0} stops receiving mail and can no longer sign in. Its {1} in the inbox and its other folders are moved to the server's trash folder.": [

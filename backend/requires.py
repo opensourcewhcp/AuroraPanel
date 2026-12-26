@@ -493,7 +493,7 @@ def install(cid: str) -> jobs.Job:
             ok, why = chk()
             if not ok:
                 raise RequiresError(why)
-    if distro.is_rpm():
+    if distro.is_dnf():
         # What the system doesn't seem to carry. Not said yet: a server that never fetched its package lists shows
         # nothing as available, so the job fetches them first and asks again. The Google Cloud repository is only added by the job.
         absent = [p for n in plan if n != "gcloud" for p in _pkgs(COMPONENTS[n]) if not _candidate(p)]

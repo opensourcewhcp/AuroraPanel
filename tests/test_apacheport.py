@@ -138,3 +138,16 @@ def test_sites_render_uses_the_configured_port(monkeypatch):
          "cert": "/etc/ssl/c.pem", "key": "/etc/ssl/k.pem"}
     text = sites.render(s)
     assert "<VirtualHost *:8081>" in text and "<VirtualHost *:443>" in text and "*:80>" not in text
+
+
+def test_the_listen_line_is_found_where_there_is_no_ports_conf(monkeypatch, tmp_path):
+    """Fedora and the Red Hat family keep it in httpd.conf: Apache couldn't be given a port
+    of its own there, so it couldn't run next to another web server."""
+    conf = tmp_path / "httpd.conf"
+    conf.write_text("ServerRoot /etc/httpd\nListen 80\n# Listen 12.34.56.78:80\nInclude conf.modules.d/*.conf\n")
+    monkeypatch.setattr(apacheport, "PORTS_CONF", tmp_path / "ports.conf")       # not there
+    monkeypatch.setattr(apacheport, "OTHER_LISTEN", (conf,))
+    monkeypatch.setattr(apacheport, "SITES_AVAIL", tmp_path / "none")
+    assert apacheport._files() == [conf]
+    out = apacheport._rewrite(conf.read_text(), conf, 80, 8081)
+    assert "\nListen 8081\n" in out and "# Listen 12.34.56.78:80" in out and "ServerRoot /etc/httpd" in out
