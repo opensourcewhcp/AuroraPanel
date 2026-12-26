@@ -13,7 +13,6 @@ import subprocess
 import time
 from pathlib import Path
 
-from . import distro
 from . import jobs
 
 IS_LINUX = platform.system() == "Linux"
@@ -817,8 +816,7 @@ def install_pkg(pkg: str) -> jobs.Job:
         path = sysapps.external(app_id)
         if path:
             raise DatabaseError(_EXTERNAL_MSG.format(name=sysapps.CATALOG[app_id]["name"], path=path))
-    env ={"DEBIAN_FRONTEND": "noninteractive", "PATH": distro.PATH}
-    return jobs.launch(f"install {pkg}", ["apt-get", "-y", "install", pkg], env=env)
+    return jobs.apt_install(f"install {pkg}", [pkg])
 
 
 # ----------------------------------------------------------------------------- export and import (.sql)

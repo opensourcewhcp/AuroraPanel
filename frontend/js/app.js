@@ -1224,7 +1224,7 @@
   //  bar) instead of failing. "soft" ones only show a banner above the page.
   // ======================================================================
   const VIEW_NEEDS = {
-    vhosts: ["apache"], revproxy: ["apache"], redirects: ["apache"], hotlink: ["apache"], indexes: ["apache"], mime: ["apache"], errorpages: ["apache"],
+    revproxy: ["apache"], redirects: ["apache"], hotlink: ["apache"], indexes: ["apache"], mime: ["apache"], errorpages: ["apache"],
     handlers: ["apache"], dirprivacy: ["apache"], webdisk: ["apache"], phpver: ["web"],
     appstore: ["web", "mariadb"], app: ["web", "mariadb"], wordpress: ["web", "mariadb"],
     instawaff: { need: ["apache"], soft: ["modsecurity"] }, modsec: { need: ["apache"], soft: ["modsecurity"] }, dockerapps: ["docker"], autossl: { need: ["apache"], soft: ["certbot"] }, visitors: ["apache"], analytics: ["apache"], rawaccess: ["apache"], ddnshosts: { soft: ["bind9"] }, ssl: { need: ["apache"], soft: ["certbot"] },
@@ -1254,10 +1254,45 @@
     const comps = (ids) => ids.map((id) => st && st.components[id]).filter((c) => c && !c.installed);
     const again = () => { if (state.navId === nav) navigate(view, { history: "none", arg: state.viewArg }); };
     const missing = st && st.supported ? comps(need) : [];
-    if (missing.length) { root.append(requireCard(missing, TITLES[view] || "This page", false, again)); return; }
+    if (missing.length) {
+      // Its websites run on Nginx or Caddy: say where the same job is done there, and don't push Apache onto the server.
+      const others = ((st && st.web_servers) || []).filter((w) => w.id !== "apache");
+      const wantsApache = missing.some((c) => c.id === "apache" || (c.needs || []).includes("apache"));
+      root.append(wantsApache && others.length ? apacheToolCard(view, others) : requireCard(missing, TITLES[view] || "This page", false, again));
+      return;
+    }
     const softMissing = st && st.supported ? comps(soft) : [];
     if (softMissing.length) root.append(requireCard(softMissing, TITLES[view] || "This page", true, again));
     render(root);
+  }
+
+  const APACHE_TOOL_ELSEWHERE = {
+    revproxy: "On Nginx and Caddy a reverse proxy is a website of the type Reverse proxy: create it on the Domains page.",
+    redirects: "On Nginx and Caddy a redirect goes into the website's Extra settings on the Domains page.",
+    ssl: "Nginx and Caddy websites get their certificates on the Domains page: Get certificate on an Nginx website, the HTTPS setting on a Caddy one.",
+    instawaff: "Nginx has a WAF of its own: turn it on in the Nginx block of the Domains page.",
+    visitors: "These statistics are read from Apache's logs. Every Nginx and Caddy website shows its own visitor log on the Domains page.",
+    appstore: "The App Installer sets apps up on Apache. On Nginx, WordPress installs from the website's row on the Domains page.",
+    phpver: "Nginx and Caddy run PHP through PHP-FPM, which is set up under System Applications.",
+  };
+  Object.assign(APACHE_TOOL_ELSEWHERE, { autossl: APACHE_TOOL_ELSEWHERE.ssl, modsec: APACHE_TOOL_ELSEWHERE.instawaff, analytics: APACHE_TOOL_ELSEWHERE.visitors,
+    rawaccess: APACHE_TOOL_ELSEWHERE.visitors, app: APACHE_TOOL_ELSEWHERE.appstore, wordpress: APACHE_TOOL_ELSEWHERE.appstore });
+
+  function apacheToolCard(view, others) {
+    const names = others.map((w) => w.name);
+    const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+    return el("div", { class: "card rq" }, [
+      el("div", { class: "rq-head" }, [
+        el("span", { class: "rq-badge" }, icon("globe", 26)),
+        el("div", {}, [
+          el("h3", { text: `${TITLES[view] || "This page"} works with Apache` }),
+          el("p", { class: "muted", text: `This server runs ${list}, not Apache.` }),
+          el("p", { class: "muted", style: "margin-top:8px", text: APACHE_TOOL_ELSEWHERE[view] || "This tool works through .htaccess files and Apache's own settings, which other web servers don't read." }),
+          el("p", { class: "muted", style: "margin-top:8px", text: "Apache can also run next to your web server on a port of its own: add it under System Applications." }),
+        ]),
+      ]),
+      el("div", { class: "toolbar rq-actions" }, [btn("Open Domains", () => navigate("vhosts"), "btn-primary"), btn("Add Apache", () => navigate("sysapps"), "btn-ghost")]),
+    ]);
   }
 
   function requireCard(comps, page, soft, done) {
@@ -6715,7 +6750,109 @@
     parent.prepend(node);
   }
 
-  function viewDomains(root) {
+  // Domains is one page for every web server: each server's sites sit under its own label.
+  const WEB_SERVERS = [
+    { id: "apache", name: "Apache", why: "The classic choice, with the full set of tools: .htaccess, redirects, the WAF firewall, phpMyAdmin and webmail." },
+    { id: "nginx", name: "Nginx", why: "Fast and light. PHP, static and reverse proxy sites, Let's Encrypt certificates and a WAF." },
+    { id: "caddy", name: "Caddy", why: "Gets and renews HTTPS certificates by itself. PHP, static and reverse proxy sites." },
+  ];
+
+  async function viewDomains(root) {
+    if (domState.manage) return viewApacheDomains(root);
+    const nav = state.navId;
+    const wait = el("div", { class: "loading", text: "Loading…" });
+    root.append(wait);
+    let rq = null;
+    const [ng, cd] = await Promise.all([API.nginxStatus().catch(() => null), API.caddyStatus().catch(() => null),
+      API.requires(["apache"]).then((r) => { rq = r; }).catch((e) => { if (e.status === 401) location.reload(); })]);
+    if (state.navId !== nav) return;  // the user already moved on
+    wait.remove();
+    const again = () => { if (state.navId === nav) navigate("vhosts", { history: "none" }); };
+    const ap = rq && rq.supported ? rq.components.apache : null;
+    const others = (rq && rq.web_servers) || [];
+    const have = { apache: !ap || ap.installed, nginx: !!(ng && (ng.installed || ng.external)), caddy: !!(cd && cd.installed) };
+    const here = WEB_SERVERS.filter((s) => have[s.id]);
+    const running = { nginx: ng && ng.active, caddy: cd && cd.active };
+    const section = (name, state, body) => el("section", { class: "ws-sec" }, [
+      el("div", { class: "ws-head" }, [el("span", { class: "ws-tag" }, [icon("globe", 14), el("span", { raw: true, text: name })]),
+        state === null ? null : pill(state ? "running" : "stopped", state ? "good" : "bad"),
+        el("span", { class: "muted", text: `Websites on ${name}` })]),
+      body]);
+    here.forEach((s) => {
+      const body = el("div");
+      root.append(section(s.name, s.id === "apache" || (s.id === "nginx" && !ng.installed) ? null : !!running[s.id], body));
+      if (s.id === "apache") viewApacheDomains(body);
+      else if (s.id === "nginx") nginxViews().nginx(body, { embedded: true, first: ng });
+      else caddyViews().caddy(body, { embedded: true, first: cd });
+    });
+    // Lighttpd serves one web folder: it has no websites of its own to list, so say where it is set up.
+    const lt = others.find((w) => w.id === "lighttpd");
+    if (lt) root.append(section("Lighttpd", lt.external ? null : !!lt.active, el("div", { class: "dm-note" }, [icon("info", 15),
+      el("span", { text: lt.external ? "Lighttpd was installed outside this panel, so the panel leaves its settings alone."
+        : "Lighttpd serves a single web folder, set under System Applications. For a website per domain use Apache, Nginx or Caddy: any of them can run next to it." }),
+      lt.external ? null : btn("Lighttpd settings", () => navigate("sysapps", { arg: "lighttpd" }), "btn-sm btn-ghost")])));
+    // A hand-built Apache or Caddy keeps its settings where the panel doesn't write (Nginx says so in its own block).
+    others.filter((w) => w.external && !have[w.id] && w.id !== "lighttpd").forEach((w) => root.append(el("p", { class: "dm-note warn" }, [
+      el("span", { text: `${w.name} is on this server at ` }), el("code", { raw: true, text: w.external }),
+      el("span", { text: ", installed outside this panel, so its websites aren't managed here. Use the tools it came with." })])));
+    if (!here.length) {
+      if (ap && !others.some((w) => w.id === "apache")) root.append(ap.job ? requireCard([ap], "Domains", false, again) : webServerPick(ap, again, !!lt));
+      return;
+    }
+    const rest = WEB_SERVERS.filter((s) => !have[s.id]).map((s) => s.name);
+    if (rest.length) root.append(el("div", { class: "ws-more" }, [
+      el("span", { class: "muted", text: `Domains can also run on ${rest.join(" or ")}.` }), btn("Add a web server", () => navigate("sysapps"), "btn-sm btn-ghost")]));
+  }
+
+  // No web server at all: offer every one the panel can run domains on, not only Apache.
+  function webServerPick(ap, again, beside) {
+    const host = el("div");
+    const note = el("div");
+    const buttons = [];
+    let timer = null;
+    state.cleanups.push(() => { if (timer) clearTimeout(timer); });
+    const lock = (on) => buttons.forEach((b) => { b.disabled = on; });
+    const failed = (msg, extra) => { lock(false); note.replaceChildren(el("p", { class: "dm-note warn", style: "white-space:pre-wrap", text: msg }), ...(extra || [])); };
+    const installApache = () => {
+      const card = requireCard([ap], "Domains", false, again);
+      host.replaceChildren(card);
+      card.querySelector(".rq-actions .btn-primary").click();
+    };
+    const install = async (s, swap) => {
+      lock(true);
+      note.replaceChildren(el("div", { class: "ax-stage" }, [el("span", { class: "bk-spin" }), el("b", { text: `Installing ${s.name}…` })]));
+      let r;
+      try { r = await API.sysappInstall(s.id, swap); }
+      catch (e) { return failed(e.message, e.status === 409 && !swap ? [btn(`Stop it and install ${s.name}`, () => install(s, true), "btn-sm btn-primary")] : []); }
+      const tick = async () => {
+        let j;
+        try { j = await API.job(r.job); } catch (e) { timer = setTimeout(tick, 2000); return; }
+        if (j.status === "running") { timer = setTimeout(tick, 1000); return; }
+        if (j.status !== "done") return failed(`${s.name} didn't install: ${(j.output || "").trim().split("\n").filter(Boolean).pop() || "see System Applications"}`);
+        try { await API.sysappControl(s.id, "start", swap); } catch (e) { toast(e.message, "bad"); }
+        toast(`${s.name} installed`, "good");
+        again();
+      };
+      tick();
+    };
+    const rows = WEB_SERVERS.map((s, i) => {
+      const b = btn(`Install ${s.name}`, () => (s.id === "apache" ? installApache() : install(s, false)), i ? "btn-sm" : "btn-sm btn-primary");
+      buttons.push(b);
+      return el("li", { class: "rq-item" }, [el("span", { class: "rq-ico" }, icon("globe", 18)),
+        el("div", { class: "rq-txt" }, [el("b", { raw: true, text: s.name }), el("span", { class: "muted", text: s.why })]), b]);
+    });
+    host.append(el("div", { class: "card rq" }, [
+      el("div", { class: "rq-head" }, [el("span", { class: "rq-badge" }, icon("globe", 26)), el("div", {}, [
+        el("h3", { text: "Pick a web server for your domains" }),
+        el("p", { class: "muted", text: beside ? "For a website per domain, add one of these. One click downloads, installs and starts it, your other software and settings aren't touched."
+          : "This server doesn't have one yet. Each of these gets its own list of websites on this page, and you can add another later. One click downloads, installs and starts it, your other software and settings aren't touched." })])]),
+      el("ul", { class: "rq-list" }, rows), note,
+      el("div", { class: "toolbar rq-actions" }, [btn("System Applications", () => navigate("sysapps"), "btn-ghost")]),
+    ]));
+    return host;
+  }
+
+  function viewApacheDomains(root) {
     if (domState.manage) { const n = domState.manage; domState.manage = null; return viewDomainManage(root, n); }
     const bar = el("div", { class: "dm-bar" });
     const search = el("input", { type: "search", placeholder: "Search domains…", class: "dm-search" });

@@ -90,6 +90,16 @@ def php_no_jit() -> bool:
     return changed
 
 
+def _apache_can_start() -> tuple[bool, str]:
+    """Apache installed onto a port another web server holds can't start, and its package is left half set up."""
+    other = None if _have("apache2") else sysapps._running_web_server("apache")
+    if not other:
+        return True, ""
+    name = sysapps.CATALOG[other]["name"]
+    return False, (f"{name} is running on port {sysapps._http_port('apache')}, so Apache can't start there. Add Apache under System Applications: "
+                   f"there you choose between stopping {name} and giving Apache a port of its own.")
+
+
 def _post_apache() -> list[str]:
     out = []
     mods = ["rewrite", "headers", "expires", "ssl", "deflate"]
@@ -228,6 +238,7 @@ COMPONENTS: dict[str, dict] = {
         "name": "Apache", "icon": "globe", "size": "about 10 MB",
         "desc": "The web server your websites, domains, redirects and certificates run on.",
         "pkgs": ["apache2"],
+        "precheck": _apache_can_start,
         "check": lambda: _have("apache2"),
         "post": _post_apache,
     },
@@ -455,7 +466,9 @@ def status(ids: list[str]) -> dict:
         out[cid] = {"id": cid, "name": c["name"], "icon": c["icon"], "desc": c["desc"], "size": c["size"],
                     "installed": installed(cid), "job": job.id if job else None,
                     "needs": [n for n in _missing_needs(cid) if not installed(n)]}
-    return {"supported": shutil.which("apt-get", path=PATH) is not None, "components": out}
+    # A page that wants Apache on a server that runs Nginx or Caddy says so, and doesn't push Apache onto it.
+    web = sysapps.web_servers() if any(c in ("apache", "web") or "apache" in _missing_needs(c) for c in out) else []
+    return {"supported": shutil.which("apt-get", path=PATH) is not None, "components": out, "web_servers": web}
 
 
 def install(cid: str) -> jobs.Job:
@@ -473,7 +486,7 @@ def install(cid: str) -> jobs.Job:
             ok, why = chk()
             if not ok:
                 raise RequiresError(why)
-    if distro.is_dnf():
+    if distro.is_rpm():
         # Say so up front when the system doesn't carry something. The Google Cloud repository is only added by the job.
         absent = [p for n in plan if n != "gcloud" for p in _pkgs(COMPONENTS[n]) if not _candidate(p)]
         if absent:

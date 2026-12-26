@@ -104,6 +104,27 @@ def open_ports(*ports: str) -> list[str]:
     return done
 
 
+def allow_ports(*ports: str) -> list[str]:
+    """Let ports ("80/tcp") in through whichever firewall is switched on, firewalld or ufw. Returns what was
+    opened, [] when no firewall is on. A website on Nginx or Caddy must be reachable the way one on Apache is."""
+    opened = open_ports(*ports)
+    if opened or _firewalld() or not available():
+        return opened
+    try:
+        if not status().get("active"):
+            return []
+    except (OSError, subprocess.SubprocessError, FirewallError):
+        return []
+    for p in ports:
+        port, _, proto = p.partition("/")
+        try:
+            add_rule("allow", port, proto or "tcp")
+            opened.append(p)
+        except (OSError, subprocess.SubprocessError, FirewallError):
+            pass
+    return opened
+
+
 def close_ports(*ports: str) -> None:
     if not _firewalld() or not _fwd_running():
         return

@@ -179,7 +179,7 @@ def auto_status() -> dict:
 
 def status() -> dict:
     c = cached()
-    return {"supported": distro.pkg_manager() is not None, **c, "reboot": reboot_info(), "auto": auto_status(),
+    return {"supported": distro.pkg_manager() in ("apt", "dnf"), **c, "reboot": reboot_info(), "auto": auto_status(),
             "running": next((j.id for j in jobs.find(updates="install") if j.status == "running"), None)}
 
 

@@ -47,7 +47,7 @@ def _ver_key(v: str) -> tuple:
 
 def supported() -> bool:
     """Debian-style Apache (a2enmod, a2enconf). On Fedora and Red Hat, httpd comes connected to php-fpm."""
-    return IS_LINUX and not distro.is_dnf() and APACHE.is_dir() and bool(shutil.which("a2enconf", path=PATH))
+    return IS_LINUX and not distro.is_rpm() and APACHE.is_dir() and bool(shutil.which("a2enconf", path=PATH))
 
 
 def mod_php() -> str | None:

@@ -1662,6 +1662,13 @@ pre.log { background: rgba(0,0,0,0.35); border: 1px solid var(--stroke); border-
   background: var(--good); color: #062014; font-size: 11px; font-weight: 800; line-height: 16px; cursor: pointer; box-shadow: 0 4px 10px -4px rgba(63,208,143,0.8); }
 .ax-count:hover { transform: scale(1.1); }
 
+/* ---- Domains: one section per web server, each under its own label ---- */
+.ws-sec + .ws-sec { margin-top: 30px; padding-top: 24px; border-top: 1px solid var(--stroke); }
+.ws-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; font-size: 13px; }
+.ws-tag { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 999px; font-weight: 700; font-size: 13.5px;
+  background: var(--accent-soft); color: var(--accent); }
+.ws-more { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 26px; font-size: 13px; }
+.rq-item > .btn { flex: none; }
 /* ---- Requirements: "this page needs Apache + PHP" with a one-click install ---- */
 .rq { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 16px; }
 .rq:not(.rq-soft) { padding: 26px; background: radial-gradient(120% 140% at 0% 0%, var(--accent-soft), transparent 55%), var(--card, var(--w30)); }

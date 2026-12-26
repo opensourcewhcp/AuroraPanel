@@ -262,3 +262,33 @@ def test_settings_form_can_show_fields_only_for_certain_values():
     app_js = (FRONT / "js" / "app.js").read_text(encoding="utf-8")
     form = app_js[app_js.index("function settingsForm("):]
     assert 'f.type === "note"' in form and "conditional.push" in form and 'addEventListener("change", showHide)' in form
+
+
+def test_domains_is_one_page_for_every_web_server():
+    """Domains must not insist on Apache: Nginx and Caddy sites show there too, each under its server's label,
+    and a server with no web server at all is offered all three."""
+    app_js = (FRONT / "js" / "app.js").read_text(encoding="utf-8")
+    needs = app_js[app_js.index("const VIEW_NEEDS = {"):app_js.index("const SOFT_WHY")]
+    assert "vhosts:" not in needs
+    hub = app_js[app_js.index("async function viewDomains(root)"):app_js.index("function viewApacheDomains(root)")]
+    for s in ("API.nginxStatus()", "API.caddyStatus()", 'API.requires(["apache"])', "nginxViews().nginx(body, { embedded: true, first: ng })",
+              "caddyViews().caddy(body, { embedded: true, first: cd })", "viewApacheDomains(body)", "ws-tag", "webServerPick(ap, again, !!lt)",
+              "Pick a web server for your domains", "API.sysappInstall(s.id, swap)", 'API.sysappControl(s.id, "start", swap)',
+              'section("Lighttpd"', "installed outside this panel"):
+        assert s in hub, s
+    for f, api in (("nginx.js", "nginxStatus"), ("caddy.js", "caddyStatus")):
+        js = (FRONT / "js" / f).read_text(encoding="utf-8")
+        assert "opts.embedded ? [body]" in js and f"d = first || await API.{api}(); first = null;" in js
+
+
+def test_apache_tools_do_not_push_apache_onto_an_nginx_server():
+    """A page built for Apache, opened on a server whose websites run on Nginx or Caddy, says where the same job is
+    done there. Offering "Install Apache" would land it on a port that is taken."""
+    app_js = (FRONT / "js" / "app.js").read_text(encoding="utf-8")
+    gate = app_js[app_js.index("async function requireGate("):app_js.index("const APACHE_TOOL_ELSEWHERE")]
+    assert 'st.web_servers) || []).filter((w) => w.id !== "apache")' in gate
+    assert "wantsApache && others.length ? apacheToolCard(view, others) : requireCard(" in gate
+    card = app_js[app_js.index("const APACHE_TOOL_ELSEWHERE"):app_js.index("function requireCard(")]
+    for view in ("revproxy", "redirects", "ssl", "autossl", "instawaff", "modsec", "visitors", "analytics", "rawaccess", "appstore", "app", "wordpress", "phpver"):
+        assert re.search(rf"\b{view}:", card), view
+    assert "works with Apache" in card and 'navigate("vhosts")' in card and 'navigate("sysapps")' in card and "requireInstall" not in card

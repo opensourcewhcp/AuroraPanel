@@ -198,6 +198,23 @@ class FnJob(Job):
         return d
 
 
+def apt_install(title: str, pkgs: Sequence[str], meta: dict | None = None, name: str | None = None) -> Job:
+    """Install packages as a job, refreshing the package lists first. A fresh server has no lists yet
+    ("Unable to locate package") and an old one has stale ones (404 on a version that was replaced)."""
+    def fn(log):
+        log.progress(1, "Updating the package lists")
+        log.apt(["update"], (1, 10))
+        log.progress(10, "Downloading packages")
+        rc = log.apt(["install", *pkgs], (10, 100))
+        if rc != 0:
+            raise RuntimeError(f"Installing {name or ' '.join(pkgs)} failed, see the lines above")
+        log.progress(100, "Done")
+        log(f"✓ {name or ' '.join(pkgs)} installed")
+        return {"ok": True}
+
+    return launch_fn(title, fn, meta=meta)
+
+
 def launch_fn(title: str, fn, meta: dict | None = None) -> Job:
     job = FnJob(title, fn, meta=meta)
     with _lock:

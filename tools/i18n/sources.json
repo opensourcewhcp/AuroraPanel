@@ -409,6 +409,9 @@
 " of logs": [
 "frontend/js/extras.js"
 ],
+" or ": [
+"frontend/js/app.js"
+],
 " released {0}": [
 "frontend/js/app.js"
 ],
@@ -743,6 +746,9 @@
 ],
 ", installed outside this panel (by hand or by another control panel). It keeps its settings somewhere this page doesn't write to, so its websites aren't managed here. Use the tools it came with.": [
 "frontend/js/nginx.js"
+],
+", installed outside this panel, so its websites aren't managed here. Use the tools it came with.": [
+"frontend/js/app.js"
 ],
 ", lifted {0} ban(s)": [
 "frontend/js/app.js"
@@ -1516,6 +1522,9 @@
 "Add & test": [
 "frontend/js/ops.js"
 ],
+"Add Apache": [
+"frontend/js/app.js"
+],
 "Add Autoresponder": [
 "frontend/js/mail.js"
 ],
@@ -1576,6 +1585,9 @@
 "Add a user": [
 "frontend/js/app.js",
 "frontend/js/ops.js"
+],
+"Add a web server": [
+"frontend/js/app.js"
 ],
 "Add a website with a real domain name (Domains) or a mail domain (Email), or type any domain on the left.": [
 "frontend/js/app.js"
@@ -2222,6 +2234,9 @@
 ],
 "Apache already serves {0} with a certificate AuroraPanel can't replace. Include this address in that certificate, then download it here.": [
 "backend/webaccess.py"
+],
+"Apache can also run next to your web server on a port of its own: add it under System Applications.": [
+"frontend/js/app.js"
 ],
 "Apache didn't start on the new port: {0}": [
 "backend/apacheport.py"
@@ -4636,7 +4651,7 @@
 "Create and run websites on Caddy. Only the web server that's running can serve its sites.": [
 "frontend/js/caddy.js"
 ],
-"Create and run websites on Nginx. Sites on the Domains page are Apache's; only the web server that's running can serve its sites.": [
+"Create and run websites on Nginx. Only the web server that's running can serve its sites.": [
 "frontend/js/nginx.js"
 ],
 "Create another": [
@@ -5651,6 +5666,9 @@
 "frontend/js/app.js",
 "frontend/js/extras.js",
 "frontend/js/mail.js"
+],
+"Domains can also run on {0}.": [
+"frontend/js/app.js"
 ],
 "Domains this server handles mail or DNS for, but no site. Remove them here when you no longer need them.": [
 "frontend/js/app.js"
@@ -6787,6 +6805,9 @@
 "False positive": [
 "frontend/js/ops.js"
 ],
+"Fast and light. PHP, static and reverse proxy sites, Let's Encrypt certificates and a WAF.": [
+"frontend/js/app.js"
+],
 "Fast, event-driven web server and reverse proxy. Pair with PHP-FPM for PHP.": [
 "backend/sysapps.py"
 ],
@@ -7183,6 +7204,9 @@
 "For a permanent ban or a whole range, use IP Blocker & Trust.": [
 "frontend/js/app.js"
 ],
+"For a website per domain, add one of these. One click downloads, installs and starts it, your other software and settings aren't touched.": [
+"frontend/js/app.js"
+],
 "For accounts without one; 0 = unlimited": [
 "frontend/js/mail.js"
 ],
@@ -7518,6 +7542,9 @@
 ],
 "Get wildcard": [
 "frontend/js/ops.js"
+],
+"Gets and renews HTTPS certificates by itself. PHP, static and reverse proxy sites.": [
+"frontend/js/app.js"
 ],
 "Git": [
 "backend/requires.py"
@@ -8572,6 +8599,7 @@
 "frontend/js/app.js"
 ],
 "Installing {0} failed, see the lines above": [
+"backend/jobs.py",
 "backend/sysapps.py"
 ],
 "Installing {0} updates on {1}": [
@@ -9279,6 +9307,15 @@
 ],
 "Lighttpd": [
 "backend/sysapps.py",
+"frontend/js/app.js"
+],
+"Lighttpd serves a single web folder, set under System Applications. For a website per domain use Apache, Nginx or Caddy: any of them can run next to it.": [
+"frontend/js/app.js"
+],
+"Lighttpd settings": [
+"frontend/js/app.js"
+],
+"Lighttpd was installed outside this panel, so the panel leaves its settings alone.": [
 "frontend/js/app.js"
 ],
 "Lightweight, secure FTP server for uploading site files.": [
@@ -10619,6 +10656,15 @@
 "frontend/js/app.js",
 "frontend/js/nginx.js"
 ],
+"Nginx and Caddy run PHP through PHP-FPM, which is set up under System Applications.": [
+"frontend/js/app.js"
+],
+"Nginx and Caddy websites get their certificates on the Domains page: Get certificate on an Nginx website, the HTTPS setting on a Caddy one.": [
+"frontend/js/app.js"
+],
+"Nginx has a WAF of its own: turn it on in the Nginx block of the Domains page.": [
+"frontend/js/app.js"
+],
 "Nginx is on this server at ": [
 "frontend/js/nginx.js"
 ],
@@ -11861,6 +11907,12 @@
 "frontend/js/app.js",
 "frontend/js/ops.js"
 ],
+"On Nginx and Caddy a redirect goes into the website's Extra settings on the Domains page.": [
+"frontend/js/app.js"
+],
+"On Nginx and Caddy a reverse proxy is a website of the type Reverse proxy: create it on the Domains page.": [
+"frontend/js/app.js"
+],
 "On a Pi keep the buffer pool well below total RAM (e.g. 256M on 4 GB).": [
 "backend/appconfig.py"
 ],
@@ -12089,6 +12141,9 @@
 ],
 "Open Deliverability: SPF, DKIM, DMARC and reverse DNS (PTR) must all be green.": [
 "frontend/js/mail.js"
+],
+"Open Domains": [
+"frontend/js/app.js"
 ],
 "Open Email": [
 "frontend/js/auromail.js"
@@ -12995,6 +13050,9 @@
 "frontend/js/storage.js"
 ],
 "Pick a template above, or build a schedule and add your command.": [
+"frontend/js/app.js"
+],
+"Pick a web server for your domains": [
 "frontend/js/app.js"
 ],
 "Pick an access level: read only, fleet control, full admin or unlimited": [
@@ -16479,6 +16537,9 @@
 "Stop hotspot": [
 "frontend/js/app.js"
 ],
+"Stop it and install {0}": [
+"frontend/js/app.js"
+],
 "Stop other sites from embedding your images and files.": [
 "frontend/js/ops.js"
 ],
@@ -17088,6 +17149,9 @@
 "The AWS CLI and Google Cloud CLI have 64-bit ARM builds, and the Azure CLI comes from Debian. Each provider page installs its tool with one click.": [
 "frontend/js/cloud.js"
 ],
+"The App Installer sets apps up on Apache. On Nginx, WordPress installs from the website's row on the Domains page.": [
+"frontend/js/app.js"
+],
 "The Caddy configuration has an error:\n{0}": [
 "frontend/js/caddy.js"
 ],
@@ -17129,6 +17193,9 @@
 ],
 "The Nginx configuration has an error:\n{0}": [
 "frontend/js/nginx.js"
+],
+"The Packages page doesn't work with zypper yet. Software the panel itself offers installs from System Applications.": [
+"backend/packages.py"
 ],
 "The Pi's name on your network. With mDNS you can reach it as name.local from most computers and phones.": [
 "frontend/js/app.js"
@@ -17241,6 +17308,9 @@
 "backend/alerts.py"
 ],
 "The chosen record types": [
+"frontend/js/app.js"
+],
+"The classic choice, with the full set of tools: .htaccess, redirects, the WAF firewall, phpMyAdmin and webmail.": [
 "frontend/js/app.js"
 ],
 "The classic web server. Needed for .htaccess, phpMyAdmin and the panel's Apache tools.": [
@@ -17796,6 +17866,9 @@
 "These apps are on the panel's list but their container no longer exists. Re-create brings the app back with its data folder; Forget drops it from the list and keeps the data folder.": [
 "frontend/js/ops.js"
 ],
+"These statistics are read from Apache's logs. Every Nginx and Caddy website shows its own visitor log on the Domains page.": [
+"frontend/js/app.js"
+],
 "They disappear from this list. fail2ban's own log file is not changed and any bans stay in place.": [
 "frontend/js/app.js"
 ],
@@ -18006,6 +18079,9 @@
 "This server answers DNS for {0}.": [
 "frontend/js/app.js"
 ],
+"This server doesn't have one yet. Each of these gets its own list of websites on this page, and you can add another later. One click downloads, installs and starts it, your other software and settings aren't touched.": [
+"frontend/js/app.js"
+],
 "This server doesn't have {0} yet. One click downloads, installs and starts {1}, your other software and settings aren't touched.": [
 "frontend/js/app.js"
 ],
@@ -18035,6 +18111,9 @@
 ],
 "This server runs from it": [
 "frontend/js/storage.js"
+],
+"This server runs {0}, not Apache.": [
+"frontend/js/app.js"
 ],
 "This server's IP": [
 "frontend/js/mail.js"
@@ -18079,6 +18158,9 @@
 "frontend/js/ops.js"
 ],
 "This theme has one look": [
+"frontend/js/app.js"
+],
+"This tool works through .htaccess files and Apache's own settings, which other web servers don't read.": [
 "frontend/js/app.js"
 ],
 "This user logs in with a certificate only — change the login type to use a password": [
@@ -19716,6 +19798,9 @@
 "frontend/js/ops.js"
 ],
 "Websites (Apache)": [
+"frontend/js/app.js"
+],
+"Websites on {0}": [
 "frontend/js/app.js"
 ],
 "Websites they manage": [
@@ -23934,6 +24019,9 @@
 ],
 "{0} within": [
 "frontend/js/extras.js"
+],
+"{0} works with Apache": [
+"frontend/js/app.js"
 ],
 "{0} wrong passwords": [
 "frontend/js/mail.js"

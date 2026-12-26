@@ -49,3 +49,89 @@ def test_apt_status_lines_move_the_bar():
     before = job2.progress
     jobs.apt_status(job2, "dlstatus:x:0:Downloading", (10, 20))
     assert job2.progress == before
+
+
+# ----------------------------------------------------------------------------- Apache next to other web servers
+def test_status_names_the_other_web_servers_for_apache_pages(monkeypatch):
+    """A page built for Apache must be able to say "this server runs Nginx" and not push Apache onto it."""
+    from backend import sysapps
+    monkeypatch.setattr(requires, "installed", lambda cid: False)
+    monkeypatch.setattr(sysapps, "web_servers", lambda: [{"id": "nginx", "name": "Nginx", "installed": True, "external": None, "active": True}])
+    assert requires.status(["apache"])["web_servers"][0]["id"] == "nginx"
+    assert requires.status(["web", "mariadb"])["web_servers"] and requires.status(["modsecurity"])["web_servers"]
+    assert requires.status(["git"])["web_servers"] == []            # nothing to do with web servers: not even asked
+
+
+def test_apache_is_not_installed_onto_a_port_another_server_holds(monkeypatch):
+    from backend import sysapps
+    monkeypatch.setattr(requires.shutil, "which", lambda *a, **k: "/usr/bin/apt-get")
+    monkeypatch.setattr(requires, "installed", lambda cid: False)
+    monkeypatch.setattr(requires, "_have", lambda *p: False)
+    monkeypatch.setattr(jobs, "find", lambda **k: [])
+    monkeypatch.setattr(sysapps, "_running_web_server", lambda app, port=None: "nginx")
+    monkeypatch.setattr(sysapps, "_http_port", lambda app: 80)
+    monkeypatch.setattr(jobs, "launch_fn", lambda *a, **k: pytest.fail("the install must not start"))
+    for cid in ("apache", "web"):                                     # also as a prerequisite of something else
+        with pytest.raises(requires.RequiresError, match="Nginx is running on port 80.*System Applications"):
+            requires.install(cid)
+    # Apache already here (on its own port, or stopped): nothing to refuse.
+    monkeypatch.setattr(requires, "_have", lambda *p: True)
+    assert requires._apache_can_start() == (True, "")
+
+
+def test_web_servers_lists_packaged_and_hand_built_ones(monkeypatch):
+    from backend import sysapps
+    monkeypatch.setattr(sysapps, "IS_LINUX", True)
+    monkeypatch.setattr(sysapps, "_dpkg_status", lambda pkgs: {"nginx": "1.26"})
+    monkeypatch.setattr(sysapps, "_active", lambda units: {"nginx": True})
+    monkeypatch.setattr(sysapps, "_unpackaged", lambda k: "/usr/local/bin/caddy" if k == "caddy" else None)
+    got = {w["id"]: w for w in sysapps.web_servers()}
+    assert set(got) == {"nginx", "caddy"}
+    assert got["nginx"]["installed"] and got["nginx"]["active"] and got["nginx"]["external"] is None
+    assert not got["caddy"]["installed"] and got["caddy"]["external"] == "/usr/local/bin/caddy"
+
+
+def test_allow_ports_goes_through_whichever_firewall_is_on(monkeypatch):
+    """Nginx and Caddy websites used to be opened in firewalld only: with ufw switched on they stayed unreachable."""
+    from backend import firewall
+    added = []
+    monkeypatch.setattr(firewall, "add_rule", lambda action, port, proto="tcp": added.append((action, port, proto)))
+    monkeypatch.setattr(firewall, "_firewalld", lambda: False)
+    monkeypatch.setattr(firewall, "available", lambda: True)
+    monkeypatch.setattr(firewall, "open_ports", lambda *p: [])
+    monkeypatch.setattr(firewall, "status", lambda: {"active": True})
+    assert firewall.allow_ports("80/tcp", "443/tcp") == ["80/tcp", "443/tcp"]
+    assert added == [("allow", "80", "tcp"), ("allow", "443", "tcp")]
+    added.clear()
+    monkeypatch.setattr(firewall, "status", lambda: {"active": False})          # ufw installed but off: left alone
+    assert firewall.allow_ports("80/tcp") == [] and not added
+    monkeypatch.setattr(firewall, "open_ports", lambda *p: list(p))             # firewalld did it
+    assert firewall.allow_ports("80/tcp") == ["80/tcp"] and not added
+    monkeypatch.setattr(firewall, "open_ports", lambda *p: [])
+    monkeypatch.setattr(firewall, "available", lambda: False)                   # no firewall at all
+    assert firewall.allow_ports("80/tcp") == [] and not added
+
+
+def test_one_click_installs_refresh_the_package_lists_first(monkeypatch):
+    """A fresh server has no package lists: "apt-get install nginx" alone ends in "Unable to locate package"."""
+    calls = []
+
+    class Log:
+        def __call__(self, line):
+            calls.append(("line", line))
+
+        def progress(self, pct, stage=None):
+            pass
+
+        def apt(self, args, span=(0, 100), **kw):
+            calls.append(tuple(args))
+            return rc[0]
+
+    rc = [0]
+    monkeypatch.setattr(jobs, "launch_fn", lambda title, fn, meta=None: (title, meta, fn(Log())))
+    title, meta, result = jobs.apt_install("install Nginx", ["nginx"], meta={"app": "nginx"}, name="Nginx")
+    assert (title, meta, result) == ("install Nginx", {"app": "nginx"}, {"ok": True})
+    assert calls[:2] == [("update",), ("install", "nginx")]
+    rc[0] = 100
+    with pytest.raises(RuntimeError, match="Installing Nginx failed"):
+        jobs.apt_install("install Nginx", ["nginx"], name="Nginx")

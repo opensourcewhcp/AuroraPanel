@@ -1,5 +1,8 @@
 #!/usr/bin/python3
-"""Debian compatibility commands for Fedora and the Red Hat family.
+"""Debian compatibility commands for Fedora, the Red Hat family and openSUSE.
+
+openSUSE (Leap, Tumbleweed) and SUSE Linux Enterprise are answered through zypper, with SUSE_PACKAGES for
+their package names. Their Apache already lives in /etc/apache2, so only the Debian folders are added to it.
 
 RHEL, AlmaLinux, Rocky Linux and CentOS Stream are answered the same way, with EL_PACKAGES where their
 packages differ and EPEL plus the vendors' own repositories for what they don't carry.
@@ -21,6 +24,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import time
 import urllib.request
 from pathlib import Path
 
@@ -66,9 +70,68 @@ UNITS = {"apache2": "httpd", "cron": "crond", "bind9": "named", "redis-server": 
          "mysql": "mariadb", "clamav-daemon": "clamd@scan", "certbot": "certbot-renew"}
 
 
+# openSUSE: Debian package -> its packages there. PHP is "php8" with one package per extension.
+SUSE_PACKAGES = {
+    "apache2-utils": ["apache2-utils"], "libapache2-mod-php": ["apache2-mod_php8", "php8"], "php": ["php8"],
+    "php-mysql": ["php8-mysql"], "php-mysqli": ["php8-mysql"], "php-xml": ["php8-dom", "php8-xmlreader", "php8-xmlwriter"],
+    "php-json": [], "php-sqlite3": ["php8-sqlite"], "php-apcu": ["php8-APCu"],
+    "mariadb-server": ["mariadb"], "default-mysql-server": ["mariadb"], "mysql-server": ["mariadb"],
+    "postgresql": ["postgresql-server", "postgresql-contrib"],
+    "bind9": ["bind"], "bind9-utils": ["bind-utils"], "bind9-dnsutils": ["bind-utils"], "dnsutils": ["bind-utils"],
+    "cron": ["cronie"], "ufw": ["firewalld"], "redis-server": ["redis"],
+    "docker.io": ["docker"], "docker-cli": [], "docker-compose-v2": ["docker-compose"],
+    "libapache2-mod-security2": ["apache2-mod_security2"], "iputils-ping": ["iputils"],
+    "build-essential": ["gcc", "make"], "python3-dev": ["python3-devel"], "libffi-dev": ["libffi-devel"],
+}
+SUSE_ACCOUNTS = {"www-data": "wwwrun", "bind": "named"}
+SUSE_START = {"apache2": "apache2", "nginx": "nginx", "lighttpd": "lighttpd", "caddy": "caddy", "mariadb-server": "mariadb",
+              "postgresql": "postgresql", "redis-server": "redis", "memcached": "memcached", "vsftpd": "vsftpd"}
+SUSE_UNITS = {"bind9": "named", "ssh": "sshd", "mysql": "mariadb", "redis-server": "redis"}
+ZYPPER_OK = (0, 102, 103, 106)  # done; done, reboot or restart of zypper advised; done, a repository was skipped
+
+
 def run(*argv, **kw):
     kw.setdefault("env", ENV)
-    return subprocess.run(argv, capture_output=True, text=True, **kw)
+    kw.setdefault("stdout", subprocess.PIPE)   # not capture_output: openSUSE Leap's own python3 is 3.6
+    kw.setdefault("stderr", subprocess.PIPE)
+    return subprocess.run(argv, universal_newlines=True, **kw)
+
+
+def is_suse():
+    info = os_release()
+    return "suse" in (info.get("ID", "") + " " + info.get("ID_LIKE", "")).lower()
+
+
+ZYPP_ENV = {**ENV, "ZYPP_LOCK_TIMEOUT": "600"}  # wait for another zypper to finish, the way apt waits for its lock
+ZYPPER_LOCKED = 7
+
+
+def zypper(*args):
+    for _ in range(60):
+        rc = subprocess.call(["zypper", "--non-interactive", *args], env=ZYPP_ENV)
+        if rc != ZYPPER_LOCKED:  # an older zypper doesn't know the timeout and gives up at once
+            break
+        time.sleep(5)
+    return 0 if rc in ZYPPER_OK else rc
+
+
+def suse_rpms(pkg):
+    if pkg in SUSE_PACKAGES:
+        return SUSE_PACKAGES[pkg]
+    if pkg.startswith("php-"):
+        return ["php8-" + pkg[4:]]
+    return [pkg]
+
+
+def suse_candidates(rpms):
+    """rpm name -> newest version the repositories offer."""
+    out = run("zypper", "--non-interactive", "search", "--match-exact", "-s", "-t", "package", *rpms, env=ZYPP_ENV).stdout
+    found = {}
+    for line in out.splitlines():
+        cells = [c.strip() for c in line.split("|")]
+        if len(cells) >= 6 and cells[1] in rpms and cells[3] and cells[3] != "Version":
+            found.setdefault(cells[1], cells[3])
+    return found
 
 
 EL_IDS = {"rhel", "centos", "almalinux", "rocky", "ol"}
@@ -272,6 +335,8 @@ def rpms_for(pkg):
     m = re.fullmatch(r"php\d+\.\d+-(.+)", pkg)
     if m:
         pkg = f"php-{m.group(1)}"
+    if is_suse():
+        return suse_rpms(pkg)
     if pkg in AMZN_MARIADB and os_release().get("ID") == "amzn":
         line = amzn_mariadb()
         if line:
@@ -315,6 +380,8 @@ def apt_get(args):
     if not words:
         return 0
     action, names = words[0], words[1:]
+    if is_suse():
+        return suse_apt_get(action, names)
     if action == "update":
         return dnf("makecache", "--refresh")
     if action in ("upgrade", "full-upgrade", "dist-upgrade"):
@@ -362,6 +429,32 @@ def dnf(*args):
     return subprocess.call(["dnf", *args], env=ENV)
 
 
+def suse_apt_get(action, names):
+    if action == "update":
+        return zypper("refresh")
+    if action in ("upgrade", "full-upgrade", "dist-upgrade"):
+        return zypper("update", "--auto-agree-with-licenses", *[r for n in names for r in suse_rpms(n)])
+    if action in ("autoremove", "clean", "autoclean"):
+        return zypper("clean") if action != "autoremove" else 0
+    rpms = sorted({r for n in names for r in suse_rpms(n)})
+    if action in ("install", "reinstall"):
+        if not rpms:
+            return 0
+        status_line("pmstatus", 10, "Downloading and installing " + " ".join(rpms[:4]))
+        rc = zypper("install", "--auto-agree-with-licenses", "--no-recommends", *rpms)
+        if rc == 0:
+            status_line("pmstatus", 90, "Setting up")
+            setup()
+            for n in names:
+                if n in SUSE_START:
+                    run("systemctl", "enable", "--now", SUSE_START[n])
+        return rc
+    if action in ("remove", "purge"):
+        return zypper("remove", *rpms) if rpms else 0
+    print(f"apt-get {action} isn't available on this system", file=sys.stderr)
+    return 100
+
+
 # ---------------------------------------------------------------- apt-cache
 def apt_cache(args):
     if not args:
@@ -371,7 +464,9 @@ def apt_cache(args):
         rpm_of = {n: (rpms_for(n) or [None])[0] for n in names}
         wanted = sorted({r for r in rpm_of.values() if r})
         cand = {}
-        if wanted:
+        if wanted and is_suse():
+            cand = suse_candidates(wanted)
+        elif wanted:
             out = run("dnf", "-q", "-C", "repoquery", "--latest-limit=1", "--qf", "%{name} %{version}-%{release}\n", *wanted).stdout
             cand = dict(line.split(" ", 1) for line in out.splitlines() if line.count(" ") == 1)
         have = rpm_versions(wanted)
@@ -385,6 +480,12 @@ def apt_cache(args):
         return 0
     if args[0] == "search":
         term = args[-1]
+        if is_suse():
+            for line in run("zypper", "--non-interactive", "search", "--", term).stdout.splitlines():
+                cells = [c.strip() for c in line.split("|")]
+                if len(cells) >= 4 and cells[3] == "package":
+                    print(f"{cells[1]} - {cells[2]}")
+            return 0
         out = run("dnf", "-q", "search", "--", term).stdout
         for line in out.splitlines():
             # dnf 5 prints " name.arch<TAB>summary" and dnf 4 "name.arch : summary". Headings match neither.
@@ -469,8 +570,27 @@ def stock_module(name, enable):
     return found
 
 
+def suse_a2_mod(name, enable):
+    """openSUSE keeps its module list in /etc/sysconfig/apache2 and has its own a2enmod for it."""
+    load = AP / "mods-enabled" / f"{name}.load"
+    real = "php8" if re.fullmatch(r"php\d*(\.\d+)?", name) else name
+    if name.startswith("mpm_"):
+        return 0  # the MPM is a package there (apache2-prefork), not a module to switch
+    rc = subprocess.call(["/usr/sbin/a2enmod" if enable else "/usr/sbin/a2dismod", real], env=ENV, stdout=subprocess.DEVNULL)
+    if real == "ssl" and enable:
+        subprocess.call(["/usr/sbin/a2enflag", "SSL"], env=ENV, stdout=subprocess.DEVNULL)
+    if enable and rc == 0:
+        load.write_text(f"# {name}: switched on in /etc/sysconfig/apache2\n")
+    elif not enable:
+        if load.exists():
+            load.unlink()
+    return rc
+
+
 def a2_mod(name, enable):
     name = re.sub(r"\.load$", "", name)
+    if is_suse():
+        return suse_a2_mod(name, enable)
     load = AP / "mods-enabled" / f"{name}.load"
     if re.fullmatch(r"php\d*(\.\d+)?", name) or name.startswith("mpm_"):
         # PHP runs through php-fpm on Fedora, and the MPM is chosen in 00-mpm.conf.
@@ -498,6 +618,13 @@ def a2_mod(name, enable):
 def apache_argv(args):
     """The command behind "apache2ctl ...". This family's apachectl only knows words (configtest, graceful) and
     answers 'The "-S" option is not supported' to anything else, so options go to httpd itself."""
+    if is_suse():
+        # No apachectl there: start_apache2 builds the module list from /etc/sysconfig/apache2 and hands the options to httpd.
+        word = args[0] if args else ""
+        if word in ("start", "stop", "restart", "graceful"):
+            return ["/usr/bin/systemctl", "reload" if word == "graceful" else word, "apache2"]
+        tool = next((p for p in ("/usr/sbin/start_apache2", "/usr/sbin/apachectl", "/usr/sbin/httpd") if os.path.exists(p)), "/usr/sbin/start_apache2")
+        return [tool, *(["-t"] if word == "configtest" else args)]
     return ["httpd", *args] if args and args[0].startswith("-") else ["apachectl", *args]
 
 
@@ -519,6 +646,8 @@ def unit_name(arg):
         return "php-fpm.service" if arg.endswith(".service") else "php-fpm"
     if re.fullmatch(r"postgresql@.+", arg):
         return "postgresql"
+    if is_suse():
+        return SUSE_UNITS.get(arg, f"{SUSE_UNITS[base]}.{suffix}" if base in SUSE_UNITS and suffix in ("service", "timer") else arg)
     if arg in UNITS:
         return UNITS[arg]
     if base in UNITS and suffix in ("service", "timer"):
@@ -837,8 +966,79 @@ def setup_panel_state():
     once("state-selinux", lambda: label(("type", "etc_t", "/var/lib/aurora")))
 
 
+SUSE_APACHE_FIRST = """# Written by AuroraPanel.
+Define APACHE_LOG_DIR /var/log/apache2
+<Directory /var/www/>
+    Options Indexes FollowSymLinks
+    AllowOverride None
+    Require all granted
+</Directory>
+"""
+
+
+def setup_suse_apache():
+    """openSUSE's Apache is in /etc/apache2 already: add the Debian folders the panel writes to, and read them last."""
+    if not (AP / "httpd.conf").exists():
+        return
+    alias_user("www-data", "wwwrun")
+    for d in ("sites-available", "sites-enabled", "conf-available", "conf-enabled", "mods-available", "mods-enabled", "ssl"):
+        (AP / d).mkdir(parents=True, exist_ok=True)
+    link(AP / "apache2.conf", "httpd.conf")
+    Path("/var/lib/apache2").mkdir(parents=True, exist_ok=True)
+    Path("/var/www/html").mkdir(parents=True, exist_ok=True)
+    (AP / "conf.d/00-aurora-compat.conf").write_text(SUSE_APACHE_FIRST)
+    (AP / "conf.d/zz-aurora-compat.conf").write_text(APACHE_LAST)
+    write_new(AP / "sites-available/000-default.conf", DEFAULT_SITE)
+    link(AP / "sites-enabled/000-default.conf", "../sites-available/000-default.conf")
+    # What Debian switches on out of the box, and what the panel's own site files count on.
+    # Not access_compat: openSUSE's httpd.conf denies everything through it as soon as it is loaded.
+    for mod in ("alias", "auth_basic", "authn_core", "authn_file", "authz_core", "authz_host", "authz_user", "autoindex",
+                "deflate", "dir", "env", "filter", "mime", "negotiation", "reqtimeout", "setenvif", "status",
+                "rewrite", "headers", "expires", "proxy", "proxy_http", "proxy_fcgi"):
+        subprocess.call(["/usr/sbin/a2enmod", mod], env=ENV, stdout=subprocess.DEVNULL)
+
+
+def setup_suse_php():
+    if not shutil.which("php", path=REAL_PATH):
+        return
+    ver = run("php", "-r", "echo PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION;").stdout.strip()
+    if not re.fullmatch(r"\d+\.\d+", ver):
+        return
+    base, real = Path("/etc/php") / ver, Path("/etc/php8")
+    for sapi in ("cli", "apache2", "fpm"):
+        if (real / sapi / "php.ini").exists():
+            link(base / sapi / "php.ini", real / sapi / "php.ini")
+            link(base / sapi / "conf.d", real / "conf.d")
+    link(base / "mods-available", real / "conf.d")
+    link(f"/usr/bin/php{ver}", "/usr/bin/php")
+    if shutil.which("php-fpm", path=REAL_PATH):
+        fpm = real / "fpm"
+        for name in ("php-fpm.conf", "php-fpm.d/www.conf"):   # the package ships them as examples only
+            if not (fpm / name).exists() and (fpm / (name + ".default")).exists():
+                shutil.copyfile(fpm / (name + ".default"), fpm / name)
+        pool = fpm / "php-fpm.d/www.conf"
+        if pool.exists():
+            text = pool.read_text()
+            new = re.sub(r"(?m)^listen\s*=\s*127\.0\.0\.1:9000\s*$", f"listen = /run/php/php{ver}-fpm.sock", text)
+            for key in ("listen.owner", "listen.group"):
+                new = re.sub(rf"(?m)^;?\s*{re.escape(key)}\s*=.*$", f"{key} = wwwrun", new)
+            new = re.sub(r"(?m)^;?\s*listen\.mode\s*=.*$", "listen.mode = 0660", new)
+            if new != text:
+                pool.write_text(new)
+        link(base / "fpm/pool.d", fpm / "php-fpm.d")
+        link(COMPAT_DIR / f"php-fpm{ver}", "/usr/sbin/php-fpm")
+        write_new("/etc/tmpfiles.d/aurora-php.conf", "d /run/php 0755 root root -\n")
+        Path("/run/php").mkdir(exist_ok=True)
+        run("systemctl", "enable", "--now", "php-fpm")
+    if AP.is_dir() and (AP / "mods-enabled").is_dir() and Path("/usr/lib64/apache2/mod_php8.so").exists():
+        suse_a2_mod(f"php{ver}", True)
+
+
 def setup():
-    for step in (setup_panel_state, setup_apache, setup_php, setup_waf, setup_phpmyadmin, setup_mariadb, setup_postgres, setup_bind, setup_strongswan, setup_openvpn, setup_roundcube, setup_mail, setup_vsftpd):
+    steps = (setup_panel_state, setup_apache, setup_php, setup_waf, setup_phpmyadmin, setup_mariadb, setup_postgres, setup_bind, setup_strongswan, setup_openvpn, setup_roundcube, setup_mail, setup_vsftpd)
+    if is_suse():
+        steps = (setup_panel_state, setup_suse_apache, setup_suse_php, setup_mariadb, setup_vsftpd)
+    for step in steps:
         try:
             step()
         except OSError as e:
@@ -849,7 +1049,11 @@ def install(source):
     """Put this file in place under every command name."""
     COMPAT_DIR.mkdir(parents=True, exist_ok=True)
     if Path(source).resolve() != SELF_PATH:
-        shutil.copyfile(source, SELF_PATH)
+        text = Path(source).read_text()
+        if sys.executable and os.path.realpath(sys.executable) != os.path.realpath("/usr/bin/python3"):
+            # Started with the panel's own Python because the system's is too old for this file (openSUSE Leap has 3.6).
+            text = "#!" + sys.executable + text[text.index("\n"):]
+        SELF_PATH.write_text(text)
     SELF_PATH.chmod(0o755)
     for c in COMMANDS:
         link(COMPAT_DIR / c, SELF_PATH.name)
@@ -888,7 +1092,8 @@ def main():
         mapped = [unit_name(a) if not a.startswith("-") else a for a in args]
         return subprocess.call([f"/usr/bin/{cmd}", *mapped], env=ENV)
     if cmd in ("usermod", "gpasswd"):
-        return subprocess.call([f"/usr/sbin/{cmd}", *[ACCOUNTS.get(a, a) for a in args]], env=ENV)
+        names = SUSE_ACCOUNTS if is_suse() else ACCOUNTS
+        return subprocess.call([f"/usr/sbin/{cmd}", *[names.get(a, a) for a in args]], env=ENV)
     if cmd == "pg_lsclusters":
         return pg_lsclusters()
     print(f"{cmd}: not available on this system", file=sys.stderr)

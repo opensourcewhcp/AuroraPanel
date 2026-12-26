@@ -51,9 +51,12 @@ window.AuroraCaddy = (ui) => {
     API.caddySiteLogs(s.server_name).then((r) => { box.textContent = r.lines.length ? r.lines.join("\n") : `${r.path} has nothing in it yet.`; }).catch((e) => { box.textContent = e.message; });
   }
 
-  function viewCaddy(root) {
+  // On the Domains page this is one section among the other web servers: no heading of its own, and the
+  // state Domains already fetched is used for the first paint.
+  function viewCaddy(root, opts = {}) {
+    let first = opts.first || null;
     const body = el("div", {}, el("div", { class: "loading", text: "Loading…" }));
-    root.append(el("div", { class: "em-head" }, [el("div", { class: "em-head-txt" }, [el("h2", { text: "Caddy Websites" }), el("p", { class: "muted", text: "Create and run websites on Caddy. Only the web server that's running can serve its sites." })])]), body);
+    root.append(...(opts.embedded ? [body] : [el("div", { class: "em-head" }, [el("div", { class: "em-head-txt" }, [el("h2", { text: "Caddy Websites" }), el("p", { class: "muted", text: "Create and run websites on Caddy. Only the web server that's running can serve its sites." })])]), body]));
     const act = (label, fn, cls = "btn-ghost") => btn(label, async () => {
       try { await fn(); } catch (e) { toast(e.message, "bad"); }
       load();
@@ -61,7 +64,7 @@ window.AuroraCaddy = (ui) => {
 
     async function load() {
       let d;
-      try { d = await API.caddyStatus(); } catch (e) {
+      try { d = first || await API.caddyStatus(); first = null; } catch (e) {
         body.replaceChildren(el("p", { class: "dm-note warn", text: `Couldn't read Caddy's state: ${e.message}` }));
         return;
       }

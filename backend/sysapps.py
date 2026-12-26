@@ -179,7 +179,7 @@ _EXT_PATH = distro.BASE_PATH + ":/usr/local/sbin:/usr/local/bin"
 def _owned(path: str) -> bool:
     """Does a package own this file? Asked of the system's own package manager, for the link and what it points to."""
     for p in dict.fromkeys((path, os.path.realpath(path))):
-        argv = ["rpm", "-qf", p] if distro.is_dnf() else ["dpkg-query", "-S", p]
+        argv = ["rpm", "-qf", p] if distro.is_rpm() else ["dpkg-query", "-S", p]
         try:
             r = subprocess.run(argv, capture_output=True, text=True, timeout=15, env={"PATH": distro.BASE_PATH, "LC_ALL": "C"})
         except (OSError, subprocess.TimeoutExpired):
@@ -390,6 +390,24 @@ def web_root() -> str | None:
     return root
 
 
+def web_servers() -> list[dict]:
+    """Every web server that is on this machine, from a package or put here by hand: what a page built for
+    one of them needs to know about the others."""
+    if not IS_LINUX:
+        return []
+    versions = _dpkg_status([CATALOG[k]["pkg"] for k in WEB_SERVERS])
+    units = {k: _service(k) for k in WEB_SERVERS}
+    active = _active([u for u in units.values() if u])
+    out = []
+    for k in WEB_SERVERS:
+        v = CATALOG[k]
+        installed = versions.get(v["pkg"]) is not None
+        outside = None if installed else _unpackaged(k)
+        if installed or outside:
+            out.append({"id": k, "name": v["name"], "installed": installed, "external": outside, "active": bool(units[k] and active.get(units[k]))})
+    return out
+
+
 def _http_port(app_id: str) -> int:
     from . import webports
     try:
@@ -467,12 +485,13 @@ def _install_beside(app_id: str, port) -> jobs.Job:
 
     def fn(log):
         made = False
-        if not distro.is_dnf() and not hold.exists():
+        if not distro.is_rpm() and not hold.exists():
             hold.write_text("#!/bin/sh\n# AuroraPanel: keeps a new web server from starting on a busy port during its install\nexit 101\n", encoding="utf-8")
             hold.chmod(0o755)
             made = True
         try:
             log(f"• Installing {v['name']}, it stays stopped until it has its own port")
+            log.apt(["update"], span=(0, 8))  # a fresh server has no package lists yet
             rc = log.apt(["-o", "DPkg::Lock::Timeout=600", "install", v["pkg"]], span=(0, 85))
         finally:
             if made:
@@ -516,7 +535,7 @@ def install(app_id: str, switch: bool = False, port: int | None = None) -> jobs.
         # A previous install stopped part-way: finish configuring it, then let apt fix up the rest.
         script = f"dpkg --force-confold --configure -a; {' '.join(_APT)} -f install && {' '.join(_APT)} install {v['pkg']}"
         return jobs.launch(f"repair {v['name']}", ["bash", "-c", script], env=_APT_ENV, meta={"app": app_id})
-    return jobs.launch(f"install {v['name']}", [*_APT, "install", v["pkg"]], env=_APT_ENV, meta={"app": app_id})
+    return jobs.apt_install(f"install {v['name']}", [v["pkg"]], meta={"app": app_id}, name=v["name"])
 
 
 def uninstall(app_id: str) -> jobs.Job:

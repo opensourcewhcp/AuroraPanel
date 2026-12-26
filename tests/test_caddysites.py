@@ -4,7 +4,7 @@ import subprocess
 
 import pytest
 
-from backend import apps, caddysites as C, jobs, nginxsites as N
+from backend import apps, caddysites as C, firewall, jobs, nginxsites as N
 
 
 def _posix_ok(monkeypatch):
@@ -60,6 +60,7 @@ def caddy(tmp_path, monkeypatch):
     monkeypatch.setattr(C, "_probe", lambda s: "200")
     monkeypatch.setattr(N, "php_socket", lambda: "/run/php.sock")
     monkeypatch.setattr(C.shutil, "chown", lambda *a, **k: None)
+    monkeypatch.setattr(firewall, "allow_ports", lambda *p: state["calls"].append("firewall " + " ".join(p)) or [])
     return {**state, "sites": sites, "main": main, "pool": pool, "www": tmp_path / "www"}
 
 
@@ -69,6 +70,7 @@ def _site(c, name="a.example", **kw):
 
 def test_caddy_create_checks_then_reloads_and_lets_it_use_php(caddy):
     r = C.create(_site(caddy))
+    assert any(c.startswith("firewall ") and "/tcp" in c for c in caddy["calls"])   # reachable through ufw and firewalld alike
     assert r["ok"] and r["answer"] == "200" and (caddy["sites"] / "aurora-site-a.example.caddyfile").exists()
     assert caddy["calls"].index(f"caddy validate --config {C.CADDYFILE} --adapter caddyfile") < caddy["calls"].index("systemctl reload caddy")
     assert "import" in caddy["main"].read_text() and caddy["pool"].read_text().strip() == "listen.acl_users = apache,nginx,caddy" and "systemctl restart php-fpm" in caddy["calls"]

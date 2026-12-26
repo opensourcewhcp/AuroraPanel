@@ -78,6 +78,7 @@ def test_install_start_and_uninstall_are_refused(linux, monkeypatch):
     launched = []
     monkeypatch.setattr(sysapps, "_unpackaged", lambda app_id: AA_NGINX if app_id == "nginx" else None)
     monkeypatch.setattr(sysapps.jobs, "launch", lambda *a, **k: launched.append(a))
+    monkeypatch.setattr(sysapps.jobs, "apt_install", lambda *a, **k: launched.append(a))
     monkeypatch.setattr(sysapps.subprocess, "run", lambda *a, **k: launched.append(a))
     for call in (lambda: sysapps.install("nginx"), lambda: sysapps.install("nginx", True), lambda: sysapps.uninstall("nginx"),
                  lambda: sysapps.control("nginx", "stop"), lambda: sysapps.control("nginx", "restart", True)):
@@ -93,6 +94,7 @@ def test_another_panels_web_server_is_never_stopped_to_make_room(linux, monkeypa
     monkeypatch.setattr(sysapps, "_running_web_server", lambda exclude: "nginx")
     monkeypatch.setattr(sysapps.subprocess, "run", lambda *a, **k: ran.append(a))
     monkeypatch.setattr(sysapps.jobs, "launch", lambda *a, **k: ran.append(a))
+    monkeypatch.setattr(sysapps.jobs, "apt_install", lambda *a, **k: ran.append(a))
     for switch in (False, True):
         with pytest.raises(sysapps.SysAppError, match="won't stop it") as e:
             sysapps.install("apache", switch)
@@ -179,7 +181,7 @@ def test_ordinary_installs_still_go_ahead(linux, monkeypatch):
     started = []
     monkeypatch.setattr(sysapps, "_unpackaged", lambda app_id: None)
     monkeypatch.setattr(sysapps, "_running_web_server", lambda exclude: None)
-    monkeypatch.setattr(sysapps.jobs, "launch", lambda title, argv, **k: started.append((title, argv[-1])) or "job")
+    monkeypatch.setattr(sysapps.jobs, "apt_install", lambda title, pkgs, **k: started.append((title, pkgs[-1])) or "job")
     assert sysapps.install("nginx") == "job" and databases.install_pkg("mariadb-server") == "job" and databases.install_pkg("phpmyadmin") == "job"
     assert started == [("install Nginx", "nginx"), ("install mariadb-server", "mariadb-server"), ("install phpmyadmin", "phpmyadmin")]
     with pytest.raises(databases.DatabaseError, match="Unsupported"):

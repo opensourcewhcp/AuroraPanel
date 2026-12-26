@@ -25,9 +25,14 @@ processors email uses the system's own Dovecot 2.3 (not tried on these systems y
 Rule Set from its GitHub release. PHP is the system's default: 8.0 on version 9, 8.3 on version 10. Tested in containers on
 AlmaLinux 9 and 10 and Rocky Linux 9, so SELinux and firewalld haven't been tried on these systems yet, and neither has RHEL itself.
 
-**Nginx and Caddy websites**: Domains > Nginx Websites and Caddy Websites create and run PHP, static and reverse proxy
-sites. Nginx sites can get Let's Encrypt certificates and WordPress; Caddy gets certificates on its own. The Domains page and
-the rest of the App Installer work with Apache. Nginx has its own WAF (ModSecurity 3 and the
+**openSUSE** (Leap 15.6 and Tumbleweed, a first step): the panel installs, and Apache, Nginx and Caddy install from the
+Domains page and from System Applications through zypper. Websites on all three were tested in containers. The Packages
+and Updates pages don't work with zypper yet, and email, the WAF, DNS, VPN, Docker and the App Installer haven't been tried
+there, so expect gaps. SUSE Linux Enterprise is detected the same way but hasn't been tried either.
+
+**Nginx and Caddy websites**: the Domains page lists the websites of every web server under its own label, and Nginx
+Websites and Caddy Websites create and run PHP, static and reverse proxy sites. Nginx sites can get Let's Encrypt
+certificates and WordPress; Caddy gets certificates on its own. The rest of the App Installer works with Apache. Nginx has its own WAF (ModSecurity 3 and the
 OWASP Core Rule Set), switched on from that page. Caddy, Lighttpd and Docker apps get the same WAF by listening on 127.0.0.1
 behind a reverse proxy site. They have no WAF built in here.
 A fresh server doesn't need anything else first: pages that need Apache, PHP,

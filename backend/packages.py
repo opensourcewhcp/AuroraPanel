@@ -32,6 +32,8 @@ def _dnf() -> bool:
 def _require_apt():
     if not IS_LINUX or not (shutil.which("apt-get") or distro.pkg_manager()):
         raise PackageError("No supported package manager (apt or dnf) on this host")
+    if distro.is_zypper():
+        raise PackageError("The Packages page doesn't work with zypper yet. Software the panel itself offers installs from System Applications.")
 
 
 def _validate(pkg: str) -> str:

@@ -375,7 +375,7 @@ def allow_proxy() -> dict:
 def _open_firewall(https: bool) -> None:
     from . import firewall
     hp, sp = _ports()
-    firewall.open_ports(f"{hp}/tcp", *([f"{sp}/tcp"] if https else []))
+    firewall.allow_ports(f"{hp}/tcp", *([f"{sp}/tcp"] if https else []))
 
 
 def create(settings: dict) -> dict:

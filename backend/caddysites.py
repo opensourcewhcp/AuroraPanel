@@ -205,7 +205,7 @@ def create(settings: dict) -> dict:
         _allow_php()
     _apply({_conf(s["server_name"]): text})
     from . import firewall
-    firewall.open_ports(*(f"{p}/tcp" for p in nginxsites._ports("caddy")))
+    firewall.allow_ports(*(f"{p}/tcp" for p in nginxsites._ports("caddy")))
     return {"ok": True, "site": s, "answer": _probe(s) if _active("caddy") else None}
 
 

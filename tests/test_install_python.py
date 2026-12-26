@@ -28,7 +28,7 @@ def test_nothing_between_moving_the_venv_and_restoring_it_can_stop_the_script():
     part = SCRIPT[SCRIPT.index("mv .venv .venv.old"):SCRIPT.index("# Older copies of the panel's Python")]
     assert "die " not in part
     assert 'install --quiet --upgrade pip || warn' in part
-    assert part.count('|| warn "Could not install the build tools"') == 2
+    assert part.count('|| warn "Could not install the build tools"') == 3   # apt, zypper, dnf
 
 
 def test_a_python_beside_the_systems_gets_its_own_headers():

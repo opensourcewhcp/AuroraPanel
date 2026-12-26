@@ -8,7 +8,7 @@ from __future__ import annotations
 import os
 import shutil
 
-from .fedora_compat import el_major, os_release
+from .fedora_compat import el_major, is_suse, os_release
 
 BASE_PATH = "/usr/sbin:/usr/bin:/sbin:/bin"
 # On Fedora the installer puts Debian-named commands here (backend/fedora_compat.py): apt-get, a2ensite,
@@ -18,9 +18,11 @@ PATH = f"{COMPAT_DIR}:{BASE_PATH}" if os.path.isdir(COMPAT_DIR) else BASE_PATH
 
 
 def pkg_manager() -> str | None:
-    """"apt", "dnf", or None when the system has neither."""
+    """"apt", "dnf", "zypper", or None when the system has none of them."""
     if shutil.which("apt-get", path=BASE_PATH):
         return "apt"
+    if is_suse() and shutil.which("zypper", path=BASE_PATH):
+        return "zypper"  # before dnf: openSUSE can have dnf installed too, and zypper is the one it is set up for
     if shutil.which("dnf", path=BASE_PATH):
         return "dnf"
     return None
@@ -28,6 +30,15 @@ def pkg_manager() -> str | None:
 
 def is_dnf() -> bool:
     return pkg_manager() == "dnf"
+
+
+def is_zypper() -> bool:
+    return pkg_manager() == "zypper"
+
+
+def is_rpm() -> bool:
+    """Fedora, the Red Hat family and openSUSE: rpm packages, with the compatibility commands in front."""
+    return pkg_manager() in ("dnf", "zypper")
 
 
 def has_dnf5() -> bool:

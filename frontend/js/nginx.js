@@ -103,10 +103,12 @@ window.AuroraNginx = (ui) => {
     }, "btn-danger")]);
   }
 
-  function viewNginx(root) {
+  // On the Domains page this is one section among the other web servers: no heading of its own, and the
+  // state Domains already fetched is used for the first paint.
+  function viewNginx(root, opts = {}) {
+    let first = opts.first || null;
     const body = el("div", {}, el("div", { class: "loading", text: "Loading…" }));
-    root.append(el("div", { class: "em-head" }, [el("div", { class: "em-head-txt" }, [el("h2", { text: "Nginx Websites" }), el("p", { class: "muted", text: "Create and run websites on Nginx. Sites on the Domains page are Apache's; only the web server that's running can serve its sites." })])]), body);
-
+    root.append(...(opts.embedded ? [body] : [el("div", { class: "em-head" }, [el("div", { class: "em-head-txt" }, [el("h2", { text: "Nginx Websites" }), el("p", { class: "muted", text: "Create and run websites on Nginx. Only the web server that's running can serve its sites." })])]), body]));
     const act = (label, fn, cls = "btn-ghost") => btn(label, async () => {
       try { await fn(); } catch (e) { toast(e.message, "bad"); }
       load();
@@ -145,7 +147,7 @@ window.AuroraNginx = (ui) => {
 
     async function load() {
       let d;
-      try { d = await API.nginxStatus(); } catch (e) {
+      try { d = first || await API.nginxStatus(); first = null; } catch (e) {
         body.replaceChildren(el("p", { class: "dm-note warn", text: `Couldn't read Nginx's state: ${e.message}` }));
         return;
       }
