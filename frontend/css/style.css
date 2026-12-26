@@ -1662,11 +1662,16 @@ pre.log { background: rgba(0,0,0,0.35); border: 1px solid var(--stroke); border-
   background: var(--good); color: #062014; font-size: 11px; font-weight: 800; line-height: 16px; cursor: pointer; box-shadow: 0 4px 10px -4px rgba(63,208,143,0.8); }
 .ax-count:hover { transform: scale(1.1); }
 
-/* ---- Domains: one section per web server, each under its own label ---- */
-.ws-sec + .ws-sec { margin-top: 30px; padding-top: 24px; border-top: 1px solid var(--stroke); }
-.ws-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; font-size: 13px; }
-.ws-tag { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 999px; font-weight: 700; font-size: 13.5px;
-  background: var(--accent-soft); color: var(--accent); }
+/* ---- Domains: every web server's websites on one page, each row with its server's mark ---- */
+.ws-sec + .ws-sec { margin-top: 26px; }
+.ws-mark { display: inline-grid; place-items: center; width: 19px; height: 19px; flex: none; border-radius: 6px; vertical-align: -4px;
+  font-size: 11px; font-weight: 800; line-height: 1; color: #fff; letter-spacing: 0; text-transform: none; cursor: default; }
+.ws-apache { background: linear-gradient(135deg, #e0563f, #b3302a); }
+.ws-nginx { background: linear-gradient(135deg, #2fb36a, #17804a); }
+.ws-caddy { background: linear-gradient(135deg, #3f8cf0, #2360c4); }
+.ws-lighttpd { background: linear-gradient(135deg, #8f7bea, #5e49c0); }
+.dm-note > span.ws-mark { flex: 0 0 19px; }
+.ws-site { display: inline-flex; align-items: center; gap: 8px; }
 .ws-more { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 26px; font-size: 13px; }
 .rq-item > .btn { flex: none; }
 /* ---- Requirements: "this page needs Apache + PHP" with a one-click install ---- */

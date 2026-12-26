@@ -6757,6 +6757,10 @@
     { id: "caddy", name: "Caddy", why: "Gets and renews HTTPS certificates by itself. PHP, static and reverse proxy sites." },
   ];
 
+  // The small mark that says which web server a website runs on. A letter on the server's colour, no logos.
+  const WS_NAMES = { apache: "Apache", nginx: "Nginx", caddy: "Caddy", lighttpd: "Lighttpd" };
+  const wsMark = (id) => el("span", { class: `ws-mark ws-${id}`, title: `Runs on ${WS_NAMES[id]}`, "aria-label": WS_NAMES[id], raw: true, text: WS_NAMES[id][0] });
+
   async function viewDomains(root) {
     if (domState.manage) return viewApacheDomains(root);
     const nav = state.navId;
@@ -6772,22 +6776,17 @@
     const others = (rq && rq.web_servers) || [];
     const have = { apache: !ap || ap.installed, nginx: !!(ng && (ng.installed || ng.external)), caddy: !!(cd && cd.installed) };
     const here = WEB_SERVERS.filter((s) => have[s.id]);
-    const running = { nginx: ng && ng.active, caddy: cd && cd.active };
-    const section = (name, state, body) => el("section", { class: "ws-sec" }, [
-      el("div", { class: "ws-head" }, [el("span", { class: "ws-tag" }, [icon("globe", 14), el("span", { raw: true, text: name })]),
-        state === null ? null : pill(state ? "running" : "stopped", state ? "good" : "bad"),
-        el("span", { class: "muted", text: `Websites on ${name}` })]),
-      body]);
+    // No headings: each row carries its server's mark, so the page stays one list of websites.
     here.forEach((s) => {
       const body = el("div");
-      root.append(section(s.name, s.id === "apache" || (s.id === "nginx" && !ng.installed) ? null : !!running[s.id], body));
+      root.append(el("section", { class: "ws-sec" }, body));
       if (s.id === "apache") viewApacheDomains(body);
       else if (s.id === "nginx") nginxViews().nginx(body, { embedded: true, first: ng });
       else caddyViews().caddy(body, { embedded: true, first: cd });
     });
     // Lighttpd serves one web folder: it has no websites of its own to list, so say where it is set up.
     const lt = others.find((w) => w.id === "lighttpd");
-    if (lt) root.append(section("Lighttpd", lt.external ? null : !!lt.active, el("div", { class: "dm-note" }, [icon("info", 15),
+    if (lt) root.append(el("section", { class: "ws-sec" }, el("div", { class: "dm-note" }, [wsMark("lighttpd"),
       el("span", { text: lt.external ? "Lighttpd was installed outside this panel, so the panel leaves its settings alone."
         : "Lighttpd serves a single web folder, set under System Applications. For a website per domain use Apache, Nginx or Caddy: any of them can run next to it." }),
       lt.external ? null : btn("Lighttpd settings", () => navigate("sysapps", { arg: "lighttpd" }), "btn-sm btn-ghost")])));
@@ -6887,7 +6886,7 @@
         return el("tr", { class: s.enabled ? "" : "dm-off" }, [
           el("td", {}, cb),
           el("td", {}, el("div", { class: "dm-name" }, [
-            el("a", { href: `${scheme}://${s.server_name}/`, target: "_blank", rel: "noopener", title: "Open site" }, [icon("link", 13), " ", s.server_name]),
+            el("a", { href: `${scheme}://${s.server_name}/`, target: "_blank", rel: "noopener", title: "Open site" }, [wsMark("apache"), " ", s.server_name]),
             s.aliases.length ? el("span", { class: "dm-alias", text: "+ " + s.aliases.join(", ") }) : null,
             // The two stock sites usually share one name, say which is the http and which the https one.
             s.system ? el("span", { class: "dm-alias", text: s.has_http ? `${s.conf} · http (port 80)` : `${s.conf} · https (port 443)` }) : null,
@@ -11725,13 +11724,13 @@
   // ---- Cloud Apps (frontend/js/cloud.js) ----
   let CADDYV = null;
   function caddyViews() {
-    if (!CADDYV && window.AuroraCaddy) CADDYV = window.AuroraCaddy({ el, icon, btn, pill, field, toast, API, openModal, closeModal, navigate });
+    if (!CADDYV && window.AuroraCaddy) CADDYV = window.AuroraCaddy({ el, icon, btn, pill, field, toast, API, openModal, closeModal, navigate, wsMark });
     return CADDYV || {};
   }
 
   let NGINXV = null;
   function nginxViews() {
-    if (!NGINXV && window.AuroraNginx) NGINXV = window.AuroraNginx({ el, icon, btn, pill, field, toast, API, openModal, closeModal, navigate });
+    if (!NGINXV && window.AuroraNginx) NGINXV = window.AuroraNginx({ el, icon, btn, pill, field, toast, API, openModal, closeModal, navigate, wsMark });
     return NGINXV || {};
   }
 

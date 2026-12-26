@@ -111,12 +111,83 @@ def test_the_panel_knows_zypper(monkeypatch):
     assert distro.pkg_manager() == "apt" and not distro.is_rpm()
 
 
-def test_pages_that_do_not_speak_zypper_yet_say_so(monkeypatch):
+ZYPPER_UPDATES = """Loading repository data...
+Reading installed packages...
+S | Repository                 | Name    | Current Version | Available Version | Arch
+--+----------------------------+---------+-----------------+-------------------+-------
+v | Update repository of Leap  | curl    | 8.6.0-150600.4  | 8.6.0-150600.9    | x86_64
+v | Main Update Repository     | openssl | 3.1.4-150600.5  | 3.1.4-150600.7    | noarch
+"""
+ZYPPER_SEARCH = """Loading repository data...
+S  | Name         | Summary                     | Type
+---+--------------+-----------------------------+--------
+i+ | nginx        | A HTTP server and IMAP proxy | package
+   | nginx-source | The nginx source             | package
+   | python-other | Something else               | package
+"""
+
+
+def test_packages_page_speaks_zypper(monkeypatch):
+    calls = []
+    answers = {"list-updates": ZYPPER_UPDATES, "search": ZYPPER_SEARCH}
+
+    def run(argv, **kw):
+        calls.append(argv)
+        return subprocess.CompletedProcess(argv, 0, answers.get(argv[2], "") if argv[0] == "zypper" else "curl\t8.6.0-1\t100000\tA tool\n", "")
+
     monkeypatch.setattr(packages, "IS_LINUX", True)
     monkeypatch.setattr(packages.distro, "pkg_manager", lambda: "zypper")
-    with pytest.raises(packages.PackageError, match="zypper"):
-        packages.upgradable()
-    monkeypatch.setattr(updates, "cached", lambda: {})
-    monkeypatch.setattr(updates, "reboot_info", lambda: {})
-    monkeypatch.setattr(updates, "auto_status", lambda: {})
-    assert updates.status()["supported"] is False
+    monkeypatch.setattr(packages.subprocess, "run", run)
+    monkeypatch.setattr(packages.jobs, "launch", lambda title, argv, **k: (title, argv, k["env"]["ZYPP_LOCK_TIMEOUT"]))
+    assert packages.upgradable() == [{"name": "curl", "new_version": "8.6.0-150600.9", "arch": "x86_64", "current": "8.6.0-150600.4"},
+                                     {"name": "openssl", "new_version": "3.1.4-150600.7", "arch": "noarch", "current": "3.1.4-150600.5"}]
+    assert [r["name"] for r in packages.search("nginx")] == ["nginx", "nginx-source"]
+    assert packages.installed()[0] == {"name": "curl", "version": "8.6.0-1", "size_kb": 97, "summary": "A tool"}
+    assert packages.job_update() == ("zypper refresh", ["zypper", "--non-interactive", "refresh"], "300")
+    assert packages.job_upgrade()[1] == ["zypper", "--non-interactive", "update", "--auto-agree-with-licenses"]
+    assert packages.job_install(["htop"])[1] == ["zypper", "--non-interactive", "install", "--auto-agree-with-licenses", "--", "htop"]
+    assert packages.job_remove(["htop"])[1] == ["zypper", "--non-interactive", "remove", "--", "htop"]
+    assert all(c[:2] == ["zypper", "--non-interactive"] or c[0] == "rpm" for c in calls)
+
+
+def test_updates_page_speaks_zypper(monkeypatch, tmp_path):
+    ran = []
+
+    def zypper(*args, timeout=600):
+        ran.append(args)
+        return subprocess.CompletedProcess(args, 102 if args[0] == "needs-rebooting" else 0, ZYPPER_UPDATES if args[0] == "list-updates" else "", "")
+
+    monkeypatch.setattr(updates.distro, "pkg_manager", lambda: "zypper")
+    monkeypatch.setattr(updates.shutil, "which", lambda *a, **k: "/usr/local/lib/aurora/compat/apt-get")
+    monkeypatch.setattr(updates, "_zypper", zypper)
+    monkeypatch.setattr(updates, "CACHE", tmp_path / "updates.json")
+    data = updates.refresh()
+    assert ran[:2] == [("refresh",), ("list-updates",)] and data["total"] == 2 and data["security"] == 0
+    assert data["packages"][0] == {"name": "curl", "origin": "Update repository of Leap", "to": "8.6.0-150600.9", "from": "8.6.0-150600.4", "arch": "x86_64", "security": False}
+    st = updates.status()
+    assert st["supported"] is True and st["reboot"]["required"] is True and st["auto"]["unsupported"] is True and st["auto"]["enabled"] is False
+    with pytest.raises(updates.UpdateError, match="openSUSE"):
+        updates.set_auto(True)
+
+
+def test_updating_everything_on_tumbleweed_is_a_distribution_upgrade(monkeypatch, tmp_path):
+    ran = []
+
+    class Log:
+        def __call__(self, line):
+            pass
+
+        def progress(self, *a):
+            pass
+
+    monkeypatch.setattr(updates.distro, "pkg_manager", lambda: "zypper")
+    monkeypatch.setattr(updates.shutil, "which", lambda *a, **k: "/x/apt-get")
+    monkeypatch.setattr(updates, "CACHE", tmp_path / "updates.json")
+    monkeypatch.setattr(updates.jobs, "find", lambda **k: [])
+    monkeypatch.setattr(updates.jobs, "launch_fn", lambda title, fn, meta=None: fn(Log()))
+    monkeypatch.setattr(updates, "_zypper", lambda *a, timeout=600: ran.append(a) or subprocess.CompletedProcess(a, 0, "", ""))
+    monkeypatch.setattr(updates.distro, "os_release", lambda: {"ID": "opensuse-tumbleweed"})
+    assert updates.install()["ok"] and ran[0] == ("dist-upgrade", "--auto-agree-with-licenses")
+    ran.clear()
+    monkeypatch.setattr(updates.distro, "os_release", lambda: {"ID": "opensuse-leap"})
+    assert updates.install(["curl"])["ok"] and ran[0] == ("update", "--auto-agree-with-licenses", "curl")

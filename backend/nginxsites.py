@@ -150,6 +150,42 @@ def clean(settings: dict) -> dict:
             "force_https": bool(s.get("force_https")) and https != "none", "max_body_mb": body, "custom": custom}
 
 
+NOT_FOUND_URL = "/aurora-404.html"
+NOT_FOUND_FILE = "/usr/local/share/aurorapanel/bare/404.html"   # written by catchall.write_not_found_page()
+
+
+def _not_found_page() -> None:
+    try:
+        from . import catchall
+        if catchall.IS_LINUX:
+            catchall.write_not_found_page()
+    except Exception as quiet_exc:   # the sites work without it: Nginx then answers with its own plain 404
+        from . import problems
+        problems.quiet(quiet_exc)
+
+
+def refresh_sites() -> int:
+    """Bring the sites the panel wrote up to what it writes today (after an update of the panel). Nginx checks the
+    result, and a refusal leaves every file as it was. Returns how many files changed."""
+    if not installed():
+        return 0
+    _not_found_page()
+    socket, changes = php_socket(), {}
+    for path in sorted(list(CONF_DIR.glob(f"{PREFIX}*.conf")) + list(CONF_DIR.glob(f"{PREFIX}*.conf.off"))):
+        s = _load(path)
+        if not s or path == DEFAULT_CONF:
+            continue
+        try:
+            text = render(clean(s), socket)
+        except NginxError:
+            continue   # a PHP site while PHP is away: leave it as it is
+        if text != path.read_text(encoding="utf-8", errors="replace"):
+            changes[path] = text
+    if changes:
+        _apply(changes)
+    return len(changes)
+
+
 def _site_body(s: dict, socket: str | None) -> list[str]:
     slug = _slug(s["server_name"])
     lines = [f"    access_log {LOG_DIR}/{slug}-access.log combined;", f"    error_log {LOG_DIR}/{slug}-error.log;", f"    client_max_body_size {s['max_body_mb']}m;",
@@ -166,6 +202,9 @@ def _site_body(s: dict, socket: str | None) -> list[str]:
                   f"        fastcgi_pass unix:{socket};", "    }"]
     else:
         lines += ["    index index.html index.htm;", "    location / { try_files $uri $uri/ =404; }"]
+    if s["mode"] != "proxy" and "error_page" not in s["custom"]:
+        # The panel's "Page Not Found" page, unless the site's own settings name one. An app behind a proxy answers for itself.
+        lines += [f"    error_page 404 {NOT_FOUND_URL};", f"    location = {NOT_FOUND_URL} {{ alias {NOT_FOUND_FILE}; internal; }}"]
     if s["custom"]:
         lines += ["    # Extra settings", *[f"    {x}" for x in s["custom"].splitlines()]]
     return lines
@@ -208,6 +247,7 @@ def _ensure_cert(s: dict) -> None:
 
 
 def _ensure_docroot(s: dict) -> None:
+    _not_found_page()
     root = Path(s["docroot"])
     if s["mode"] == "proxy":  # nothing to serve, but certificate checks need a folder to answer from
         root.mkdir(parents=True, exist_ok=True)

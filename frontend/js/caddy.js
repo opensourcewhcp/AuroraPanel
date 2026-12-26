@@ -1,7 +1,7 @@
 /* Caddy Websites: set up and run sites on Caddy. Loaded before app.js. */
 window.AuroraCaddy = (ui) => {
   "use strict";
-  const { el, icon, btn, pill, field, toast, API, openModal, closeModal, navigate } = ui;
+  const { el, icon, btn, pill, field, toast, API, openModal, closeModal, navigate, wsMark } = ui;
   const MODE = { php: "PHP", static: "Static files", proxy: "Reverse proxy (an app on a port)" };
   const HTTPS = { none: "Off", internal: "Caddy's own certificate (browsers warn)", auto: "Automatic, from a public certificate authority" };
 
@@ -80,7 +80,7 @@ window.AuroraCaddy = (ui) => {
       }
       if (!d.config.ok) body.append(el("pre", { class: "dm-note warn", style: "white-space:pre-wrap", text: `The Caddy configuration has an error:\n${d.config.output}` }));
       if (d.active) body.append(el("p", { class: "dm-note warn", text: "Nothing is checking requests to these sites for attacks: Caddy has no WAF here. For one, make Caddy listen on 127.0.0.1 and put an Nginx reverse proxy site with its WAF in front. Fail2ban and bans still apply." }));
-      body.append(el("div", { class: "toolbar" }, [pill(d.active ? "running" : "stopped", d.active ? "good" : "bad"), el("span", { class: "muted", text: `Version ${d.version}${d.php_socket ? ", PHP ready" : ", PHP-FPM not found"}` }),
+      body.append(el("div", { class: "toolbar" }, [wsMark("caddy"), el("b", { raw: true, text: "Caddy" }), pill(d.active ? "running" : "stopped", d.active ? "good" : "bad"), el("span", { class: "muted", text: `Version ${d.version}${d.php_socket ? ", PHP ready" : ", PHP-FPM not found"}` }),
         btn("New website", () => siteForm(null, load), "btn-primary"), act("Reload", async () => { await API.caddyControl("reload"); toast("Reloaded", "good"); })]));
       if (!d.sites.length) {
         body.append(el("p", { class: "empty", text: "No websites on Caddy yet." }));
@@ -88,7 +88,7 @@ window.AuroraCaddy = (ui) => {
       }
       body.append(el("div", { class: "table-wrap mx-table-wrap" }, el("table", { class: "mx-table" }, [
         el("thead", {}, el("tr", {}, ["Site", "Type", "Folder or target", "HTTPS", "State", "Answers", ""].map((c) => el("th", { text: c })))),
-        el("tbody", {}, d.sites.map((s) => el("tr", {}, [el("td", { text: s.server_name }), el("td", { text: s.mode }), el("td", { text: s.mode === "proxy" ? s.proxy : s.docroot }), el("td", { text: s.https }),
+        el("tbody", {}, d.sites.map((s) => el("tr", {}, [el("td", {}, el("span", { class: "ws-site" }, [wsMark("caddy"), el("span", { raw: true, text: s.server_name })])), el("td", { text: s.mode }), el("td", { text: s.mode === "proxy" ? s.proxy : s.docroot }), el("td", { text: s.https }),
           el("td", {}, pill(s.enabled ? "on" : "off", s.enabled ? "good" : "dim")), el("td", { text: s.answer === null || s.answer === undefined ? "" : s.answer }),
           el("td", {}, el("div", { class: "toolbar" }, [btn("Edit", () => siteForm(s, load), "btn-sm btn-ghost"), act(s.enabled ? "Turn off" : "Turn on", () => API.caddySiteEnable(s.server_name, !s.enabled), "btn-sm btn-ghost"),
             btn("Visitors", () => logsDialog(s), "btn-sm btn-ghost"), btn("Remove", () => deleteDialog(s, load), "btn-sm btn-danger")])),

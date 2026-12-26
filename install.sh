@@ -175,7 +175,7 @@ if [ $UNINSTALL = 1 ]; then
 
   if [ -d /etc/apache2 ]; then
     APACHE_CHANGED=0
-    for c in zz-aurora-tuning zz-aurora-privacy zz-aurora-webdisk zz-aurora-phppgadmin zz-aurora-folders; do
+    for c in zz-aurora-tuning zz-aurora-privacy zz-aurora-webdisk zz-aurora-phppgadmin zz-aurora-folders aurora-404; do
       if [ -e "/etc/apache2/conf-available/$c.conf" ] || [ -L "/etc/apache2/conf-enabled/$c.conf" ]; then
         rm -f "/etc/apache2/conf-enabled/$c.conf" "/etc/apache2/conf-available/$c.conf"
         APACHE_CHANGED=1

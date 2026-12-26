@@ -4790,6 +4790,9 @@ def _metrics_start():
     # PHP files are run or refused, never shown as text: connect Apache to PHP-FPM when that was left undone.
     # The bare IP address answers 404, not whichever website Apache happens to load first.
     problems.background("Default site for the bare address", catchall.ensure)
+    problems.background("Page Not Found page", catchall.ensure_not_found)
+    problems.background("Page Not Found page for Nginx websites", nginxsites.refresh_sites)
+    problems.background("Page Not Found page for Caddy websites", caddysites.refresh_sites)
     problems.background("PHP for Apache", phpserve.repair, "Check that Apache runs PHP: open a .php page of a site.")
     made = config.ensure_initial_credentials()
     if made:

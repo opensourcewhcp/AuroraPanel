@@ -104,3 +104,59 @@ def test_link_never_replaces_a_real_file(tmp_path):
     real.write_text("mine")
     fc.link(real, tmp_path / "other")
     assert real.read_text() == "mine" and not real.is_symlink()
+
+
+FEDORA_SSL_CONF = """Listen 443 https
+SSLSessionCache         shmcb:/run/httpd/sslcache(512000)
+
+<VirtualHost _default_:443>
+
+#DocumentRoot "/var/www/html"
+ErrorLog logs/ssl_error_log
+SSLEngine on
+SSLCertificateFile /etc/pki/tls/certs/localhost.crt
+SSLCertificateKeyFile /etc/pki/tls/private/localhost.key
+
+</VirtualHost>
+"""
+
+
+def test_the_built_in_https_site_is_taken_out_of_ssl_conf():
+    """Read before every website, it answered the bare address over https whatever the panel was told."""
+    rest, site = fc.split_ssl_site(FEDORA_SSL_CONF)
+    assert "<VirtualHost" not in rest and "Listen 443 https" in rest and "SSLSessionCache" in rest and "default-ssl.conf" in rest
+    assert "<VirtualHost *:443>" in site and "_default_" not in site and site.rstrip().endswith("</VirtualHost>")
+    assert "\n    DocumentRoot /var/www/html\n" in site and "SSLCertificateFile /etc/pki/tls/certs/localhost.crt" in site
+    assert fc.split_ssl_site("Listen 443 https\n") is None
+
+
+def test_adopting_the_https_site_asks_apache_first(monkeypatch, tmp_path):
+    import os
+    if os.name == "nt":
+        pytest.skip("needs symbolic links")
+    ap, conf = tmp_path / "apache2", tmp_path / "ssl.conf"
+    (ap / "sites-available").mkdir(parents=True)
+    (ap / "sites-enabled").mkdir()
+    conf.write_text(FEDORA_SSL_CONF)
+    answers, asked = {"httpd": 1}, []
+    monkeypatch.setattr(fc, "AP", ap)
+    monkeypatch.setattr(fc, "SSL_CONF", conf)
+    monkeypatch.setattr(fc, "selinux_on", lambda: False)
+    def run(*a, **k):
+        asked.append(a)
+        rc = answers.get(a[0], 1)
+        return subprocess.CompletedProcess(a, rc.pop(0) if isinstance(rc, list) else rc, "", "")
+
+    monkeypatch.setattr(fc, "run", run)
+    fc.adopt_ssl_site()                                                  # Apache's settings are already broken: hands off
+    assert conf.read_text() == FEDORA_SSL_CONF and not list((ap / "sites-available").iterdir()) and len(asked) == 1
+    answers["httpd"] = [0, 1]                                            # fine before, refused after: everything as it was
+    fc.adopt_ssl_site()
+    assert conf.read_text() == FEDORA_SSL_CONF and not list((ap / "sites-available").iterdir()) and not list((ap / "sites-enabled").iterdir())
+    answers["httpd"] = 0
+    fc.adopt_ssl_site()
+    assert "<VirtualHost" not in conf.read_text() and (tmp_path / "ssl.conf.aurora-orig").read_text() == FEDORA_SSL_CONF
+    assert (ap / "sites-enabled/000-default-ssl.conf").is_symlink() and "<VirtualHost *:443>" in (ap / "sites-available/default-ssl.conf").read_text()
+    before = conf.read_text()
+    fc.adopt_ssl_site()                                                  # the second time there is nothing to do
+    assert conf.read_text() == before

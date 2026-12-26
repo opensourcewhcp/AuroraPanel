@@ -70,6 +70,8 @@ def run() -> dict:
                 from . import catchall
                 if catchall.ensure():
                     done["catchall"] = "updated"
+                if catchall.ensure_not_found():   # Apache installed since the panel started: its sites get the 404 page
+                    done["not_found_page"] = "updated"
             except Exception as e:
                 done["catchall"] = f"error: {e}"
         if _every(s, "phpserve", 300):

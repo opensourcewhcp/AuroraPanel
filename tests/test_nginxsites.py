@@ -186,3 +186,14 @@ def test_routes(admin, box):
 def test_routes_need_a_login(client):
     assert client.get("/api/nginx").status_code == 401
     assert client.post("/api/nginx/sites", json={"server_name": "a.example"}).status_code == 401
+
+
+def test_websites_show_the_panels_page_not_found_page():
+    """A missing page on an Nginx website: the panel's 404 page, unless the site names its own or is a proxy."""
+    t = N.render(N.clean({"server_name": "a.example", "mode": "static"}))
+    assert "    error_page 404 /aurora-404.html;" in t
+    assert "    location = /aurora-404.html { alias /usr/local/share/aurorapanel/bare/404.html; internal; }" in t
+    assert "error_page 404 /aurora" in N.render(N.clean({"server_name": "a.example"}), "/run/php.sock")
+    assert "aurora-404" not in N.render(N.clean({"server_name": "a.example", "mode": "proxy", "proxy": "http://127.0.0.1:3000"}))
+    own = N.render(N.clean({"server_name": "a.example", "mode": "static", "custom": "error_page 404 /missing.html;"}))
+    assert "aurora-404" not in own and "error_page 404 /missing.html;" in own

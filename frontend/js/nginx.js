@@ -1,7 +1,7 @@
 /* Nginx Websites: set up and run sites on Nginx. Loaded before app.js. */
 window.AuroraNginx = (ui) => {
   "use strict";
-  const { el, icon, btn, pill, field, toast, API, openModal, closeModal, navigate } = ui;
+  const { el, icon, btn, pill, field, toast, API, openModal, closeModal, navigate, wsMark } = ui;
   const MODE = { php: "PHP (WordPress and most apps)", static: "Static files", proxy: "Reverse proxy (an app on a port)" };
 
   function siteForm(site, after) {
@@ -165,7 +165,7 @@ window.AuroraNginx = (ui) => {
       if (!d.config.ok) body.append(el("pre", { class: "dm-note warn", style: "white-space:pre-wrap", text: `The Nginx configuration has an error:\n${d.config.output}` }));
       body.append(wafCard(await API.nginxWaf().catch(() => null)));
       body.append(el("div", { class: "toolbar" }, [
-        pill(d.active ? "running" : "stopped", d.active ? "good" : "bad"), el("span", { class: "muted", text: `Version ${d.version}${d.php_socket ? ", PHP ready" : ", PHP-FPM not found"}` }),
+        wsMark("nginx"), el("b", { raw: true, text: "Nginx" }), pill(d.active ? "running" : "stopped", d.active ? "good" : "bad"), el("span", { class: "muted", text: `Version ${d.version}${d.php_socket ? ", PHP ready" : ", PHP-FPM not found"}` }),
         btn("New website", () => siteForm(null, load), "btn-primary"),
         act("Copy sites from Apache", async () => {
           const r = await API.nginxImport();
@@ -185,7 +185,7 @@ window.AuroraNginx = (ui) => {
       body.append(el("div", { class: "table-wrap mx-table-wrap" }, el("table", { class: "mx-table" }, [
         el("thead", {}, el("tr", {}, ["Site", "Type", "Folder or target", "HTTPS", "State", "Answers", ""].map((c) => el("th", { text: c })))),
         el("tbody", {}, d.sites.map((s) => el("tr", {}, [
-          el("td", {}, [el("a", { href: `http://${s.server_name}/`, target: "_blank", rel: "noopener", text: s.server_name }), s.aliases.length ? el("div", { class: "muted", text: s.aliases.join(", ") }) : ""]),
+          el("td", {}, [el("a", { class: "ws-site", href: `http://${s.server_name}/`, target: "_blank", rel: "noopener" }, [wsMark("nginx"), el("span", { raw: true, text: s.server_name })]), s.aliases.length ? el("div", { class: "muted", text: s.aliases.join(", ") }) : ""]),
           el("td", { text: s.mode }), el("td", { text: s.mode === "proxy" ? s.proxy : s.docroot }), el("td", { text: s.https === "none" ? "off" : `${s.https === "letsencrypt" ? "Let's Encrypt" : "self-signed"}${s.force_https ? ", forced" : ""}` }),
           el("td", {}, pill(s.enabled ? "on" : "off", s.enabled ? "good" : "dim")), el("td", { text: s.answer === null || s.answer === undefined ? "" : s.answer }),
           el("td", {}, el("div", { class: "toolbar" }, [btn("Edit", () => siteForm(s, load), "btn-sm btn-ghost"), act(s.enabled ? "Turn off" : "Turn on", () => API.nginxSiteEnable(s.server_name, !s.enabled), "btn-sm btn-ghost"),

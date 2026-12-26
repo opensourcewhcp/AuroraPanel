@@ -125,7 +125,8 @@ def suse_rpms(pkg):
 
 def suse_candidates(rpms):
     """rpm name -> newest version the repositories offer."""
-    out = run("zypper", "--non-interactive", "search", "--match-exact", "-s", "-t", "package", *rpms, env=ZYPP_ENV).stdout
+    # From the lists on disk: asked on every page that offers an install, it must not start a download of its own.
+    out = run("zypper", "--non-interactive", "--no-refresh", "search", "--match-exact", "-s", "-t", "package", *rpms, env=ZYPP_ENV).stdout
     found = {}
     for line in out.splitlines():
         cells = [c.strip() for c in line.split("|")]
@@ -755,6 +756,60 @@ DEFAULT_SITE = """<VirtualHost *:80>
 """
 
 
+SSL_CONF = Path("/etc/httpd/conf.d/ssl.conf")
+SSL_SITE_NOTE = "# The built-in https site now lives in /etc/apache2/sites-available/default-ssl.conf (moved by AuroraPanel).\n"
+SSL_SITE_HEAD = ("# This system's built-in https site. AuroraPanel moved it here from /etc/httpd/conf.d/ssl.conf, where it was read\n"
+                 "# before every website and so answered the server's bare address whatever the panel was told. Here it can be\n"
+                 "# switched on and off like on Debian. The file as it was is kept as /etc/httpd/conf.d/ssl.conf.aurora-orig.\n")
+
+
+def split_ssl_site(text):
+    """(ssl.conf without its site, the site as a file of its own), or None when there is no such site in it."""
+    m = re.search(r"(?ms)^<VirtualHost _default_:443>[^\n]*\n.*?^</VirtualHost>[^\n]*\n?", text)
+    if not m:
+        return None
+    block = m.group(0).replace("<VirtualHost _default_:443>", "<VirtualHost *:443>", 1)
+    if re.search(r"(?m)^\s*DocumentRoot\s", block) is None:
+        # Commented out in the package's file, which means "the main server's folder": say it, so the site stands by itself.
+        block = block.replace("\n", "\n    DocumentRoot /var/www/html\n", 1)
+    return text[:m.start()] + SSL_SITE_NOTE + text[m.end():], SSL_SITE_HEAD + block
+
+
+def adopt_ssl_site():
+    """Make the https site inside conf.d/ssl.conf the panel's default-ssl.conf, switched on: visitors see no change,
+    and "Show nothing by IP" and the on/off switch then really apply to https. Apache checks the result first."""
+    site = AP / "sites-available/default-ssl.conf"
+    if site.exists() or not SSL_CONF.exists():
+        return
+    text = SSL_CONF.read_text(errors="replace")
+    parts = split_ssl_site(text)
+    if not parts:
+        return
+    # The site names a certificate the system only makes when Apache first starts. Make it now, or Apache can't be asked.
+    gencerts = Path("/usr/libexec/httpd-ssl-gencerts")
+    if gencerts.exists() and not Path("/etc/pki/tls/certs/localhost.crt").exists():
+        run(str(gencerts))
+    if run("httpd", "-t").returncode != 0:
+        return   # something else is wrong with Apache's settings: leave them alone, the next setup tries again
+    keep = SSL_CONF.with_name("ssl.conf.aurora-orig")
+    if not keep.exists():
+        shutil.copy2(SSL_CONF, keep)
+    on = AP / "sites-enabled/000-default-ssl.conf"
+    SSL_CONF.write_text(parts[0])
+    site.write_text(parts[1])
+    link(on, "../sites-available/default-ssl.conf")
+    if run("httpd", "-t").returncode != 0:
+        SSL_CONF.write_text(text)
+        if on.is_symlink():
+            on.unlink()
+        site.unlink()
+        return
+    if selinux_on():
+        run("restorecon", "-R", "/etc/apache2", str(SSL_CONF))
+    if run("systemctl", "is-active", "--quiet", "httpd").returncode == 0:
+        run("systemctl", "reload", "httpd")
+
+
 def setup_apache():
     if not Path("/etc/httpd/conf/httpd.conf").exists():
         return
@@ -775,6 +830,7 @@ def setup_apache():
         booleans("httpd_can_network_connect", "httpd_can_network_connect_db", "httpd_can_sendmail")))
     if selinux_on():
         run("restorecon", "-R", "/etc/apache2")
+    adopt_ssl_site()
 
 
 def setup_php():

@@ -272,13 +272,16 @@ def test_domains_is_one_page_for_every_web_server():
     assert "vhosts:" not in needs
     hub = app_js[app_js.index("async function viewDomains(root)"):app_js.index("function viewApacheDomains(root)")]
     for s in ("API.nginxStatus()", "API.caddyStatus()", 'API.requires(["apache"])', "nginxViews().nginx(body, { embedded: true, first: ng })",
-              "caddyViews().caddy(body, { embedded: true, first: cd })", "viewApacheDomains(body)", "ws-tag", "webServerPick(ap, again, !!lt)",
+              "caddyViews().caddy(body, { embedded: true, first: cd })", "viewApacheDomains(body)", "webServerPick(ap, again, !!lt)",
               "Pick a web server for your domains", "API.sysappInstall(s.id, swap)", 'API.sysappControl(s.id, "start", swap)',
-              'section("Lighttpd"', "installed outside this panel"):
+              'wsMark("lighttpd")', "installed outside this panel"):
         assert s in hub, s
+    # No "Apache, Websites on Apache" heading: each row says which server it runs on with a small mark.
+    assert "ws-head" not in app_js and "Websites on ${" not in app_js and 'wsMark("apache"), " ", s.server_name' in app_js
     for f, api in (("nginx.js", "nginxStatus"), ("caddy.js", "caddyStatus")):
         js = (FRONT / "js" / f).read_text(encoding="utf-8")
         assert "opts.embedded ? [body]" in js and f"d = first || await API.{api}(); first = null;" in js
+        assert f'wsMark("{f[:-3]}")' in js
 
 
 def test_apache_tools_do_not_push_apache_onto_an_nginx_server():

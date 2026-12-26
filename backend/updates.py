@@ -72,6 +72,23 @@ def _dnf_upgradable() -> list[dict]:
     return sorted(pkgs, key=lambda p: (not p["security"], p["name"]))
 
 
+ZYPP_ENV = {"ZYPP_LOCK_TIMEOUT": "300"}
+
+
+def _zypper(*args: str, timeout: int = 600) -> subprocess.CompletedProcess:
+    try:
+        return subprocess.run([*packages.ZYPPER, *args], capture_output=True, text=True, timeout=timeout, env={**os.environ, **ENV, **ZYPP_ENV})
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return subprocess.CompletedProcess(args, 1, "", str(e))
+
+
+def _zypper_upgradable() -> list[dict]:
+    """openSUSE. Which of the updates are security fixes isn't told apart here yet: zypper lists those as patches, not packages."""
+    rows = packages.zypper_updates(_zypper("list-updates", timeout=300).stdout)
+    return sorted(({"name": u["name"], "origin": u["origin"], "to": u["new_version"], "from": u["current"], "arch": u["arch"], "security": False} for u in rows),
+                  key=lambda p: p["name"])
+
+
 def _parse_upgradable() -> list[dict]:
     """`apt list --upgradable` → [{name, from, to, origin, security}]."""
     out = _run(["apt", "list", "--upgradable"], 120).stdout
@@ -87,10 +104,15 @@ def _parse_upgradable() -> list[dict]:
 
 def refresh(update_lists: bool = True) -> dict:
     dnf = distro.is_dnf()
+    zyp = distro.is_zypper()
     if not shutil.which("apt-get", path=PATH) and not dnf:
         return {"supported": False}
     err = ""
-    if update_lists and dnf:
+    if update_lists and zyp:
+        r = _zypper("refresh", timeout=900)
+        if r.returncode != 0:
+            err = (r.stderr or r.stdout).strip()[-400:]
+    elif update_lists and dnf:
         r = _run(["dnf", "-q", "makecache", "--refresh"], 900)
         if r.returncode != 0:
             err = (r.stderr or r.stdout).strip()[-400:]
@@ -100,7 +122,7 @@ def refresh(update_lists: bool = True) -> dict:
             err = (r.stderr or r.stdout).strip()[-400:]
             if "Could not get lock" in err:
                 err = ""  # another apt run (e.g. the nightly one) is refreshing the same lists right now
-    pkgs = _dnf_upgradable() if dnf else _parse_upgradable()
+    pkgs = _zypper_upgradable() if zyp else _dnf_upgradable() if dnf else _parse_upgradable()
     data = {"checked": int(time.time()), "packages": pkgs, "total": len(pkgs), "security": sum(p["security"] for p in pkgs),
             "error": err}
     CACHE.parent.mkdir(parents=True, exist_ok=True)
@@ -120,6 +142,8 @@ def reboot_info() -> dict:
     if distro.is_dnf():
         # Exit code 1 means a restart is needed. Cache only: this runs on every page load.
         need = _run(["dnf", "-q", "-C", "needs-restarting", "-r"], 60).returncode == 1
+    elif distro.is_zypper():
+        need = _zypper("needs-rebooting", timeout=60).returncode == 102   # zypper's code for "a restart is needed"
     pkgs = []
     if need:
         try:
@@ -153,6 +177,8 @@ def _dnf_auto_status() -> dict:
 def auto_status() -> dict:
     if distro.is_dnf():
         return _dnf_auto_status()
+    if distro.is_zypper():
+        return {"installed": False, "enabled": False, "mode": "security", "reboot": False, "reboot_time": "04:00", "last": "", "unsupported": True}
     installed = shutil.which("unattended-upgrade", path=PATH) is not None
     on = False
     try:
@@ -179,7 +205,7 @@ def auto_status() -> dict:
 
 def status() -> dict:
     c = cached()
-    return {"supported": distro.pkg_manager() in ("apt", "dnf"), **c, "reboot": reboot_info(), "auto": auto_status(),
+    return {"supported": distro.pkg_manager() is not None, **c, "reboot": reboot_info(), "auto": auto_status(),
             "running": next((j.id for j in jobs.find(updates="install") if j.status == "running"), None)}
 
 
@@ -223,6 +249,8 @@ def set_auto(enabled: bool, mode: str = "security", reboot: bool = False, reboot
         raise UpdateError("Choose security or all")
     if not re.match(r"^([01]\d|2[0-3]):[0-5]\d$", reboot_time):
         raise UpdateError("Time must look like 04:00")
+    if distro.is_zypper():
+        raise UpdateError("Automatic updates aren't set up by the panel on openSUSE yet. Install updates from this page, or use the system's own tools.")
     if distro.is_dnf():
         return _dnf_set_auto(enabled, mode, reboot, reboot_time)
 
@@ -321,6 +349,22 @@ def install(names: list[str] | None = None) -> jobs.Job:
         log("✓ Updates installed" + (", restart to finish (new kernel or system libraries)" if info["required"] else ""))
         return {"ok": True, "left": data["total"], "reboot": info["required"]}
 
+    def zypper_fn(log):
+        log.progress(5, "Downloading and installing updates")
+        log(f"• Upgrading {len(pkgs)} package(s)" if pkgs else "• Upgrading every package that has a new version")
+        # Tumbleweed moves as a whole: its own way to update is a distribution upgrade.
+        rolling = "tumbleweed" in distro.os_release().get("ID", "")
+        args = ["update", "--auto-agree-with-licenses", *pkgs] if pkgs or not rolling else ["dist-upgrade", "--auto-agree-with-licenses"]
+        r = _zypper(*args, timeout=7200)
+        log((r.stdout or "").strip()[-4000:])
+        if r.returncode not in (0, 102, 103, 106):   # done; done and a restart, or a restart of zypper, is advised; a repository was skipped
+            raise UpdateError(f"zypper failed (exit {r.returncode}): {(r.stderr or r.stdout or '').strip()[-300:]}")
+        data = refresh(update_lists=False)
+        info = reboot_info()
+        log.progress(100, "Up to date" if not data["total"] else f"{data['total']} left")
+        log("✓ Updates installed" + (", restart to finish (new kernel or system libraries)" if info["required"] else ""))
+        return {"ok": True, "left": data["total"], "reboot": info["required"]}
+
     def fn(log):
         log.progress(1, "Checking what's new")
         if unfinished():      # an earlier run stopped halfway: nothing installs until that is finished
@@ -350,7 +394,7 @@ def install(names: list[str] | None = None) -> jobs.Job:
         log("✓ Updates installed" + (" — restart to finish (new kernel or system libraries)" if r["required"] else ""))
         return {"ok": True, "left": data["total"], "reboot": r["required"]}
 
-    return jobs.launch_fn("install updates", dnf_fn if distro.is_dnf() else fn, meta={"updates": "install"})
+    return jobs.launch_fn("install updates", zypper_fn if distro.is_zypper() else dnf_fn if distro.is_dnf() else fn, meta={"updates": "install"})
 
 
 def reboot(delay_min: int = 1) -> dict:

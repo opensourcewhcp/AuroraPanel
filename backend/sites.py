@@ -60,7 +60,8 @@ class SiteError(RuntimeError):
 
 
 def _require():
-    if not (IS_LINUX and shutil.which("apache2ctl")):
+    # The folder too: on Fedora and openSUSE the apache2ctl command is the panel's own and is there without Apache.
+    if not (IS_LINUX and shutil.which("apache2ctl") and AVAIL.is_dir()):
         raise SiteError("Apache is not available on this host")
 
 
@@ -717,10 +718,12 @@ def _set_system_enabled(conf: Path, enabled: bool) -> dict:
     was_enabled = _enabled(conf.name)
     if enabled == was_enabled:
         return {"ok": True}
-    if (ENABLED / conf.name).exists() and not (ENABLED / conf.name).is_symlink():
-        raise SiteError(f"sites-enabled/{conf.name} is a hand-edited copy, not a link to sites-available/{conf.name}, so Apache's "
-                        "a2dissite can't turn it off. Use “Fix the layout” on this site's page first: the panel keeps the file "
-                        "exactly as Apache serves it, backs up both copies and turns it into the normal link.")
+    if _live_path(conf.name) is not None:
+        # sites-enabled holds a copy that was edited in place (under either name: the built-in https site's may be
+        # 000-default-ssl.conf), and a copy can't be switched off. Make it the normal link first: its text stays as
+        # Apache serves it and both files are backed up, so switching the site on again brings it back as it was.
+        adopt_system_conf(conf.name)
+        link = _link_path(conf.name)
     first = conf.name == "default-ssl.conf"
     if enabled:
         if "SSLEngine" in conf.read_text(errors="replace") and not (APACHE / "mods-enabled" / "ssl.load").exists():

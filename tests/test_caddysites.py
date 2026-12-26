@@ -243,3 +243,21 @@ def test_webroot_mode_stays_inside_var_www():
 
 def test_jobs_module_is_importable():
     assert jobs.launch_fn
+
+
+def test_caddy_websites_show_the_panels_page_not_found_page():
+    t = C.render(C.clean({"server_name": "a.example", "mode": "static"}), None)
+    assert "handle_errors {" in t and "{http.error.status_code} == 404" in t
+    assert "root * /usr/local/share/aurorapanel/bare" in t and "rewrite * /404.html" in t
+    assert "handle_errors" not in C.render(C.clean({"server_name": "a.example", "mode": "proxy", "proxy": "http://127.0.0.1:3000"}), None)
+    own = C.render(C.clean({"server_name": "a.example", "mode": "static", "custom": "handle_errors {\n\trespond 404\n}"}), None)
+    assert "aurorapanel/bare" not in own and "http.error.status_code" not in own      # the site handles errors itself
+
+
+def test_sites_written_by_an_older_panel_are_brought_up_to_date(caddy):
+    C.create(_site(caddy, mode="static"))
+    conf = caddy["sites"] / "aurora-site-a.example.caddyfile"
+    old = conf.read_text().split("\thandle_errors {")[0] + "}\n"       # as a panel before this page wrote it
+    conf.write_text(old)
+    assert C.refresh_sites() == 1 and "handle_errors {" in conf.read_text()
+    assert C.refresh_sites() == 0

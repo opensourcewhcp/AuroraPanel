@@ -70,10 +70,36 @@ def render(s: dict, socket: str | None) -> str:
                 raise CaddyError("PHP isn't running here (no PHP-FPM socket). Install PHP-FPM, or choose a static site.")
             out.append(f"\tphp_fastcgi unix/{socket}")
         out.append("\tfile_server")
+        if "handle_errors" not in s["custom"]:
+            # The panel's "Page Not Found" page, unless the site's own settings handle errors themselves.
+            out.append("\thandle_errors {\n\t\t@missing expression {http.error.status_code} == 404\n\t\thandle @missing {\n"
+                       f"\t\t\troot * {Path(nginxsites.NOT_FOUND_FILE).parent.as_posix()}\n\t\t\trewrite * /{Path(nginxsites.NOT_FOUND_FILE).name}\n\t\t\tfile_server\n\t\t}}\n\t}}")
     if s["custom"]:
         out += ["\t# Extra settings", *[f"\t{x}" for x in s["custom"].splitlines()]]
     out.append("}")
     return "\n".join(out) + "\n"
+
+
+def refresh_sites() -> int:
+    """Bring the sites the panel wrote up to what it writes today. Caddy checks the result, and a refusal leaves
+    every file as it was. Returns how many files changed."""
+    if not installed():
+        return 0
+    nginxsites._not_found_page()
+    socket, changes = nginxsites.php_socket(), {}
+    for path in sorted(list(SITES_DIR.glob(f"{PREFIX}*.caddyfile")) + list(SITES_DIR.glob(f"{PREFIX}*.caddyfile.off"))):
+        s = nginxsites._load(path)
+        if not s:
+            continue
+        try:
+            text = render(clean(s), socket)
+        except (CaddyError, nginxsites.NginxError):
+            continue
+        if text != path.read_text(encoding="utf-8", errors="replace"):
+            changes[path] = text
+    if changes:
+        _apply(changes)
+    return len(changes)
 
 
 def validate() -> dict:

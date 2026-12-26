@@ -129,6 +129,55 @@ def test_close_switches_the_built_in_sites_off(apache, monkeypatch):
     assert off == [("000-default.conf", False), ("default-ssl.conf", False)]
 
 
+def test_close_is_all_or_nothing(apache, monkeypatch):
+    from backend import sites
+    apache["builtin"] = {"000-default.conf", "default-ssl.conf"}
+    steps = []
+
+    def switch(conf, on):
+        steps.append((conf.name, on))
+        if conf.name == "default-ssl.conf":
+            raise sites.SiteError("Apache rejected the config, nothing was changed")
+        (apache["builtin"].add if on else apache["builtin"].discard)(conf.name)
+
+    monkeypatch.setattr(sites, "_enabled", lambda conf: conf in apache["builtin"])
+    monkeypatch.setattr(sites, "_set_system_enabled", switch)
+    with pytest.raises(sites.SiteError, match="rejected"):
+        catchall.close()
+    assert steps == [("000-default.conf", False), ("default-ssl.conf", False), ("000-default.conf", True)]
+    assert apache["builtin"] == {"000-default.conf", "default-ssl.conf"}      # http is back on: not half closed
+
+
+def test_a_built_in_site_edited_in_place_can_be_switched_off(monkeypatch, tmp_path):
+    """sites-enabled/000-default-ssl.conf as a real file, not a link: "Show nothing by IP", certificate "None" and
+    the on/off switch all stopped with a bare "Could not disable default-ssl.conf"."""
+    import os
+    if os.name == "nt":
+        pytest.skip("needs symbolic links")
+    from backend import sites
+    enabled, avail, bak = tmp_path / "sites-enabled", tmp_path / "sites-available", tmp_path / "bak"
+    enabled.mkdir()
+    avail.mkdir()
+    (avail / "default-ssl.conf").write_text("<VirtualHost *:443>\n    # as shipped\n</VirtualHost>\n")
+    live = "<VirtualHost *:443>\n    # edited by hand\n</VirtualHost>\n"
+    (enabled / "000-default-ssl.conf").write_text(live)
+    ran = []
+    monkeypatch.setattr(sites, "ENABLED", enabled)
+    monkeypatch.setattr(sites, "AVAIL", avail)
+    monkeypatch.setattr(sites, "SITE_BAK", bak)
+    monkeypatch.setattr(sites, "_require", lambda: None)
+    monkeypatch.setattr(sites, "_run", lambda argv, *a, **k: ran.append(argv) or sites.subprocess.CompletedProcess(argv, 0, "", ""))
+    sites._set_system_enabled(avail / "default-ssl.conf", False)
+    assert not sites._enabled("default-ssl.conf") and list(enabled.iterdir()) == []
+    assert (avail / "default-ssl.conf").read_text() == live                       # what Apache served is what is kept
+    assert sorted(p.name.split(".")[2] for p in bak.iterdir()) == ["available", "enabled"]   # both originals backed up
+    assert ["apache2ctl", "configtest"] in ran
+    # and it comes back as it was
+    sites._set_system_enabled(avail / "default-ssl.conf", True)
+    assert (enabled / "000-default-ssl.conf").is_symlink() and (enabled / "000-default-ssl.conf").read_text() == live
+
+
+
 def test_ensure_quietly_never_raises(monkeypatch):
     def boom():
         raise OSError("disk")
@@ -217,3 +266,36 @@ def test_no_page_or_only_a_placeholder_means_no_folder(apache):
     apache["builtin"] = set()
     assert catchall.shown_folder() is None                       # the owner shows nothing by IP
     assert catchall.brand_stock_page() is False
+
+
+def test_the_page_not_found_page_is_self_contained_and_carries_the_logo():
+    p = catchall.NOT_FOUND_PAGE
+    assert p.startswith("<!doctype html>") and "<!-- aurora-404 1 -->" in p[:200] and catchall.MARK not in p
+    assert "<title>404 - Page Not Found</title>" in p and '<div class="code">404</div>' in p and "<h1>Page Not Found</h1>" in p
+    for line in ("We checked the server,", "We checked the fridge.", "We found your page.", "s in the fridge."):
+        assert line in p
+    assert 'src="data:image/png;base64,' in p and 'alt="AuroraPanel"' in p          # the logo travels inside the page
+    assert "Nothing here yet" not in p and "Server online" not in p
+    assert "<script" not in p and "\u2014" not in p and p.count("http") == 1 and 'name="robots" content="noindex' in p
+    # and the placeholder has the logo too, in place of the drawn ribbons
+    assert 'src="data:image/png;base64,' in catchall.PAGE and "<svg" not in catchall.PAGE
+
+
+def test_every_website_gets_the_page_not_found_page(apache, monkeypatch, tmp_path):
+    monkeypatch.setattr(catchall, "NOT_FOUND_FILE", tmp_path / "share" / "bare" / "404.html")
+    conf = apache["root"] / "conf-enabled" / "aurora-404.conf"
+    assert catchall.ensure_not_found() is True
+    assert (tmp_path / "share" / "bare" / "404.html").read_text(encoding="utf-8") == catchall.NOT_FOUND_PAGE
+    text = conf.read_text()
+    assert "ErrorDocument 404 /aurora-404.html" in text and "Alias /aurora-404.html " in text and "Require all granted" in text
+    assert ["apache2ctl", "configtest"] in apache["calls"]
+    apache["calls"].clear()
+    assert catchall.ensure_not_found() is False and apache["calls"] == []          # nothing to do the second time
+
+
+def test_apache_refusing_the_page_not_found_setting_leaves_nothing_behind(apache, monkeypatch, tmp_path):
+    monkeypatch.setattr(catchall, "NOT_FOUND_FILE", tmp_path / "share" / "bare" / "404.html")
+    apache["configtest"] = 1
+    assert catchall.ensure_not_found() is False
+    assert not (apache["root"] / "conf-enabled" / "aurora-404.conf").exists()
+    assert not (apache["root"] / "conf-available" / "aurora-404.conf").exists()

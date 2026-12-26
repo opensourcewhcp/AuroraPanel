@@ -2685,6 +2685,9 @@
 "frontend/js/app.js",
 "frontend/js/ops.js"
 ],
+"Automatic updates aren't set up by the panel on openSUSE yet. Install updates from this page, or use the system's own tools.": [
+"backend/updates.py"
+],
 "Automatic, from a public certificate authority": [
 "frontend/js/caddy.js"
 ],
@@ -3229,7 +3232,8 @@
 ],
 "Caddy": [
 "backend/sysapps.py",
-"frontend/js/app.js"
+"frontend/js/app.js",
+"frontend/js/caddy.js"
 ],
 "Caddy Websites": [
 "frontend/js/app.js",
@@ -10650,7 +10654,8 @@
 "Nginx": [
 "backend/sysapps.py",
 "frontend/js/app.js",
-"frontend/js/caddy.js"
+"frontend/js/caddy.js",
+"frontend/js/nginx.js"
 ],
 "Nginx Websites": [
 "frontend/js/app.js",
@@ -11284,7 +11289,7 @@
 "No such website or folder site": [
 "backend/shadow.py"
 ],
-"No supported package manager (apt or dnf) on this host": [
+"No supported package manager (apt, dnf or zypper) on this host": [
 "backend/packages.py"
 ],
 "No systemd services (this host isn't running systemd).": [
@@ -15062,6 +15067,9 @@
 "Runs in Docker": [
 "frontend/js/app.js"
 ],
+"Runs on {0}": [
+"frontend/js/app.js"
+],
 "Runs one command inside the container through docker exec and shows what it printed. For an interactive session use Shell (the terminal icon).": [
 "frontend/js/ops.js"
 ],
@@ -17193,9 +17201,6 @@
 ],
 "The Nginx configuration has an error:\n{0}": [
 "frontend/js/nginx.js"
-],
-"The Packages page doesn't work with zypper yet. Software the panel itself offers installs from System Applications.": [
-"backend/packages.py"
 ],
 "The Pi's name on your network. With mDNS you can reach it as name.local from most computers and phones.": [
 "frontend/js/app.js"
@@ -19800,9 +19805,6 @@
 "Websites (Apache)": [
 "frontend/js/app.js"
 ],
-"Websites on {0}": [
-"frontend/js/app.js"
-],
 "Websites they manage": [
 "frontend/js/ops.js"
 ],
@@ -20625,6 +20627,9 @@
 "anywhere": [
 "frontend/js/app.js"
 ],
+"apache": [
+"frontend/js/app.js"
+],
 "app.example.com": [
 "frontend/js/app.js",
 "frontend/js/ops.js"
@@ -20815,6 +20820,9 @@
 ],
 "cPanel account “{0}” · main domain {1}": [
 "frontend/js/ops.js"
+],
+"caddy": [
+"frontend/js/caddy.js"
 ],
 "calendar": [
 "frontend/js/extras.js",
@@ -21684,6 +21692,9 @@
 "leave empty to keep": [
 "frontend/js/mail.js"
 ],
+"lighttpd": [
+"frontend/js/app.js"
+],
 "lighttpd rejected that change, it was undone:\n{0}": [
 "backend/appconfig.py"
 ],
@@ -21872,6 +21883,9 @@
 ],
 "nftables is not installed (install any VPN, or `apt install nftables`)": [
 "backend/netmon.py"
+],
+"nginx": [
+"frontend/js/nginx.js"
 ],
 "nginx:latest · ghcr.io/owner/app:1.2 · lscr.io/linuxserver/…": [
 "frontend/js/ops.js"
@@ -22631,9 +22645,6 @@
 "since {0}": [
 "frontend/js/ops.js"
 ],
-"sites-enabled/{0} is a hand-edited copy, not a link to sites-available/{1}, so Apache's a2dissite can't turn it off. Use “Fix the layout” on this site's page first: the panel keeps the file exactly as Apache serves it, backs up both copies and turns it into the normal link.": [
-"backend/sites.py"
-],
 "slack": [
 "frontend/js/ops.js"
 ],
@@ -23114,6 +23125,9 @@
 "zone": [
 "frontend/js/app.js",
 "frontend/js/extras.js"
+],
+"zypper failed (exit {0}): {1}": [
+"backend/updates.py"
 ],
 "{ \"type\": \"service_account\", \"project_id\": … }": [
 "frontend/js/cloud.js"

@@ -111,6 +111,13 @@ def _post_apache() -> list[str]:
     out += _enable("apache2")
     _run(["systemctl", "restart", "apache2"])
     out += _ufw_allow("80/tcp", "443/tcp")
+    try:
+        from . import catchall
+        if catchall.ensure_not_found():
+            out.append("• Websites show the panel's Page Not Found page for addresses that aren't there")
+    except Exception as quiet_exc:   # a nicety: never a reason for the install to fail
+        from . import problems
+        problems.quiet(quiet_exc)
     return out
 
 
@@ -487,10 +494,11 @@ def install(cid: str) -> jobs.Job:
             if not ok:
                 raise RequiresError(why)
     if distro.is_rpm():
-        # Say so up front when the system doesn't carry something. The Google Cloud repository is only added by the job.
+        # What the system doesn't seem to carry. Not said yet: a server that never fetched its package lists shows
+        # nothing as available, so the job fetches them first and asks again. The Google Cloud repository is only added by the job.
         absent = [p for n in plan if n != "gcloud" for p in _pkgs(COMPONENTS[n]) if not _candidate(p)]
-        if absent:
-            raise RequiresError(f"{distro.name()}'s package repositories don't have: {', '.join(absent)}")
+    else:
+        absent = []
 
     def fn(log):
         pkgs = [p for n in plan for p in _pkgs(COMPONENTS[n])]
@@ -503,6 +511,9 @@ def install(cid: str) -> jobs.Job:
                     log(line)
         log.progress(1, "Updating the package lists")
         log.apt(["update"], (1, 8))
+        gone = [p for p in absent if not _candidate(p)]
+        if gone:
+            raise RequiresError(f"{distro.name()}'s package repositories don't have: {', '.join(gone)}")
         log.progress(8, "Downloading packages")
         aenv = {k: v for n in plan if COMPONENTS[n].get("env") for k, v in COMPONENTS[n]["env"]().items()}
         rc = log.apt(["install", "--no-install-recommends", *pkgs], (8, 92), env=aenv)

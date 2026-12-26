@@ -135,3 +135,44 @@ def test_one_click_installs_refresh_the_package_lists_first(monkeypatch):
     rc[0] = 100
     with pytest.raises(RuntimeError, match="Installing Nginx failed"):
         jobs.apt_install("install Nginx", ["nginx"], name="Nginx")
+
+
+def test_missing_package_lists_are_fetched_before_saying_a_package_is_not_there(monkeypatch):
+    """Fresh AlmaLinux or openSUSE: "Install Apache" answered "the repositories don't have apache2" until the lists
+    existed. The lists are fetched by the install job, not while the button waits for an answer."""
+    lists, calls, started = [], [], []
+
+    class Log:
+        def __call__(self, line):
+            pass
+
+        def progress(self, *a):
+            pass
+
+        def apt(self, args, span=(0, 100), **kw):
+            calls.append(tuple(args[:1]))
+            if args[0] == "update":
+                lists.append(1)
+            return 0
+
+    monkeypatch.setattr(requires.shutil, "which", lambda *a, **k: "/usr/bin/apt-get")
+    monkeypatch.setattr(requires.distro, "is_rpm", lambda: True)
+    monkeypatch.setattr(requires.distro, "name", lambda: "AlmaLinux")
+    monkeypatch.setattr(requires, "installed", lambda cid: ("install",) in calls)
+    monkeypatch.setitem(requires.COMPONENTS["apache"], "precheck", lambda: (True, ""))
+    monkeypatch.setitem(requires.COMPONENTS["apache"], "post", lambda: [])
+    monkeypatch.setattr(jobs, "find", lambda **k: [])
+    monkeypatch.setattr(requires, "_run", lambda *a, **k: pytest.fail("nothing may run while the button waits"))
+    monkeypatch.setattr(jobs, "launch_fn", lambda title, fn, meta=None: started.append(fn) or "job")
+    # no lists on disk: nothing looks available, so the answer waits for the job
+    monkeypatch.setattr(requires, "_candidate", lambda p: bool(lists))
+    assert requires.install("apache") == "job"
+    assert started[0](Log()) == {"installed": ["apache"]} and calls == [("update",), ("install",)]
+    # the package really isn't there: the job says so once the lists are fetched, before installing anything
+    started.clear()
+    calls.clear()
+    monkeypatch.setattr(requires, "_candidate", lambda p: False)
+    assert requires.install("apache") == "job"
+    with pytest.raises(requires.RequiresError, match="AlmaLinux's package repositories don't have: apache2"):
+        started[0](Log())
+    assert calls == [("update",)]

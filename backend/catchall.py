@@ -10,6 +10,8 @@ sites-enabled, so it is first without being listed among the websites.
 """
 from __future__ import annotations
 
+import base64
+
 import platform
 import re
 import shutil
@@ -29,9 +31,21 @@ MESSAGE = "Nothing here yet. Created by AuroraPanel at Aurosonic Speed."   # pla
 MARK = "<!-- aurora-placeholder"
 PAGE_URL = "/aurora-nothing-here.html"
 PAGE_FILE = Path("/usr/local/share/aurorapanel/bare/index.html")   # outside every website, readable by the web server
-# What the bare address shows while the owner has put nothing of their own there.
+# What the bare address shows while the owner has put nothing of their own there. One file, nothing loaded from
+# anywhere: the panel's logo travels inside it.
+LOGO_FILE = Path(__file__).resolve().parent.parent / "frontend" / "img" / "logo-mark-128.png"
+
+
+def _logo_tag() -> str:
+    try:
+        data = base64.b64encode(LOGO_FILE.read_bytes()).decode("ascii")
+    except OSError:
+        return ""   # a copy of the panel without its images still gets the page, minus the picture
+    return f'<div class="mark"><img src="data:image/png;base64,{data}" width="96" height="96" alt="AuroraPanel"></div>'
+
+
 PAGE = """<!doctype html>
-<!-- aurora-placeholder 1 -->
+<!-- aurora-placeholder 2 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -41,44 +55,80 @@ PAGE = """<!doctype html>
 <style>
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#e9eef5;background:#05070d;overflow:hidden;display:grid;place-items:center}
-.sky{position:fixed;inset:-25%;filter:blur(110px);opacity:.34;pointer-events:none}
-.sky i{position:absolute;border-radius:50%;animation:drift 18s ease-in-out infinite alternate}
-.sky i:nth-child(1){width:55%;height:38%;left:6%;top:8%;background:#18e0a4}
-.sky i:nth-child(2){width:48%;height:34%;right:4%;top:22%;background:#3f7bff;animation-duration:23s;animation-delay:-6s}
-.sky i:nth-child(3){width:40%;height:30%;left:28%;bottom:6%;background:#b14dff;animation-duration:27s;animation-delay:-11s}
-@keyframes drift{from{transform:translate3d(-6%,-4%,0) scale(1) rotate(-6deg)}to{transform:translate3d(7%,6%,0) scale(1.18) rotate(8deg)}}
-.stars{position:fixed;inset:0;background-image:radial-gradient(1px 1px at 12% 18%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 34% 72%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 58% 26%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 76% 61%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 88% 14%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 22% 88%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 66% 90%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 46% 46%,#fff 50%,transparent 51%);opacity:.55;animation:twinkle 5s ease-in-out infinite alternate}
-@keyframes twinkle{to{opacity:.25}}
-main{position:relative;max-width:560px;margin:24px;padding:44px 40px 36px;text-align:center;border-radius:28px;background:rgba(10,14,24,.62);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 30px 80px rgba(0,0,0,.55)}
-svg{width:84px;height:84px;margin-bottom:10px}
-.ribbon{stroke-dasharray:260;stroke-dashoffset:260;animation:draw 1.6s cubic-bezier(.2,.8,.2,1) forwards}
-.ribbon:nth-of-type(2){animation-delay:.18s}.ribbon:nth-of-type(3){animation-delay:.36s}
-@keyframes draw{to{stroke-dashoffset:0}}
-h1{margin:0 0 10px;font-size:clamp(26px,5vw,36px);line-height:1.15;letter-spacing:-.02em}
-p{margin:0 auto;max-width:42ch;color:#b7c2d3}
-.sig{margin-top:26px;padding-top:20px;border-top:1px solid rgba(255,255,255,.1);font-size:15px;color:#a3afc2;letter-spacing:.01em}
-.sig b{font-weight:700;background:linear-gradient(90deg,#18e0a4,#6fa8ff,#c58bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+body{font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#eaf0f8;background:radial-gradient(120% 90% at 50% 0%,#0b1630 0%,#070b18 55%,#04060c 100%);overflow:hidden;display:grid;place-items:center}
+.sky{position:fixed;inset:-20%;filter:blur(90px);opacity:.42;pointer-events:none}
+.sky i{position:absolute;border-radius:50%;animation:drift 20s ease-in-out infinite alternate}
+.sky i:nth-child(1){width:52%;height:36%;left:4%;top:4%;background:#12d6a6}
+.sky i:nth-child(2){width:46%;height:34%;right:2%;top:16%;background:#2f7df6;animation-duration:26s;animation-delay:-7s}
+.sky i:nth-child(3){width:42%;height:30%;left:30%;bottom:2%;background:#8b3dff;animation-duration:31s;animation-delay:-13s}
+@keyframes drift{from{transform:translate3d(-5%,-3%,0) scale(1) rotate(-5deg)}to{transform:translate3d(6%,5%,0) scale(1.16) rotate(7deg)}}
+.stars{position:fixed;inset:0;pointer-events:none;background-image:radial-gradient(1px 1px at 12% 18%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 34% 72%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 58% 26%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 76% 61%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 88% 14%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 22% 88%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 66% 90%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 46% 46%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 5% 55%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 94% 78%,#fff 50%,transparent 51%);opacity:.6;animation:twinkle 6s ease-in-out infinite alternate}
+@keyframes twinkle{to{opacity:.28}}
+.shade{position:fixed;inset:0;pointer-events:none;background:radial-gradient(70% 60% at 50% 50%,transparent 40%,rgba(2,4,10,.6) 100%)}
+main{position:relative;width:min(560px,calc(100% - 40px));padding:48px 44px 34px;text-align:center;border-radius:30px;background:linear-gradient(180deg,rgba(18,26,44,.72),rgba(8,12,22,.72));border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);box-shadow:0 40px 100px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.08);animation:rise .9s cubic-bezier(.2,.8,.2,1) both}
+main::before{content:"";position:absolute;inset:0 18% auto;height:1px;background:linear-gradient(90deg,transparent,#12d6a6,#2f7df6,#8b3dff,transparent);opacity:.9}
+@keyframes rise{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
+.mark{position:relative;width:96px;height:96px;margin:0 auto 22px;animation:float 7s ease-in-out infinite}
+.mark::before{content:"";position:absolute;inset:-34px;border-radius:50%;background:radial-gradient(closest-side,rgba(47,125,246,.38),rgba(139,61,255,.16) 55%,transparent 75%);filter:blur(6px);animation:glow 5s ease-in-out infinite alternate}
+.mark img{position:relative;display:block;width:96px;height:96px;filter:drop-shadow(0 10px 22px rgba(18,214,166,.28))}
+@keyframes float{50%{transform:translateY(-6px)}}
+@keyframes glow{from{opacity:.65}to{opacity:1}}
+.live{display:inline-flex;align-items:center;gap:8px;margin:0 0 16px;padding:5px 13px 5px 11px;border-radius:999px;font-size:12.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#bfeee0;background:rgba(18,214,166,.1);border:1px solid rgba(18,214,166,.28)}
+.live i{width:8px;height:8px;border-radius:50%;background:#12d6a6;box-shadow:0 0 0 0 rgba(18,214,166,.6);animation:pulse 2.2s ease-out infinite}
+@keyframes pulse{to{box-shadow:0 0 0 9px rgba(18,214,166,0)}}
+h1{margin:0 0 12px;font-size:clamp(28px,5.4vw,40px);line-height:1.12;letter-spacing:-.025em;font-weight:750;background:linear-gradient(180deg,#fff,#c9d6ea);-webkit-background-clip:text;background-clip:text;color:transparent}
+p{margin:0 auto;max-width:40ch;color:#b4c0d3}
+.sig{max-width:none;margin-top:30px;padding-top:20px;border-top:1px solid rgba(255,255,255,.09);font-size:14.5px;color:#9aa7bb;letter-spacing:.01em}
+.sig b{font-weight:700;background:linear-gradient(90deg,#12d6a6,#4f9bff,#a56bff);-webkit-background-clip:text;background-clip:text;color:transparent}
 .sig a{color:inherit;text-decoration:none}
 .sig a:hover b{filter:brightness(1.25)}
-@media (prefers-reduced-motion:reduce){.sky i,.stars,.ribbon{animation:none}.ribbon{stroke-dashoffset:0}}
+@media (max-width:480px){main{padding:38px 24px 28px;border-radius:24px}}
+@media (prefers-reduced-motion:reduce){.sky i,.stars,.mark,.mark::before,.live i,main{animation:none}}
 </style>
 </head>
 <body>
 <div class="sky" aria-hidden="true"><i></i><i></i><i></i></div>
 <div class="stars" aria-hidden="true"></div>
+<div class="shade" aria-hidden="true"></div>
 <main>
-<svg viewBox="0 0 96 96" fill="none" stroke-linecap="round" stroke-width="7" aria-hidden="true">
-<path class="ribbon" stroke="#18e0a4" d="M10 66c14-34 30-46 44-28s22 14 32-18"/>
-<path class="ribbon" stroke="#6fa8ff" d="M10 78c16-30 32-40 46-24s20 12 30-12"/>
-<path class="ribbon" stroke="#c58bff" d="M12 88c18-24 34-32 46-20s18 10 26-6"/>
-</svg>
+__LOGO__
+<div class="live"><i></i>Server online</div>
 <h1>Nothing here yet.</h1>
 <p>This server is awake and answering, but no website lives at this address. Try the site's own name instead.</p>
 <p class="sig"><a href="https://aurora51.com" rel="noopener">Created by <b>AuroraPanel</b> at Aurosonic Speed</a></p>
 </main>
 </body>
 </html>
+""".replace("__LOGO__", _logo_tag())
+
+# The page a website shows for an address that isn't there. Same look, its own words.
+NOT_FOUND_URL = "/aurora-404.html"
+NOT_FOUND_FILE = PAGE_FILE.parent / "404.html"
+NOT_FOUND_NAME = "aurora-404"
+_NOT_FOUND_CSS = """.code{margin:0 0 4px;font-size:clamp(68px,15vw,116px);font-weight:800;line-height:1;letter-spacing:-.045em;background:linear-gradient(90deg,#12d6a6,#4f9bff,#a56bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.poem{font-size:17px;line-height:1.8;color:#c5d0e0}
+</style>"""
+_NOT_FOUND_BODY = """<div class="code">404</div>
+<h1>Page Not Found</h1>
+<p class="poem">We checked the server,<br>We checked the fridge.<br>We found your page.<br>It&rsquo;s in the fridge.</p>
+"""
+
+
+def _not_found_page() -> str:
+    page = PAGE.replace("<!-- aurora-placeholder 2 -->", "<!-- aurora-404 1 -->", 1).replace("<title>Nothing here yet</title>", "<title>404 - Page Not Found</title>", 1)
+    page = page.replace("</style>", _NOT_FOUND_CSS, 1)
+    start, end = page.index('<div class="live">'), page.index('<p class="sig">')
+    return page[:start] + _NOT_FOUND_BODY + page[end:]
+
+
+NOT_FOUND_PAGE = _not_found_page()
+NOT_FOUND_CONF = f"""# Written by AuroraPanel: the page a website here shows for an address that isn't there.
+# A website with an ErrorDocument 404 of its own (in its settings or an .htaccess file) keeps that one.
+Alias {NOT_FOUND_URL} {NOT_FOUND_FILE}
+<Directory {NOT_FOUND_FILE.parent}>
+    Require all granted
+</Directory>
+ErrorDocument 404 {NOT_FOUND_URL}
 """
 # The page a fresh web server puts into its folder. It is nobody's website, so it is not shown for the owner.
 STOCK_PAGES = ("Apache2 Debian Default Page", "Apache2 Ubuntu Default Page", "Apache2 Default Page", "Welcome to nginx!",
@@ -279,6 +329,46 @@ def ensure() -> bool:
     return True
 
 
+def write_not_found_page() -> bool:
+    """Keep the "Page Not Found" page on disk where any web server can read it. True when it is there."""
+    try:
+        if not NOT_FOUND_FILE.is_file() or NOT_FOUND_FILE.read_text(encoding="utf-8") != NOT_FOUND_PAGE:
+            NOT_FOUND_FILE.parent.mkdir(parents=True, exist_ok=True)
+            NOT_FOUND_FILE.write_text(NOT_FOUND_PAGE, encoding="utf-8")
+            NOT_FOUND_FILE.chmod(0o644)
+            for d in (NOT_FOUND_FILE.parent, NOT_FOUND_FILE.parent.parent):
+                d.chmod(0o755)
+        return True
+    except OSError as quiet_exc:
+        problems.quiet(quiet_exc)
+        return NOT_FOUND_FILE.is_file()
+
+
+def ensure_not_found() -> bool:
+    """Give every website on Apache the panel's "Page Not Found" page for addresses that aren't there, unless the
+    site has one of its own. True when Apache was changed. Apache is asked first: a refusal leaves everything as it was."""
+    if not supported():
+        return False
+    conf = APACHE / "conf-available" / f"{NOT_FOUND_NAME}.conf"
+    link = APACHE / "conf-enabled" / f"{NOT_FOUND_NAME}.conf"
+    if not write_not_found_page():
+        return False
+    old = conf.read_text(encoding="utf-8") if conf.exists() else None
+    if old == NOT_FOUND_CONF and link.exists():
+        return False
+    conf.write_text(NOT_FOUND_CONF, encoding="utf-8")
+    _run(["a2enconf", "-q", NOT_FOUND_NAME])
+    if _run(["apache2ctl", "configtest"]).returncode != 0:
+        if old is None:
+            _run(["a2disconf", "-q", NOT_FOUND_NAME])
+            conf.unlink(missing_ok=True)
+        else:
+            conf.write_text(old, encoding="utf-8")
+        return False
+    _reload()
+    return True
+
+
 def ensure_quietly() -> bool:
     """ensure() for callers that must not fail because of it (after a site is saved, from the task runner)."""
     try:
@@ -321,8 +411,21 @@ def close() -> dict:
     if not supported():
         return {"supported": False}
     from . import sites
-    for conf in ("000-default.conf", "default-ssl.conf"):
-        if sites._enabled(conf):
-            sites._set_system_enabled(sites.AVAIL / conf, False)
+    done = []
+    try:
+        for conf in ("000-default.conf", "default-ssl.conf"):
+            if not sites._enabled(conf):
+                continue
+            path = sites.AVAIL / conf
+            sites._set_system_enabled(path, False)
+            done.append(path)
+    except sites.SiteError:
+        # Both or neither: http closed with https still open would be half an answer.
+        for path in done:
+            try:
+                sites._set_system_enabled(path, True)
+            except sites.SiteError as quiet_exc:
+                problems.quiet(quiet_exc)
+        raise
     ensure()
     return status()
