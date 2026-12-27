@@ -261,6 +261,9 @@ def candidate_domains() -> list[str]:
 
 
 LOCAL_PCRE = PF_DIR / "transport_local.pcre"
+# Blind copies of automatic replies: the reply carries a marker header, and Postfix adds the recipient when it sees it.
+AUTOREPLY_BCC = PF_DIR / "autoreply_bcc.pcre"
+AUTOREPLY_HEADER = "X-Aurora-Autoreply"
 # Bump when postfix_settings()/postfix_services() change, so existing servers pick them up on the next apply().
 CONFIG_REV = 5
 
@@ -791,7 +794,13 @@ def set_autoresponder(address: str, data: dict) -> dict:
     start, stop = ts(data.get("start")), ts(data.get("stop"))
     if start and stop and stop <= start:
         raise MailError("The stop time must be after the start time")
+    bcc = _ext_addr(data.get("bcc")) if str(data.get("bcc") or "").strip() else ""
+    if bcc.lower() == a:
+        raise MailError("The blind copy would go to the mailbox that sends the reply, choose another address")
+    # The marker is random, so nobody outside can write the header and have their mail copied to the BCC address.
+    token = (s["autoresponders"].get(a) or {}).get("bcc_token") or secrets.token_hex(12)
     s["autoresponders"][a] = {"enabled": bool(data.get("enabled", True)), "from_name": re.sub(r'["<>\\]', "", _line(data.get("from_name"), 100)),
+                              "bcc": bcc, "bcc_token": token,
                               "subject": subject, "body": body, "html": bool(data.get("html")),
                               "interval_hours": max(0, min(24 * 365, int(data.get("interval_hours") or 0))),
                               "start": start, "stop": stop, "updated": int(time.time())}
@@ -1012,8 +1021,13 @@ def _sieve_vacation(a: str, ar: dict, aliases: list[str], req: set) -> list[str]
              'if address :matches "from" "*" { set "email" "${1}"; }']
     opts = f":subject {_q(subject)} :from {_q(frm)} :addresses {_qlist([a, *aliases])}"
     opts += f" :seconds {secs}" if secs else " :days 1"
+    # A blind copy needs the marker header, and only a :mime reply can carry headers of its own.
+    mark = f"{AUTOREPLY_HEADER}: {ar['bcc_token']}\n" if ar.get("bcc") and ar.get("bcc_token") else ""
     if ar.get("html"):
-        payload = "Content-Type: text/html; charset=utf-8\n\n" + body
+        payload = mark + "Content-Type: text/html; charset=utf-8\n\n" + body
+        vac = f"vacation {opts} :mime {_sieve_text_literal(payload)}"
+    elif mark:
+        payload = mark + "Content-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\n" + body
         vac = f"vacation {opts} :mime {_sieve_text_literal(payload)}"
     else:
         vac = f"vacation {opts} {_sieve_text_literal(body)}"
@@ -1271,6 +1285,26 @@ def render_postfix(s: dict) -> dict[str, str]:
             "sasl_access": "\n".join(sasl), "transport": "\n".join(transport), "sender_login": "\n".join(logins)}
 
 
+def render_autoreply_bcc(s: dict) -> str:
+    """Postfix header_checks: an automatic reply with an account's marker gets that account's BCC address."""
+    lines = []
+    for a, ar in sorted(s["autoresponders"].items()):
+        if ar.get("enabled") and ar.get("bcc") and re.fullmatch(r"[0-9a-f]{8,64}", str(ar.get("bcc_token") or "")):
+            lines.append(f"/^{re.escape(AUTOREPLY_HEADER)}: {ar['bcc_token']}\\s*$/ BCC {ar['bcc']}")
+    return "\n".join(lines) + "\n"
+
+
+def _sync_autoreply_bcc(s: dict) -> bool:
+    """Write the table and make sure Postfix reads it, next to any header_checks the admin already has."""
+    changed = _write(AUTOREPLY_BCC, HEADER + render_autoreply_bcc(s), 0o644)
+    ours = f"pcre:{AUTOREPLY_BCC}"
+    have = _run(["postconf", "-h", "header_checks"]).stdout.strip()
+    if ours not in have:
+        _run(["postconf", "-e", "header_checks=" + ", ".join(x for x in (have, ours) if x)])
+        changed = True
+    return changed
+
+
 def render_dovecot_users(s: dict, series: tuple[int, int] | None = None) -> str:
     old = (series or dovecot_series()) < (2, 4)  # Dovecot 2.3 names the mailbox size limit differently
     lines = []
@@ -1407,6 +1441,8 @@ def apply(s: dict | None = None) -> dict:
             if r.returncode != 0:
                 raise MailError(f"postmap {name}: {r.stderr.strip()[-300:]}")
             changed.add("postfix-maps")
+    if _sync_autoreply_bcc(s):
+        changed.add("postfix-maps")
     if _sync_dovecot_conf(s):
         changed.add("dovecot-conf")
     if _write(DC_USERS, render_dovecot_users(s), 0o640, "root", "dovecot"):

@@ -198,7 +198,7 @@ class FnJob(Job):
         return d
 
 
-def apt_install(title: str, pkgs: Sequence[str], meta: dict | None = None, name: str | None = None) -> Job:
+def apt_install(title: str, pkgs: Sequence[str], meta: dict | None = None, name: str | None = None, after=None) -> Job:
     """Install packages as a job, refreshing the package lists first. A fresh server has no lists yet
     ("Unable to locate package") and an old one has stale ones (404 on a version that was replaced)."""
     def fn(log):
@@ -208,6 +208,8 @@ def apt_install(title: str, pkgs: Sequence[str], meta: dict | None = None, name:
         rc = log.apt(["install", *pkgs], (10, 100))
         if rc != 0:
             raise RuntimeError(f"Installing {name or ' '.join(pkgs)} failed, see the lines above")
+        if after:
+            after(log)                      # what the caller wants done once the packages are in, as part of the job
         log.progress(100, "Done")
         log(f"✓ {name or ' '.join(pkgs)} installed")
         return {"ok": True}

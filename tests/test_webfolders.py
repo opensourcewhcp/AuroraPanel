@@ -147,3 +147,16 @@ def test_access_to_a_folder_site_can_be_switched_off_and_on_again(web, monkeypat
     W.set_enabled("mysite", False)
     W.remove("mysite")                                                    # removed while off: an ordinary folder in the recycle bin
     assert modes[-1][1] != 0 and W._read(W.OFF) == {}
+
+
+def test_caddy_answers_forbidden_for_a_closed_folder_site(web, monkeypatch, tmp_path):
+    """Seen in a clean container: with only the folder closed, Caddy said 404 Not Found, not 403."""
+    off = tmp_path / "off.json"
+    monkeypatch.setattr(C, "FOLDERS_OFF", off)
+    monkeypatch.setattr(C, "_own_addresses", lambda: ["192.168.0.100"])
+    monkeypatch.setattr(N, "_ports", lambda app="nginx": (80, 443))
+    assert "@closed" not in C.render_default(None)
+    off.write_text('{"website1": "755", "bad name;}": "755", "b.site": "750"}', encoding="utf-8")
+    t = C.render_default(None)
+    assert "\t@closed path /b.site /b.site/* /website1 /website1/*\n\trespond @closed 403" in t and "bad name" not in t
+    assert t.index("respond @closed 403") < t.index("file_server")

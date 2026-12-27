@@ -46,7 +46,19 @@ def set_enabled(name: str, enabled: bool) -> dict:
         target.chmod(0)
     OFF.parent.mkdir(parents=True, exist_ok=True)
     OFF.write_text(json.dumps(off, indent=1, sort_keys=True), encoding="utf-8")
+    _tell_caddy()
     return {"ok": True, "name": name, "enabled": bool(enabled)}
+
+
+def _tell_caddy() -> None:
+    """Caddy answers Not Found for a folder it can't open. Its site for the machine's address names the closed
+    folder sites, so the answer is Forbidden like on Apache and Nginx. Only when that site is already the panel's."""
+    try:
+        if caddysites.installed() and (caddysites.SITES_DIR / caddysites.DEFAULT_FILE).exists():
+            caddysites.ensure_default()
+    except Exception as quiet_exc:   # the folder is closed either way
+        from . import problems
+        problems.quiet(quiet_exc)
 
 
 def _owners() -> dict:
@@ -178,6 +190,7 @@ def remove(name: str) -> dict:
         mode = off.pop(name)
         target.chmod(int(mode, 8) if isinstance(mode, str) and mode.isdigit() else 0o755)
         OFF.write_text(json.dumps(off, indent=1, sort_keys=True), encoding="utf-8")
+        _tell_caddy()
     shutil.move(str(target), str(moved))
     _set_owner(name, None)
     return {"ok": True, "moved_to": str(moved)}

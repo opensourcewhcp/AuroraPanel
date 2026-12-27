@@ -1107,6 +1107,9 @@
 "A backup plan still sends to this destination — change the plan first": [
 "backend/schedules.py"
 ],
+"A blind copy of every automatic reply goes to this address.": [
+"frontend/js/mail.js"
+],
 "A catch-all: every unknown name lands here. Expect more spam.": [
 "frontend/js/mail.js"
 ],
@@ -1822,6 +1825,9 @@
 "frontend/js/mail.js"
 ],
 "All clear": [
+"frontend/js/ops.js"
+],
+"All core protections are on": [
 "frontend/js/ops.js"
 ],
 "All domains ({0})": [
@@ -2753,6 +2759,9 @@
 "Azure CLI": [
 "backend/requires.py"
 ],
+"BCC": [
+"frontend/js/mail.js"
+],
 "BIND control": [
 "frontend/js/app.js"
 ],
@@ -3181,7 +3190,7 @@
 "Busy now": [
 "frontend/js/app.js"
 ],
-"Buy me a coffee ↗": [
+"Buy me a coffee": [
 "frontend/js/app.js"
 ],
 "By address": [
@@ -8918,6 +8927,9 @@
 "It got through, but our spam check scored it high, the receiver may file it as spam.": [
 "frontend/js/mail.js"
 ],
+"It is free and open source, and stays that way. If it saves you time, a coffee helps keep it going.": [
+"frontend/js/app.js"
+],
 "It runs {0}. One click updates it, then its services show here and you can control it.": [
 "frontend/js/ops.js"
 ],
@@ -9388,7 +9400,7 @@
 "Lightweight, secure FTP server for uploading site files.": [
 "backend/sysapps.py"
 ],
-"Like AuroraPanel? ": [
+"Like AuroraPanel?": [
 "frontend/js/app.js"
 ],
 "Like nologin, without the \"account unavailable\" message.": [
@@ -11635,6 +11647,9 @@
 "Not modified": [
 "frontend/js/extras.js"
 ],
+"Not on yet, click to open": [
+"frontend/js/ops.js"
+],
 "Not protected": [
 "frontend/js/app.js"
 ],
@@ -12411,9 +12426,6 @@
 "Open {0}'s panel": [
 "frontend/js/ops.js"
 ],
-"Open →": [
-"frontend/js/ops.js"
-],
 "Open ↗": [
 "frontend/js/app.js"
 ],
@@ -12488,6 +12500,9 @@
 "frontend/js/mail.js"
 ],
 "Optional, e.g. Sales team": [
+"frontend/js/mail.js"
+],
+"Optional, e.g. me@example.com": [
 "frontend/js/mail.js"
 ],
 "Optional, the default subscription is used otherwise": [
@@ -17463,6 +17478,9 @@
 "The bare IP address now shows only a placeholder page": [
 "frontend/js/app.js"
 ],
+"The blind copy would go to the mailbox that sends the reply, choose another address": [
+"backend/mail.py"
+],
 "The build you updated from is kept, and only that one, so copies never pile up on this server. Going back swaps the panel's own files; your admin account, settings, VPNs and sites stay as they are, and the build you leave takes its place.": [
 "frontend/js/app.js"
 ],
@@ -18739,9 +18757,6 @@
 "Turn on panel HTTPS": [
 "frontend/js/app.js"
 ],
-"Turn on the ones marked below to harden this server: two-factor login, the WAF, Fail2ban, Panel HTTPS and the firewall.": [
-"frontend/js/ops.js"
-],
 "Turn on two-factor": [
 "frontend/js/app.js"
 ],
@@ -19791,9 +19806,6 @@
 ],
 "WAF for Nginx": [
 "frontend/js/nginx.js"
-],
-"WAF, Fail2ban, two-factor login, Panel HTTPS and the firewall are all on. Nicely hardened.": [
-"frontend/js/ops.js"
 ],
 "WHMCS is commercial: it needs a paid licence and is downloaded from your WHMCS account, so it can't be fetched here.": [
 "backend/appcatalog.py"

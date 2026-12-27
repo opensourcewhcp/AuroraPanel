@@ -309,3 +309,25 @@ def test_openlitespeed_repository_on_the_red_hat_family(linux, monkeypatch, tmp_
     got.clear()
     sysapps._ols_repo(lambda line: None)                                  # already there: no key is fetched again
     assert not any(a[0] == "curl" for a in got)
+
+
+def test_a_web_server_runs_when_its_install_job_is_done(linux, monkeypatch):
+    """Clean container, "Install Apache" with "switch": Caddy was stopped, Apache installed but not started, nothing answered."""
+    got, ran, lines = {}, [], []
+    monkeypatch.setattr(sysapps, "_unpackaged", lambda app_id: None)
+    monkeypatch.setattr(sysapps, "_dpkg_status", lambda pkgs: {})
+    monkeypatch.setattr(sysapps, "_dpkg_broken", lambda pkgs: set())
+    monkeypatch.setattr(sysapps, "_check_port80", lambda app_id, switch, port=None: None)
+    monkeypatch.setattr(sysapps.jobs, "apt_install", lambda title, pkgs, **k: got.update(k) or "job")
+    monkeypatch.setattr(sysapps.subprocess, "run", lambda argv, **k: (ran.append(argv), subprocess.CompletedProcess(argv, 0, "", ""))[1])
+    assert sysapps.install("nginx") == "job" and callable(got["after"])
+    monkeypatch.setattr(sysapps, "_running_web_server", lambda app_id: None)
+    got["after"](lines.append)
+    assert ran == [["systemctl", "enable", "--now", "nginx"]] and lines == ["• Nginx started"]
+    ran.clear()
+    monkeypatch.setattr(sysapps, "_running_web_server", lambda app_id: "caddy")   # the port went to someone else meanwhile
+    got["after"](lines.append)
+    assert ran == []
+    got.clear()
+    sysapps.install("nodejs")
+    assert got.get("after") is None                                               # nothing to start

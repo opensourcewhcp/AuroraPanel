@@ -368,3 +368,28 @@ def test_a_new_website_on_nginx_or_caddy_can_be_a_folder_on_the_ip_address():
         assert "API.webFolderCreate(lname.value.trim())" in form and "if (local && !editing)" in form and "editing ? null : kind" in form
         # the domain typed into "Other names" by mistake is taken as the name
         assert "if (!editing && !name.value.trim() && others.length) { name.value = others.shift();" in form
+
+
+def test_about_page_has_a_support_panel_under_the_two_cards():
+    app_js = (FRONT / "js" / "app.js").read_text(encoding="utf-8")
+    css = (FRONT / "css" / "style.css").read_text(encoding="utf-8")
+    assert 'class: "card about-support"' in app_js and '[icon("coffee", 17), el("span", { text: "Buy me a coffee" })]' in app_js
+    assert "[server, backCard()]), support])" in app_js and "about-coffee" not in app_js        # one panel, not a line of text
+    assert ".about-support { grid-column: 1 / -1;" in css and ".about-support-btn { width: 100%; }" in css      # full width; button stacks on a phone
+    # .btn:hover repaints the background, so the button says its own colours for hover too
+    assert ".about-support-btn, .about-support-btn:hover { background: linear-gradient(180deg, #fcd34d, #f59e0b) !important; color: #2a1a02 !important; }" in css
+
+
+def test_global_security_cards_and_strip():
+    ops = (FRONT / "js" / "ops.js").read_text(encoding="utf-8")
+    app_js = (FRONT / "js" / "app.js").read_text(encoding="utf-8")
+    css = (FRONT / "css" / "style.css").read_text(encoding="utf-8")
+    # a card: the title on one line, then the state bottom left and a gear bottom right (no "Open" text)
+    assert 'el("div", { class: "gs-foot" }, [slot, el("span", { class: "gs-gear", title: "Open" }, icon("gear", 16))])' in ops
+    assert "gs-open" not in ops and ".gs-grid > .gs-card { margin: 0; }" in css
+    # every card icon exists, a missing one draws as a dot
+    start = ops.index("const TOOLS = [", ops.index("async function viewGlobalSecurity"))
+    for name in re.findall(r'view: "\w+", icon: "(\w+)"', ops[start:ops.index("];", start)]):
+        assert re.search(rf"^\s+{name}: '", app_js, re.M), name
+    # the strip: a ring with the count and one chip per core protection
+    assert 'class: "card gs-hero"' in ops and 'class: "gs-chips"' in ops and "gs-ring-fg" in ops and ".gs-chip.off" in css

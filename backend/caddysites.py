@@ -94,6 +94,17 @@ def _own_addresses() -> list[str]:
     return out
 
 
+FOLDERS_OFF = Path("/var/lib/aurora/webfolders-off.json")   # folder sites with access switched off (backend/webfolders.py)
+
+
+def _closed_folders() -> list[str]:
+    try:
+        d = json.loads(FOLDERS_OFF.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return sorted(n for n in d if re.fullmatch(r"[A-Za-z0-9._-]{1,64}", n)) if isinstance(d, dict) else []
+
+
 def render_default(socket: str | None) -> str:
     """Requests by IP address: the /var/www/html folder, the same one Apache's built-in site uses, folder sites included."""
     port = nginxsites._ports("caddy")[0]
@@ -101,6 +112,10 @@ def render_default(socket: str | None) -> str:
     root = (nginxsites.WEB_BASE / "html").as_posix()
     out = [nginxsites.HEADER.rstrip().replace("Nginx Websites", "Caddy Websites"), f"{names} {{", "\tencode gzip",
            "\t@hidden {\n\t\tpath_regexp hidden /\\.\n\t\tnot path /.well-known/*\n\t}", "\trespond @hidden 403", f"\troot * {root}"]
+    closed = _closed_folders()
+    if closed:
+        # A folder site with access switched off: Forbidden. (Its folder is closed too, but to that Caddy says Not Found.)
+        out += ["\t@closed path " + " ".join(f"/{n} /{n}/*" for n in closed), "\trespond @closed 403"]
     if socket:
         out.append(f"\tphp_fastcgi unix/{socket}")
     out += ["\tfile_server",

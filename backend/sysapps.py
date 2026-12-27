@@ -754,7 +754,23 @@ def install(app_id: str, switch: bool = False, port: int | None = None) -> jobs.
         # A previous install stopped part-way: finish configuring it, then let apt fix up the rest.
         script = f"dpkg --force-confold --configure -a; {' '.join(_APT)} -f install && {' '.join(_APT)} install {v['pkg']}"
         return jobs.launch(f"repair {v['name']}", ["bash", "-c", script], env=_APT_ENV, meta={"app": app_id})
-    return jobs.apt_install(f"install {v['name']}", [v["pkg"], *v.get("also", [])], meta={"app": app_id}, name=v["name"])
+    return jobs.apt_install(f"install {v['name']}", [v["pkg"], *v.get("also", [])], meta={"app": app_id}, name=v["name"],
+                            after=_start_after_install(app_id) if v["group"] == "web" else None)
+
+
+def _start_after_install(app_id: str):
+    """A web server that was just installed should be running when its job says done. Debian's packages start
+    themselves, the Red Hat family's don't, and some systems hold package starts back: after "switch to Apache"
+    that left the old server stopped and the new one not started, so nothing answered."""
+    def after(log):
+        svc = CATALOG[app_id].get("service")
+        if not svc or _running_web_server(app_id):      # another server took the port meanwhile: leave it, say nothing
+            return
+        r = subprocess.run(["systemctl", "enable", "--now", svc], capture_output=True, text=True, timeout=120)
+        global _web_cache
+        _web_cache = (0.0, None)
+        log(f"• {CATALOG[app_id]['name']} started" if r.returncode == 0 else f"! {CATALOG[app_id]['name']} is installed but didn't start: {(r.stderr or r.stdout).strip()[-300:]}")
+    return after
 
 
 def uninstall(app_id: str) -> jobs.Job:

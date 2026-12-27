@@ -257,6 +257,7 @@
     metrics: '<path d="M3 21h18"/><rect x="4.5" y="15" width="3" height="6" rx="1"/><rect x="10.5" y="12" width="3" height="9" rx="1"/><rect x="16.5" y="13.5" width="3" height="7.5" rx="1"/><polyline points="4 10 9 6 13 8.5 20 3"/><polyline points="16 3 20 3 20 7"/>',
     chart: '<path d="M3 3v18h18"/><polyline points="7 15 11 10 14 13 20 6"/>',
     check: '<polyline points="20 6 9 17 4 12"/>',
+    coffee: '<path d="M17 9h1.5a3.5 3.5 0 0 1 0 7H17"/><path d="M3 9h14v7a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z"/><path d="M7 2.5c-.8 1 .8 2 0 3"/><path d="M10.5 2.5c-.8 1 .8 2 0 3"/><path d="M14 2.5c-.8 1 .8 2 0 3"/>',
     clock: '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/>',
     login: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/>',
     plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
@@ -11046,11 +11047,17 @@
         el("div", { class: "toolbar about-actions" }, [check, viewChanges,
           el("a", { class: "btn btn-sm btn-ghost", href: GITHUB_URL, target: "_blank", rel: "noopener noreferrer", text: "GitHub repository ↗" }),
           el("a", { class: "btn btn-sm btn-ghost", href: FORUM_URL, target: "_blank", rel: "noopener noreferrer", text: "Feedback on the Raspberry Pi Forums ↗" })]),
-        el("p", { class: "muted about-coffee" }, [el("span", { text: "Like AuroraPanel? " }), el("a", { href: COFFEE_URL, target: "_blank", rel: "noopener noreferrer", text: "Buy me a coffee ↗" })]),
         el("div", { class: "about-privacy" }, [icon("lock", 14), el("span", { text: "The panel never contacts the internet on its own, it only asks aurora51.com for the latest version or the change log when you click one of these buttons." })]),
       ]);
       const server = el("div", { class: "card about-srv" }, el("div", { class: "loading", text: "Looking at the server's packages…" }));
-      body.append(el("div", { class: "about-grid" }, [panel, el("div", { class: "about-col" }, [server, backCard()])]), result, changes);
+      // Under the two cards, across their full width: a way to say thanks.
+      const support = el("div", { class: "card about-support" }, [
+        el("span", { class: "about-support-ico" }, icon("coffee", 21)),
+        el("div", { class: "about-support-txt" }, [el("h3", { text: "Like AuroraPanel?" }),
+          el("p", { class: "muted", text: "It is free and open source, and stays that way. If it saves you time, a coffee helps keep it going." })]),
+        el("a", { class: "btn about-support-btn", href: COFFEE_URL, target: "_blank", rel: "noopener noreferrer" }, [icon("coffee", 17), el("span", { text: "Buy me a coffee" })]),
+      ]);
+      body.append(el("div", { class: "about-grid" }, [panel, el("div", { class: "about-col" }, [server, backCard()]), support]), result, changes);
       serverUpdates(server);
 
       // Only the build you came from is kept (the updater tidies older copies), so there is one way back, not a list.

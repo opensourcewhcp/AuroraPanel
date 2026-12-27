@@ -762,6 +762,7 @@ window.AuroraMail = (ui) => {
       a = a || { address: owner || data.accounts[0], subject: "Out of office: %subject%", body: "Hello %from%,\n\nThanks for your message. I'm away until …, and will reply when I'm back.\n\nBest regards", interval_hours: 24, enabled: true, html: false };
       const acc = el("select", {}, data.accounts.map((x) => el("option", { value: x, text: x }))); acc.value = a.address; if (a.subject && data.autoresponders.find((x) => x.address === a.address)) acc.disabled = true;
       const fromName = el("input", { type: "text", value: a.from_name || "", placeholder: "Optional, e.g. Jane Doe" });
+      const bcc = el("input", { type: "email", value: a.bcc || "", placeholder: "Optional, e.g. me@example.com", autocomplete: "off" });
       const subject = el("input", { type: "text", value: a.subject || "" });
       const bodyT = el("textarea", { rows: 8, class: "em-text" }); bodyT.value = a.body || "";
       const html = el("input", { type: "checkbox" }); html.checked = !!a.html;
@@ -775,12 +776,13 @@ window.AuroraMail = (ui) => {
       const upd = () => {
         const f = (s) => s.replace(/%subject%/g, "Meeting next week").replace(/%from%/g, "Alex Smith").replace(/%email%/g, "alex@example.com");
         prev.innerHTML = "";
-        prev.append(el("div", { class: "em-prev-h" }, [el("b", { text: f(subject.value) }), el("span", { class: "muted", text: `from ${fromName.value ? `${fromName.value} <${acc.value}>` : acc.value}` })]),
+        prev.append(el("div", { class: "em-prev-h" }, [el("b", { text: f(subject.value) }), el("span", { class: "muted", text: `from ${fromName.value ? `${fromName.value} <${acc.value}>` : acc.value}` }),
+          bcc.value.trim() ? el("span", { class: "muted", text: `bcc ${bcc.value.trim()}` }) : null].filter(Boolean)),
           html.checked ? el("div", { class: "em-prev-b", html: f(bodyT.value).replace(/<script[\s\S]*?<\/script>/gi, "") }) : el("pre", { class: "em-prev-b", text: f(bodyT.value) }));
       };
-      [subject, bodyT, fromName, acc].forEach((x) => x.addEventListener("input", upd)); html.onchange = upd;
+      [subject, bodyT, fromName, bcc, acc].forEach((x) => x.addEventListener("input", upd)); html.onchange = upd;
       openModal(a.subject && data.autoresponders.find((x) => x.address === a.address) ? `Autoresponder, ${a.address}` : "Add an autoresponder", el("div", { class: "em-form em-ar" }, [
-        el("div", {}, [field("Email account", acc), field("From name", fromName), field("Subject", subject),
+        el("div", {}, [field("Email account", acc), field("From name", fromName), field("BCC", bcc, "A blind copy of every automatic reply goes to this address."), field("Subject", subject),
           field("Message", bodyT), el("div", { class: "em-tags" }, [el("span", { class: "muted", text: "Insert:" }), tag("%subject%", "Their subject"), tag("%from%", "Their name"), tag("%email%", "Their address")]),
           el("label", { class: "dm-check" }, [html, el("span", { text: "The message is HTML" })]),
           el("div", { class: "em-grid2" }, [field("Start", start, "Empty = right away"), field("Stop", stop, "Empty = never")]),
@@ -789,7 +791,7 @@ window.AuroraMail = (ui) => {
         el("div", { class: "em-ar-prev" }, [el("span", { class: "em-sub", text: "Preview" }), prev])]), [
         el("button", { class: "btn btn-primary", text: "Save", onclick: async () => {
           const toTs = (v) => (v ? new Date(v).toISOString() : null);
-          if (await call(() => API.mailAutoresponderSave(acc.value, { from_name: fromName.value, subject: subject.value, body: bodyT.value, html: html.checked,
+          if (await call(() => API.mailAutoresponderSave(acc.value, { from_name: fromName.value, bcc: bcc.value.trim(), subject: subject.value, body: bodyT.value, html: html.checked,
             interval_hours: parseInt(interval.value, 10) || 0, start: toTs(start.value), stop: toTs(stop.value), enabled: enabled.checked }), "Autoresponder saved")) { closeModal(); load(); }
         } })]);
       modalWide(); upd();

@@ -143,6 +143,7 @@ def test_autoresponder_save_cleans_from_name(monkeypatch):
     monkeypatch.setattr(mail, "apply", lambda x=None: {"ok": True})
     mail.set_autoresponder("alice@ex.com", {"subject": "Away", "body": "Back soon", "from_name": 'Carol "CJ" <x>\\'})
     assert s["autoresponders"]["alice@ex.com"]["from_name"] == "Carol CJ x"
+    assert s["autoresponders"]["alice@ex.com"]["bcc"] == ""
     with pytest.raises(mail.MailError):
         mail.set_autoresponder("nobody@ex.com", {"subject": "a", "body": "b"})
     with pytest.raises(mail.MailError):
@@ -156,3 +157,28 @@ def test_ip_address_is_not_a_mail_domain():
         mail._ensure_domain({"domains": {}}, "192.168.0.100")
     s = {"domains": {"192.168.0.100": {"routing": "auto"}}}
     assert mail._ensure_domain(s, "192.168.0.100") is s["domains"]["192.168.0.100"]  # an existing one keeps working
+
+
+def test_autoresponder_blind_copy(monkeypatch):
+    s = state()
+    monkeypatch.setattr(mail, "load", lambda: s)
+    monkeypatch.setattr(mail, "save", lambda x: None)
+    monkeypatch.setattr(mail, "apply", lambda x=None: {"ok": True})
+    mail.set_autoresponder("alice@ex.com", {"subject": "Away", "body": "Back soon", "bcc": " Boss@Corp.com "})
+    ar = s["autoresponders"]["alice@ex.com"]
+    assert ar["bcc"] == "Boss@corp.com" and len(ar["bcc_token"]) == 24
+    # the reply carries the marker, and Postfix adds the recipient for that marker only
+    t = mail.render_user_sieve(s, "alice@ex.com")
+    assert f"X-Aurora-Autoreply: {ar['bcc_token']}\nContent-Type: text/plain; charset=utf-8" in t and ":mime" in t
+    assert "Boss@corp.com" not in t                                  # the address itself never goes into the reply
+    assert mail.render_autoreply_bcc(s) == f"/^X\\-Aurora\\-Autoreply: {ar['bcc_token']}\\s*$/ BCC Boss@corp.com\n"
+    token = ar["bcc_token"]
+    mail.set_autoresponder("alice@ex.com", {"subject": "Away", "body": "<b>Back</b>", "html": True, "bcc": "boss@corp.com"})
+    assert s["autoresponders"]["alice@ex.com"]["bcc_token"] == token  # saving again keeps the marker
+    assert f"X-Aurora-Autoreply: {token}\nContent-Type: text/html" in mail.render_user_sieve(s, "alice@ex.com")
+    # no BCC: an ordinary reply, and nothing in the table
+    mail.set_autoresponder("alice@ex.com", {"subject": "Away", "body": "Back soon", "bcc": ""})
+    assert "X-Aurora-Autoreply" not in mail.render_user_sieve(s, "alice@ex.com") and mail.render_autoreply_bcc(s) == "\n"
+    for bad in ("not an address", "alice@ex.com", "a@b.com\nBcc: x@y.com"):
+        with pytest.raises(mail.MailError):
+            mail.set_autoresponder("alice@ex.com", {"subject": "a", "body": "b", "bcc": bad})

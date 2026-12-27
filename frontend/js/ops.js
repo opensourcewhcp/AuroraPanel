@@ -1959,7 +1959,7 @@ window.AuroraOps = (ui) => {
         status: () => !S.twofa ? null : (S.twofa.enabled ? on() : warn("off, recommended")) },
       { view: "panelhttps", icon: "lock", title: "Panel HTTPS", desc: "Encrypt the connection to this panel; switch to a trusted certificate.", core: true,
         status: () => !S.https ? null : (S.https.source && S.https.source !== "none" ? on(S.https.source === "self" ? "self-signed" : "trusted") : off()) },
-      { view: "autossl", icon: "autossl", title: "AutoSSL", desc: "Free Let's Encrypt certificates for every site and the mail host, renewed automatically.",
+      { view: "autossl", icon: "t_autossl", title: "AutoSSL", desc: "Free Let's Encrypt certificates for every site and the mail host, renewed automatically.",
         status: () => !S.autossl ? null : (S.autossl.enabled ? on() : off()) },
       { view: "ssl", icon: "lock", title: "SSL/TLS Certificates", desc: "Every certificate on the server: issue, renew, upload or inspect.",
         status: () => !S.ssl ? null : on(`${num0(S.ssl.certs && S.ssl.certs.length)} certs`) },
@@ -1979,16 +1979,16 @@ window.AuroraOps = (ui) => {
         status: () => (S.slack && S.slack.enabled) ? on("Slack on") : null },
     ];
     // Render the grid at once; each card carries a status slot that fills in when its call lands.
-    const hero = el("div", { class: "card mx-hero" }, el("div", { class: "loading", text: "Checking your defences…" }));
+    const hero = el("div", { class: "card gs-hero" }, el("div", { class: "loading", text: "Checking your defences…" }));
     body.append(hero);
     const slots = new Map();
     body.append(el("div", { class: "gs-grid" }, TOOLS.map((t) => {
       const slot = el("span", { class: "gs-status" });
       slots.set(t, slot);
       return el("button", { type: "button", class: "card gs-card", onclick: () => navigate(t.view) }, [
-        el("div", { class: "gs-head" }, [el("span", { class: "gs-ico" }, icon(t.icon, 20)), el("b", { class: "grow", text: t.title }), slot]),
+        el("div", { class: "gs-head" }, [el("span", { class: "gs-ico" }, icon(t.icon, 20)), el("b", { class: "gs-title", text: t.title })]),
         el("p", { class: "muted gs-desc", text: t.desc }),
-        el("span", { class: "gs-open", text: "Open →" }),
+        el("div", { class: "gs-foot" }, [slot, el("span", { class: "gs-gear", title: "Open" }, icon("gear", 16))]),
       ]);
     })));
     const paint = () => {
@@ -1999,21 +1999,35 @@ window.AuroraOps = (ui) => {
         if (s) slot.append(pill(s.text, s.tone));
         else if (t.core) slot.append(pill("check", "warn"));
       });
-      const core = TOOLS.filter((t) => t.core).map((t) => t.status && t.status());
+      const coreTools = TOOLS.filter((t) => t.core);
+      const core = coreTools.map((t) => t.status && t.status());
       const done = core.every((s) => s !== null && s !== undefined);
       const onCount = core.filter((s) => s && s.tone === "good").length;
-      hero.className = `card mx-hero ${!done ? "" : onCount === core.length ? "good" : onCount >= core.length - 1 ? "" : "warn"}`;
+      const all = onCount === core.length;
+      hero.className = `card gs-hero ${!done ? "" : all ? "good" : "warn"}`;
       hero.innerHTML = "";
       const ah = S.apache;
-      const heroAct = el("div", { class: "mx-hero-act" }, [
-        btn("Run security report", () => navigate("secreport"), "btn-primary"),
-        ah && ah.available && ah.ok < ah.total ? btn(`Harden web server (${ah.total - ah.ok} to fix)`, () => runFix("apache_harden", paint), "btn-ghost") : null,
-      ].filter(Boolean));
-      hero.append(el("div", { class: "mx-hero-ico" }, icon("shield", 28)),
-        el("div", { class: "mx-hero-txt" }, [
-          el("h3", { text: `${onCount} of ${core.length} core protections on` }),
-          el("p", { class: "muted", text: onCount === core.length ? "WAF, Fail2ban, two-factor login, Panel HTTPS and the firewall are all on. Nicely hardened." : "Turn on the ones marked below to harden this server: two-factor login, the WAF, Fail2ban, Panel HTTPS and the firewall." }),
-        ]), heroAct);
+      // A ring that fills with the share of protections that are on, the count in its middle.
+      const R = 17, C = 2 * Math.PI * R;
+      const ring = el("div", { class: "gs-ring", html:
+        `<svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><circle class="gs-ring-bg" cx="22" cy="22" r="${R}"/>` +
+        `<circle class="gs-ring-fg" cx="22" cy="22" r="${R}" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${(C * (1 - onCount / core.length)).toFixed(2)}" transform="rotate(-90 22 22)"/></svg>` });
+      ring.append(el("b", { text: `${onCount}/${core.length}` }));
+      // One chip per protection: which are on, which still need turning on. A chip opens its tool.
+      const chips = el("div", { class: "gs-chips" }, coreTools.map((t, i) => {
+        const s = core[i], ok = !!(s && s.tone === "good");
+        return el("button", { type: "button", class: `gs-chip ${s == null ? "wait" : ok ? "on" : "off"}`, title: s == null ? "Checking…" : ok ? "On" : "Not on yet, click to open",
+          onclick: () => navigate(t.view) }, [icon(s == null ? "dot" : ok ? "check" : "warning", 13), el("span", { text: t.title })]);
+      }));
+      hero.append(ring,
+        el("div", { class: "gs-hero-txt" }, [
+          el("h3", { text: all ? "All core protections are on" : `${onCount} of ${core.length} core protections on` }),
+          chips,
+        ]),
+        el("div", { class: "gs-hero-act" }, [
+          ah && ah.available && ah.ok < ah.total ? btn(`Harden web server (${ah.total - ah.ok} to fix)`, () => runFix("apache_harden", paint), "btn-ghost btn-sm") : null,
+          btn("Run security report", () => navigate("secreport"), "btn-primary btn-sm"),
+        ].filter(Boolean)));
     };
     // Fire all status calls; repaint as each resolves.
     [["guard", API.guard], ["twofa", API.twofaStatus], ["waf", API.waf], ["f2b", API.fail2ban], ["fw", API.firewall],
