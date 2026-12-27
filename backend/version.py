@@ -13,7 +13,7 @@ import urllib.error
 import urllib.request
 from . import problems
 
-VERSION = "1.2.34"
+VERSION = "1.2.35"
 LABEL = "v" + VERSION
 RELEASED = "2026-12-27"
 VERSION_URL = "https://aurora51.com/version.json"

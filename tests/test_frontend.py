@@ -393,3 +393,14 @@ def test_global_security_cards_and_strip():
         assert re.search(rf"^\s+{name}: '", app_js, re.M), name
     # the strip: a ring with the count and one chip per core protection
     assert 'class: "card gs-hero"' in ops and 'class: "gs-chips"' in ops and "gs-ring-fg" in ops and ".gs-chip.off" in css
+
+
+def test_a_request_in_the_ip_dialog_opens_whole():
+    """The request column is cut to fit: a click shows the whole request, who asked and where from."""
+    js = (Path(__file__).resolve().parent.parent / "frontend" / "js" / "extras.js").read_text(encoding="utf-8")
+    part = js[js.index("const openReq"):js.index("// actions", js.index("const openReq"))]
+    assert "mx-req-open" in part and "openReq(ev.currentTarget, r)" in part
+    assert 'part("Request", line)' in part and 'part("Identifies as", r.ua)' in part and "Copy request" in part
+    css = (Path(__file__).resolve().parent.parent / "frontend" / "css" / "style.css").read_text(encoding="utf-8")
+    rule = css[css.index(".mx-req-val {"):]
+    assert "overflow-wrap: anywhere" in rule[:rule.index("}")]

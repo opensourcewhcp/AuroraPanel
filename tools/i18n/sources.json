@@ -3326,6 +3326,7 @@
 "backend/mail.py"
 ],
 "Came from": [
+"frontend/js/extras.js",
 "frontend/js/mail.js"
 ],
 "Can be set to never expire": [
@@ -3821,6 +3822,9 @@
 ],
 "Click Generate for a strong one, and save it, it can't be shown again later.": [
 "frontend/js/app.js"
+],
+"Click a request to see all of it.": [
+"frontend/js/extras.js"
 ],
 "Click again": [
 "frontend/js/extras.js",
@@ -4357,6 +4361,9 @@
 ],
 "Copy password": [
 "frontend/js/app.js"
+],
+"Copy request": [
+"frontend/js/extras.js"
 ],
 "Copy sites from Apache": [
 "frontend/js/nginx.js"

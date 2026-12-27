@@ -262,11 +262,29 @@ window.AuroraExtras = (ui) => {
         el("thead", {}, el("tr", {}, ["Time", "Service", "User", "Log line"].map((h) => el("th", { text: h })))),
         el("tbody", {}, lg.recent.map((r) => el("tr", {}, [el("td", { class: "mx-time", text: t2s(r.ts) }), el("td", { text: r.source || "" }), el("td", { text: r.user || "" }),
           el("td", {}, el("span", { class: "mx-url", title: r.detail || "", text: r.detail || "" }))])))]))]));
-      if (w.recent.length) body.append(card("Latest requests", [el("div", { class: "table-wrap mx-table-wrap", style: "max-height:320px" }, el("table", { class: "mx-table" }, [
-        el("thead", {}, el("tr", {}, ["Time", "Site", "Request", "Status", "Size"].map((h, i) => el("th", { class: i >= 3 ? "num" : "", text: h })))),
-        el("tbody", {}, w.recent.map((r) => el("tr", {}, [el("td", { class: "mx-time", text: t2s(r.ts) }), el("td", { class: "mx-ell", text: r.site }),
-          el("td", {}, [el("span", { class: "muted", text: r.method + " " }), el("span", { class: "mx-url", title: r.url, text: r.url })]),
-          el("td", { class: "num" }, el("span", { class: `mx-st ${statusKind(r.status)}`, text: r.status })), el("td", { class: "num", text: fmtBytes(r.size) })])))]))]));
+      if (w.recent.length) {
+        // a long request is cut in the row, so a click opens it whole underneath, with who asked and where from
+        const openReq = (row, r) => {
+          const nxt = row.nextElementSibling;
+          if (nxt && nxt.classList.contains("mx-req-row")) { nxt.remove(); row.classList.remove("open"); return; }
+          const line = `${r.method} ${r.url}`;
+          const part = (label, value) => value ? el("div", { class: "mx-req-part" }, [el("span", { class: "mx-req-label", text: label }), el("code", { class: "mx-req-val", text: value })]) : null;
+          row.classList.add("open");
+          row.after(el("tr", { class: "mx-req-row" }, el("td", { colspan: "5" }, el("div", { class: "mx-req" }, [
+            part("Request", line), part("Identifies as", r.ua), part("Came from", r.ref && r.ref !== "-" ? r.ref : ""),
+            el("div", { class: "mx-req-act" }, el("button", { type: "button", class: "btn btn-sm btn-ghost", text: "Copy request",
+              onclick: async () => toast(await copyText(line) ? "Copied" : "Copy failed", "good") })),
+          ].filter(Boolean)))));
+        };
+        body.append(card("Latest requests", [
+          el("p", { class: "muted mx-small mx-req-hint", text: "Click a request to see all of it." }),
+          el("div", { class: "table-wrap mx-table-wrap", style: "max-height:420px" }, el("table", { class: "mx-table" }, [
+            el("thead", {}, el("tr", {}, ["Time", "Site", "Request", "Status", "Size"].map((h, i) => el("th", { class: i >= 3 ? "num" : "", text: h })))),
+            el("tbody", {}, w.recent.map((r) => el("tr", { class: "mx-req-open", onclick: (ev) => openReq(ev.currentTarget, r) }, [
+              el("td", { class: "mx-time", text: t2s(r.ts) }), el("td", { class: "mx-ell", text: r.site }),
+              el("td", {}, [el("span", { class: "muted", text: r.method + " " }), el("span", { class: "mx-url", title: r.url, text: r.url })]),
+              el("td", { class: "num" }, el("span", { class: `mx-st ${statusKind(r.status)}`, text: r.status })), el("td", { class: "num", text: fmtBytes(r.size) })])))]))]));
+      }
       // actions
       foot.innerHTML = "";
       const act = async (fn, ok) => { if (await call(fn, ok)) { await load(); if (onChange) onChange(); } };
