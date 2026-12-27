@@ -1463,6 +1463,7 @@
 ],
 "Account": [
 "frontend/index.html",
+"frontend/js/app.js",
 "frontend/js/cloud.js",
 "frontend/js/mail.js"
 ],

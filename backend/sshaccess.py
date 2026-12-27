@@ -59,7 +59,32 @@ def status() -> dict:
                 en = subprocess.run(["systemctl", "is-enabled", unit], capture_output=True, text=True)
                 enabled = en.stdout.strip()
                 break
-    return {"supported": IS_LINUX, "active": active, "enabled": enabled, "config": _sshd_config()}
+    acc = accounts()
+    return {"supported": IS_LINUX, "active": active, "enabled": enabled, "config": _sshd_config(),
+            "accounts": acc["accounts"], "default_account": acc["default"]}
+
+
+_NO_LOGIN = ("nologin", "false", "sync", "halt", "shutdown")
+
+
+def accounts() -> dict:
+    """The accounts somebody can log in to over SSH: the normal users, then root.
+    A server that only has root (most rented servers) still gets its keys managed."""
+    try:
+        import pwd
+    except ImportError:
+        return {"accounts": [], "default": ""}
+    names = []
+    for u in sorted(pwd.getpwall(), key=lambda u: u.pw_uid):
+        if not (1000 <= u.pw_uid < 60000) or u.pw_shell.rsplit("/", 1)[-1] in _NO_LOGIN:
+            continue
+        if re.match(r"^[a-z_][a-z0-9_-]{0,31}$", u.pw_name) and Path(u.pw_dir).is_dir():
+            names.append(u.pw_name)
+    names.append("root")
+    from . import files
+    owner = files.default_user()
+    default = owner.pw_name if owner and owner.pw_name in names else names[0]
+    return {"accounts": names, "default": default}
 
 
 def restart() -> dict:

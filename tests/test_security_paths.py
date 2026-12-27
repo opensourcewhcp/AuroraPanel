@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 import types
+from pathlib import Path
 
 import pytest
 
@@ -498,3 +499,23 @@ def test_ban_times_say_when_a_ban_began(nft, monkeypatch):
     monkeypatch.setattr(guard.time, "time", lambda: 1000)
     guard.ban("203.0.113.0/24")
     assert guard.ban_times(["203.0.113.9", "8.8.8.8", "junk"]) == {"203.0.113.9": 1000}
+
+
+def test_a_server_with_only_root_still_gets_its_keys_managed(tmp_path, monkeypatch):
+    def user(name, uid, home, shell="/bin/bash"):
+        return types.SimpleNamespace(pw_name=name, pw_uid=uid, pw_dir=str(home), pw_shell=shell)
+    people = [user("root", 0, tmp_path), user("daemon", 1, tmp_path, "/usr/sbin/nologin")]
+    monkeypatch.setitem(sys.modules, "pwd", types.SimpleNamespace(getpwall=lambda: people))
+    from backend import files
+    monkeypatch.setattr(files, "default_user", lambda: None)
+    assert sshaccess.accounts() == {"accounts": ["root"], "default": "root"}
+    # a normal login comes first and is the one shown; an account that cannot log in is left out
+    people += [user("bob", 1001, tmp_path), user("ftponly", 1002, tmp_path, "/usr/sbin/nologin")]
+    assert sshaccess.accounts() == {"accounts": ["bob", "root"], "default": "bob"}
+    monkeypatch.setattr(files, "default_user", lambda: people[0])
+    assert sshaccess.accounts()["default"] == "root"
+    st = sshaccess.status()
+    assert st["accounts"] == ["bob", "root"] and st["default_account"] == "root"
+    src = (Path(__file__).resolve().parents[1] / "frontend" / "js" / "app.js").read_text(encoding="utf-8")
+    view = src[src.index("function viewSSH"):src.index("// ---- IP Blocker ----")]
+    assert "st.default_account" in view and "sysUser()" not in view

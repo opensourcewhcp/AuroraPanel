@@ -5931,10 +5931,14 @@
     const status = el("div", { id: "ssh-status" }, el("div", { class: "loading", text: "Loading…" }));
     const keysWrap = el("div", { style: "margin-top:16px" });
     root.append(status, keysWrap);
-    let userSel = sysUser();
+    let userSel = "";
+    let accounts = [];
     const load = async () => {
       await guardedLoad(async () => {
         const st = await API.sshStatus();
+        accounts = st.accounts || [];
+        // a server with only root has no normal login to fall back on: its keys are root's
+        if (!accounts.includes(userSel)) userSel = st.default_account || accounts[0] || "root";
         status.innerHTML = "";
         if (!st.supported) { status.append(el("p", { class: "empty", text: "SSH management is Linux-only." })); return; }
         const c = st.config;
@@ -5953,12 +5957,16 @@
       });
     };
     async function loadKeys() {
-      await state.meReady;
-      userSel = sysUser();
-      const data = await API.sshKeys(userSel);
+      let data;
+      try { data = await API.sshKeys(userSel); }
+      catch (e) { keysWrap.innerHTML = ""; keysWrap.append(el("p", { class: "empty", text: e.message })); return; }
       keysWrap.innerHTML = "";
+      const pick = accounts.length > 1 ? el("select", { class: "ssh-acct", title: "Account", style: "width:auto;min-width:150px;flex:0 0 auto",
+        onchange: (ev) => { userSel = ev.target.value; loadKeys(); } },
+        accounts.map((a) => el("option", { value: a, text: a, ...(a === userSel ? { selected: "selected" } : {}) }))) : null;
       const addForm = el("div", { class: "card", style: "margin-bottom:16px" }, [
-        el("h3", { text: `Authorized keys for ${userSel}` }),
+        el("div", { style: "display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px" },
+          [el("h3", { text: `Authorized keys for ${userSel}`, style: "margin:0" }), pick].filter(Boolean)),
         el("textarea", { id: "ssh-newkey", class: "editor", style: "min-height:80px", placeholder: "ssh-ed25519 AAAA… user@host" }),
         el("div", { style: "margin-top:10px" }, el("button", { class: "btn btn-sm btn-primary", text: "Add key", onclick: async () => {
           try { await API.sshKeyAdd(userSel, $("#ssh-newkey").value.trim()); toast("Key added", "good"); loadKeys(); }
