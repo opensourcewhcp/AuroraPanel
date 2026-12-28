@@ -1,4 +1,9 @@
-"""UltraSonic VPN: a tunnel whose packets look like a WebRTC voice or video call.
+"""UltraSonic VPN: a tunnel whose traffic is dressed up so a network that blocks VPNs lets it through.
+
+Three disguises, the panel user picks one:
+  webrtc  every packet looks like part of a WebRTC video call (STUN + RTP), over UDP.
+  obfs    uniform random-looking bytes, no fingerprint at all, over UDP.
+  tls     a real TLS (HTTPS) connection over TCP; a visitor without a valid token gets a plain web page.
 
 The engine is one stdlib-only file (ultrasonic_engine.py). This module runs it as a sandboxed systemd
 service, keeps its users (one login per device), and hands each user the client: the same file plus the
@@ -29,21 +34,33 @@ ENGINE_SRC = Path(__file__).with_name("ultrasonic_engine.py")
 ENGINE = Path("/usr/local/lib/aurora/ultrasonic/ultrasonic.py")
 STATE = STATE_DIR / "ultrasonic.json"
 USERS = STATE_DIR / "ultrasonic-users.json"
+TLS_DIR = STATE_DIR / "ultrasonic-tls"
+CERT = TLS_DIR / "cert.pem"
+KEY = TLS_DIR / "key.pem"
 UNIT = "aurora-ultrasonic"
 UNIT_FILE = Path(f"/etc/systemd/system/{UNIT}.service")
 STATS = Path("/run/aurora-ultrasonic/stats.json")
 ACCESS = ("internet", "lan")
+DISGUISES = ("webrtc", "obfs", "tls")
 SOCKS = "127.0.0.1:1080"
 TEST_HOST = "aurora51.com"
-_DEFAULT = {"port": 3478, "access": "internet", "configured": False, "users": []}
+_DEFAULT = {"port": 3478, "access": "internet", "disguise": "webrtc", "configured": False, "users": []}
 _PASSWORD = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.~+=@:,-]{11,127}$")
-# Ports whose own protocol is well known: call traffic on them stands out, or they are taken on most servers.
+# UDP ports whose own protocol is well known: a disguised call on them stands out, or they are usually taken.
 _ODD_PORTS = {53: "DNS", 67: "DHCP", 68: "DHCP", 123: "NTP", 137: "NetBIOS", 161: "SNMP", 500: "IPsec",
               1900: "UPnP", 4500: "IPsec", 5353: "mDNS (.local names)"}
 
 
 def _state() -> dict:
     return load_json(STATE, _DEFAULT)
+
+
+def _proto(disguise: str) -> str:
+    return "tcp" if disguise == "tls" else "udp"
+
+
+def _default_port(disguise: str) -> int:
+    return 443 if disguise == "tls" else 3478
 
 
 def _python() -> str:
@@ -61,6 +78,11 @@ def _python() -> str:
 def _unit_text(s: dict) -> str:
     py = _python()
     home = "read-only" if py.startswith(("/home/", "/root/")) else "yes"
+    mode = s["disguise"]
+    args = [f"server --listen 0.0.0.0:{s['port']} --users {USERS} --access {s['access']} "
+            f"--mode {mode} --stats {STATS}"]
+    if mode == "tls":
+        args.append(f"--cert {CERT} --key {KEY}")
     return "\n".join([
         "# Managed by AuroraPanel, edits here are overwritten.",
         "[Unit]",
@@ -70,8 +92,7 @@ def _unit_text(s: dict) -> str:
         "",
         "[Service]",
         "Type=simple",
-        f"ExecStart={py} {ENGINE} server --listen 0.0.0.0:{s['port']} --users {USERS} "
-        f"--access {s['access']} --stats {STATS}",
+        f"ExecStart={py} {ENGINE} {' '.join(args)}",
         "ExecReload=/bin/kill -HUP $MAINPID",
         # always: a reload signal that lands before the engine is ready ends it "cleanly",
         # and it must come back (with the new users) all the same.
@@ -81,11 +102,13 @@ def _unit_text(s: dict) -> str:
         "NoNewPrivileges=yes",
         "ProtectSystem=strict",
         f"ProtectHome={home}",
+        f"ReadWritePaths={TLS_DIR}",
         "PrivateTmp=yes",
         "PrivateDevices=yes",
         "ProtectKernelTunables=yes",
         "ProtectControlGroups=yes",
         "CapabilityBoundingSet=CAP_NET_BIND_SERVICE",
+        "AmbientCapabilities=CAP_NET_BIND_SERVICE",
         "RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK",
         "",
         "[Install]",
@@ -111,6 +134,30 @@ def _install_engine():
     return False
 
 
+def _openssl() -> str:
+    o = shutil.which("openssl", path=APT_ENV["PATH"] + ":" + os.environ.get("PATH", ""))
+    if not o:
+        raise VPNError("openssl is needed for the TLS disguise, install it and try again")
+    return o
+
+
+def _ensure_cert(cn: str):
+    """A self-signed certificate for the TLS disguise. The client trusts it by its fingerprint
+    (handed out with the connect command), not through a certificate authority."""
+    if CERT.exists() and KEY.exists():
+        return
+    TLS_DIR.mkdir(parents=True, exist_ok=True)
+    run([_openssl(), "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
+         "-nodes", "-keyout", str(KEY), "-out", str(CERT), "-days", "3650", "-subj", f"/CN={cn or 'localhost'}"],
+        timeout=60)
+    os.chmod(KEY, 0o600)
+
+
+def _fingerprint() -> str:
+    out = run([_openssl(), "x509", "-in", str(CERT), "-noout", "-fingerprint", "-sha256"]).stdout
+    return out.split("=", 1)[1].strip().replace(":", "").lower()
+
+
 def _reload_users(s: dict):
     """New user table without dropping the sessions of everyone else."""
     _write_users(s)
@@ -118,9 +165,11 @@ def _reload_users(s: dict):
         run(["systemctl", "reload", UNIT], timeout=30)
 
 
-def _port_busy(port: int) -> bool:
+def _port_busy(port: int, proto: str = "udp") -> bool:
+    fam = socket.SOCK_DGRAM if proto == "udp" else socket.SOCK_STREAM
     try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as t:
+        with socket.socket(socket.AF_INET, fam) as t:
+            t.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             t.bind(("0.0.0.0", port))
         return False
     except OSError:
@@ -131,34 +180,44 @@ def install() -> jobs.Job:
     raise VPNError("UltraSonic is part of AuroraPanel, there is nothing to install")
 
 
-def setup(port: int = 3478, access: str = "internet") -> dict:
+def setup(port=None, access: str = "internet", disguise: str = "webrtc") -> dict:
     """Create the server, or change its options. The users stay."""
     require_linux()
+    if disguise not in DISGUISES:
+        raise VPNError("Disguise must be webrtc, obfs or tls")
+    if access not in ACCESS:
+        raise VPNError("Access must be internet or lan")
+    proto = _proto(disguise)
+    if port is None or port == "":
+        port = _default_port(disguise)
     try:
         port = int(port)
     except (TypeError, ValueError):
         raise VPNError("Invalid port")
     if not 1 <= port <= 65535:
         raise VPNError("Invalid port")
-    if port in _ODD_PORTS:
+    if proto == "udp" and port in _ODD_PORTS:
         raise VPNError(f"UDP {port} belongs to {_ODD_PORTS[port]}. Pick another port, for example 3478.")
-    if access not in ACCESS:
-        raise VPNError("Access must be internet or lan")
     s = _state()
     old_port = s["port"] if s["configured"] else None
+    old_proto = _proto(s["disguise"]) if s["configured"] else None
     running = unit_state(UNIT)["active"]
-    if (port != old_port or not running) and _port_busy(port):
-        raise VPNError(f"UDP port {port} is already used by another program on this server")
-    s.update(port=port, access=access, configured=True)
+    changed = (port, proto) != (old_port, old_proto)
+    if (changed or not running) and _port_busy(port, proto):
+        where = "the web server" if proto == "tcp" and port in (443, 80) else "another program"
+        raise VPNError(f"{proto.upper()} port {port} is already used by {where} on this server")
+    if disguise == "tls":
+        _ensure_cert((endpoint() or "localhost").split(":")[0])
+    s.update(port=port, access=access, disguise=disguise, configured=True)
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     save_json(STATE, s)
     _write_users(s)
     _install_engine()
     UNIT_FILE.write_text(_unit_text(s), encoding="utf-8")
     run(["systemctl", "daemon-reload"], timeout=30)
-    if old_port and old_port != port:
-        ufw_close(old_port, "udp")
-    ufw_open(port, "udp")
+    if old_port and (old_port, old_proto) != (port, proto):
+        ufw_close(old_port, old_proto)
+    ufw_open(port, proto)
     run(["systemctl", "enable", UNIT], timeout=30)
     run(["systemctl", "restart", UNIT], timeout=60)
     return status()
@@ -202,8 +261,8 @@ def status() -> dict:
                       "last_seen": int(l["last_seen"]) if l.get("last_seen") else None,
                       "endpoint": l.get("addr"), "rx": int(l.get("rx") or 0), "tx": int(l.get("tx") or 0)})
     return {"installed": installed, "configured": bool(s["configured"]) and UNIT_FILE.exists(), **u,
-            "port": s["port"], "proto": "udp", "access": s["access"], "users": users,
-            "disguise": "WebRTC call (STUN + RTP)", "keepalive": 10, "socks": SOCKS}
+            "port": s["port"], "proto": _proto(s["disguise"]), "access": s["access"], "disguise": s["disguise"],
+            "users": users, "keepalive": 10, "socks": SOCKS}
 
 
 def control(action: str) -> dict:
@@ -263,15 +322,23 @@ def set_disabled(name: str, disabled: bool) -> dict:
     return {"ok": True}
 
 
+def _client_command(engine: str, s: dict, u: dict, server: str) -> str:
+    parts = [engine, "ultrasonic.py", "client",
+             "--server", server, "--listen", SOCKS, "--user", u["name"], "--pass", u["password"],
+             "--mode", s["disguise"]]
+    if s["disguise"] == "tls":
+        parts += ["--pin", _fingerprint(), "--sni", server.rsplit(":", 1)[0]]
+    return " ".join(parts)
+
+
 def client_config(name: str) -> dict:
     """What one device needs: the client file and the command that starts it."""
     s = _state()
     u = _user(s, name)
     server = f"{endpoint()}:{s['port']}"
-    args = f"client --server {server} --listen {SOCKS} --user {u['name']} --pass {u['password']}"
     return {"name": name, "filename": "ultrasonic.py", "script": ENGINE_SRC.read_text(encoding="utf-8").replace("\r\n", "\n"),
-            "server": server, "password": u["password"], "socks": SOCKS,
-            "config": f"python3 ultrasonic.py {args}", "windows": f"py ultrasonic.py {args}"}
+            "server": server, "password": u["password"], "socks": SOCKS, "disguise": s["disguise"], "proto": _proto(s["disguise"]),
+            "config": _client_command("python3", s, u, server), "windows": _client_command("py", s, u, server)}
 
 
 # ---- self-test ---------------------------------------------------------------------------------------------
@@ -318,7 +385,7 @@ def _socks_fetch(port: int, host: str, timeout: float = 20) -> bytes:
 
 
 def selftest() -> jobs.Job:
-    """Run a real client on this server against the real UDP port and fetch a page through the tunnel."""
+    """Run a real client on this server against the real port and fetch a page through the tunnel."""
     def fn(log):
         st = status()
         if not st["configured"] or not st["active"]:
@@ -327,18 +394,21 @@ def selftest() -> jobs.Job:
         user = next((u for u in s["users"] if not u.get("disabled")), None)
         if not user:
             raise VPNError("Add a user first, the self-test signs in as one")
-        stun = _stun_ok(s["port"])
-        log(f"{'✔' if stun else '✖'} The server answers the call check (STUN) on UDP {s['port']}")
-        if not stun:
-            raise VPNError("The server did not answer on its UDP port")
+        mode = s["disguise"]
+        if mode == "webrtc":
+            ok = _stun_ok(s["port"])
+            log(f"{'✔' if ok else '✖'} The server answers the call check (STUN) on UDP {s['port']}")
+            if not ok:
+                raise VPNError("The server did not answer on its UDP port")
         port = _free_tcp_port()
-        proc = subprocess.Popen(
-            [sys.executable, str(ENGINE_SRC), "client", "--server", f"127.0.0.1:{s['port']}",
-             "--listen", f"127.0.0.1:{port}", "--user", user["name"]],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
-            env={**os.environ, "ULTRASONIC_PASS": user["password"]})
+        argv = [sys.executable, str(ENGINE_SRC), "client", "--server", f"127.0.0.1:{s['port']}",
+                "--listen", f"127.0.0.1:{port}", "--user", user["name"], "--mode", mode]
+        if mode == "tls":
+            argv += ["--pin", _fingerprint(), "--sni", "localhost"]
+        proc = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                stdin=subprocess.DEVNULL, env={**os.environ, "ULTRASONIC_PASS": user["password"]})
         try:
-            log(f"• Test client started, signed in as {user['name']}")
+            log(f"• Test client started ({mode}), signed in as {user['name']}")
             up = False
             for _ in range(50):
                 try:
@@ -361,7 +431,7 @@ def selftest() -> jobs.Job:
             log("• Stopped the test client")
         if not ok:
             raise VPNError("Nothing came back through the tunnel. Is this server online?")
-        log("✔ UltraSonic works. Remote devices additionally need the UDP port forwarded on your router.")
+        log("✔ UltraSonic works. Remote devices additionally need the port forwarded on your router.")
         return {"ok": True}
     return jobs.launch_fn("UltraSonic self-test", fn, meta={"vpn": "ultrasonic"})
 
@@ -369,7 +439,7 @@ def selftest() -> jobs.Job:
 def external_evidence(port: int, proto: str) -> str | None:
     """A user connected right now from a public address proves the port is open."""
     s = _state()
-    if not s["configured"] or proto != "udp" or int(port) != s["port"]:
+    if not s["configured"] or proto != _proto(s["disguise"]) or int(port) != s["port"]:
         return None
     st = status()
     if not st["active"]:

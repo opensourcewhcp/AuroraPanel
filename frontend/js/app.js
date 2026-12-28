@@ -8719,33 +8719,44 @@
   }
 
   // ---- UltraSonic VPN ----
-  // A tunnel dressed as a WebRTC call. It is a SOCKS5 proxy on the device, not a routed VPN, so it has
+  // A tunnel with a choice of disguises. It is a SOCKS5 proxy on the device, not a routed VPN, so it has
   // its own wide card under the three VPN servers. Every option carries an "i": what Deep Packet
   // Inspection can make of it.
   const US_ACCESS = { internet: "Internet only", lan: "Internet and home network" };
-  const US_DPI = {
-    disguise: { title: "Disguise: WebRTC call", risk: "medium", kind: "warn", text: [
+  // Each disguise, with what Deep Packet Inspection can still tell about it.
+  const US_DISGUISE = {
+    webrtc: { label: "WebRTC call (STUN + RTP)", short: "WebRTC call", proto: "udp", risk: "medium", kind: "warn", text: [
       "Every packet looks like part of a video call: a STUN check first, then RTP audio and video packets with encrypted contents. A filter that sorts traffic by protocol sees a call, not a VPN.",
       "Closer inspection can notice what a real call has and this does not: no DTLS handshake before the media, no RTCP reports beside it, and packet timing that follows your downloads and not a camera.",
-      "No disguise is a guarantee. This one is made for networks that block known VPN protocols." ] },
-    port: { title: "UDP port", risk: "low to medium", kind: "warn", text: [
-      "Calls use many different UDP ports, and 3478 is the one call servers (STUN) normally listen on, so it draws the least attention.",
-      "A port that belongs to another protocol, such as 53, 123 or 443, makes call packets look out of place. That is the kind of mismatch inspection looks for.",
-      "A network that blocks or slows down all UDP stops this tunnel on any port." ] },
+      "Runs over UDP, so a network that blocks or throttles UDP stops it." ] },
+    obfs: { label: "Obfuscated (random bytes)", short: "Obfuscated", proto: "udp", risk: "low to medium", kind: "warn", text: [
+      "Every packet is uniform random-looking bytes with no header, so there is no protocol to recognise and nothing to fingerprint. The server never answers a packet without a valid key, so a probe gets silence.",
+      "A network that only lets known protocols through can block exactly this: traffic it cannot classify. Some networks also flag a steady flow of high-entropy packets.",
+      "Runs over UDP, so a network that blocks or throttles UDP stops it." ] },
+    tls: { label: "TLS (HTTPS) with decoy", short: "TLS (HTTPS)", proto: "tcp", risk: "low", kind: "good", text: [
+      "The tunnel is a real TLS connection, so on the wire it is an ordinary HTTPS flow, the same shape as visiting a website.",
+      "Anyone who connects without the right token, a prober included, is served a plain web page, the way a web server answers a stranger. Nothing gives the tunnel away.",
+      "The certificate is self-signed unless you point it at a real one, which a close look can notice. Runs over TCP, so it also works where UDP is blocked." ] },
+  };
+  const US_DPI = {
+    port: { title: "Port", risk: "low to medium", kind: "warn", text: [
+      "For the call disguise, 3478 is the port call servers (STUN) use, so it draws the least attention. For the TLS disguise, 443 is the normal HTTPS port and fits best.",
+      "A port that belongs to another protocol, such as 53, 123 or (for UDP) 443, makes the traffic look out of place. That is the kind of mismatch inspection looks for.",
+      "Whatever the port, forward it on your router so devices can reach the server from outside." ] },
     logins: { title: "Logins", risk: "medium when probed", kind: "warn", text: [
-      "Each user has their own keys. A packet without a valid key gets no answer at all, so nobody can tell from the tunnel traffic that a server is waiting here.",
-      "The server does answer the plain STUN check from anyone, as a call server would. Its answer is shorter than a real STUN server's, so somebody who probes the port on purpose can tell the two apart.",
-      "The same user on the same address all day, every day, is itself a pattern. Calls are usually shorter." ] },
+      "Each user has their own keys. A packet or connection without a valid login is turned away, so the tunnel traffic alone does not show a server is waiting here.",
+      "With the call disguise the server still answers the plain STUN check from anyone, and its answer is shorter than a real STUN server's, so a deliberate probe can tell them apart. The obfuscated and TLS disguises answer a probe with silence or a web page.",
+      "The same user on the same address all day is itself a pattern. Calls are usually shorter." ] },
     access: { title: "What users can reach", risk: "none", kind: "good", text: [
       "This changes nothing that inspection can see. The contents are encrypted either way.",
       "It only decides where a signed-in user may go: the internet only, or also the devices on your home network. Programs that listen only on this server's own loopback address are never reachable." ] },
     keepalive: { title: "Idle keepalive", risk: "medium", kind: "warn", text: [
-      "While nothing is being sent, the client sends one small audio-sized packet every 10 seconds, always the same size. A real call sends audio about 50 times a second.",
+      "With the call disguise, while nothing is being sent the client sends one small audio-sized packet every 10 seconds. A real call sends audio about 50 times a second.",
       "A call that stays silent for hours, or one that moves gigabytes in one direction, is unusual. Inspection that keeps traffic statistics can flag both, even without reading a single packet." ] },
   };
 
-  function usInfo(key) {
-    const d = US_DPI[key];
+  // An "i" button that opens a note about what Deep Packet Inspection can see. Pass a spec {title/label, risk, kind, text}.
+  function usInfo(spec) {
     const label = "What Deep Packet Inspection can see";
     const b = el("button", { type: "button", class: "us-info", title: label, "aria-label": label, "aria-expanded": "false" }, icon("info", 14));
     b.onclick = (e) => {
@@ -8755,9 +8766,9 @@
       if (open) open._close();
       if (mine) return;
       const pop = el("div", { class: "us-pop", role: "note" }, [
-        el("div", { class: "us-pop-h" }, [el("b", { text: d.title }), pill(`Detection risk: ${d.risk}`, d.kind)]),
+        el("div", { class: "us-pop-h" }, [el("b", { text: spec.title || spec.label }), pill(`Detection risk: ${spec.risk}`, spec.kind)]),
         el("span", { class: "us-pop-s", text: "Deep Packet Inspection" }),
-        ...d.text.map((t) => el("p", { text: t })),
+        ...spec.text.map((t) => el("p", { text: t })),
       ]);
       const away = (ev) => { if (!pop.contains(ev.target) && !b.contains(ev.target)) close(); };
       const esc = (ev) => { if (ev.key === "Escape") close(); };
@@ -8779,8 +8790,9 @@
     };
     return b;
   }
-  const usOpt = (key, label, value) => el("div", { class: "us-opt" }, [
-    el("div", { class: "us-opt-l" }, [el("span", { text: label }), usInfo(key)]),
+  const dsg = (mode) => US_DISGUISE[mode] || US_DISGUISE.webrtc;
+  const usOpt = (spec, label, value) => el("div", { class: "us-opt" }, [
+    el("div", { class: "us-opt-l" }, [el("span", { text: label }), usInfo(spec)]),
     el("div", { class: "us-opt-v" }, typeof value === "object" && value ? value : el("b", { text: value == null || value === "" ? "-" : String(value) }))]);
 
   // Questions are asked inside the page, never with the browser's own popup.
@@ -8788,29 +8800,51 @@
     openModal(title, el("p", { class: "muted", style: "margin:0", text }), [btn(label, async () => { closeModal(); await fn(); }, "btn-danger")]);
   }
 
+  const US_DEFAULT_PORT = { webrtc: 3478, obfs: 3478, tls: 443 };
   function usOptionsDialog(s, done) {
-    const port = el("input", { type: "number", min: 1, max: 65535, value: s.port || 3478 });
+    const disguise = el("select", {}, Object.entries(US_DISGUISE).map(([v, d]) => el("option", { value: v, text: d.label })));
+    disguise.value = s.disguise || "webrtc";
+    const port = el("input", { type: "number", min: 1, max: 65535, value: s.port || US_DEFAULT_PORT[disguise.value] });
     const access = el("select", {}, Object.entries(US_ACCESS).map(([v, t]) => el("option", { value: v, text: t })));
     access.value = s.access || "internet";
-    const usField = (key, label, input, hint) => el("div", { class: "net-field us-field" }, [
-      el("div", { class: "us-opt-l" }, [el("span", { text: label }), usInfo(key)]), input, hint ? el("small", { class: "dm-hint", text: hint }) : null].filter(Boolean));
+    const dHint = el("small", { class: "dm-hint" });
+    const pHint = el("small", { class: "dm-hint" });
+    const dInfoWrap = el("span", { class: "us-field-i" });
+    const refresh = () => {
+      const d = dsg(disguise.value);
+      dInfoWrap.innerHTML = ""; dInfoWrap.append(usInfo(d));
+      dHint.textContent = { webrtc: "Looks like a WebRTC video call. Good first choice.", obfs: "Uniform random bytes, nothing to fingerprint. Over UDP.", tls: "A real HTTPS connection with a decoy web page. Over TCP, needs openssl on the server." }[disguise.value];
+      pHint.textContent = d.proto === "tcp"
+        ? "TCP port. 443 is the normal HTTPS port and fits best. Forward it on your router."
+        : "UDP port. 3478 is the port call servers use. Forward it on your router.";
+    };
+    disguise.onchange = () => {
+      // move an untouched port to the new disguise's natural default
+      if (String(port.value) === String(US_DEFAULT_PORT.webrtc) || String(port.value) === String(US_DEFAULT_PORT.tls)) {
+        port.value = US_DEFAULT_PORT[disguise.value];
+      }
+      refresh();
+    };
+    const usField = (spec, label, input, hintNode) => el("div", { class: "net-field us-field" }, [
+      el("div", { class: "us-opt-l" }, [el("span", { text: label }), spec]), input, hintNode].filter(Boolean));
     const fixed = (text) => el("div", { class: "us-fixed" }, el("b", { text }));
+    refresh();
     const go = btn(s.configured ? "Save" : "Create UltraSonic server", async () => {
       go.disabled = true;
       try {
-        await API.vpnSetup("ultrasonic", { port: +port.value, access: access.value });
+        await API.vpnSetup("ultrasonic", { port: +port.value, access: access.value, disguise: disguise.value });
         closeModal(); toast(s.configured ? "Saved, UltraSonic restarted" : "UltraSonic is running", "good"); done && done();
       } catch (e) { toast(e.message, "bad"); go.disabled = false; }
     }, "btn-primary");
     openModal("UltraSonic options", el("div", { class: "us-form" }, [
       el("p", { class: "muted", style: "margin:0", text: "The i next to an option tells what Deep Packet Inspection can make of it." }),
       el("div", { class: "us-form-grid" }, [
-        usField("port", "UDP port", port, "Forward this UDP port on your router. 3478 is the port call servers use."),
-        usField("access", "Users can reach", access, "Internet only keeps signed-in users away from your home network."),
-        usField("disguise", "Disguise", fixed("WebRTC call (STUN + RTP)"), "The only disguise for now."),
-        usField("keepalive", "Idle keepalive", fixed("Every 10 s"), "Set by the client, it holds the connection open while idle."),
+        usField(dInfoWrap, "Disguise", disguise, dHint),
+        usField(usInfo(US_DPI.access), "Users can reach", access, el("small", { class: "dm-hint", text: "Internet only keeps signed-in users away from your home network." })),
+        usField(usInfo(US_DPI.port), "Port", port, pHint),
+        usField(usInfo(US_DPI.keepalive), "Idle keepalive", fixed("Every 10 s"), el("small", { class: "dm-hint", text: "Set by the client, it holds the connection open while idle." })),
       ]),
-      s.configured ? el("p", { class: "dm-hint", style: "margin:0", text: "Saving restarts the server: every user has to start their client again, and with the new command if the port changed." }) : null,
+      s.configured ? el("p", { class: "dm-hint", style: "margin:0", text: "Saving restarts the server: every user has to start their client again, and with the new command if the disguise or port changed." }) : null,
     ].filter(Boolean)), [go]);
   }
 
@@ -8818,6 +8852,7 @@
   function usCard(s, reload, opts = {}) {
     const users = s.users || [];
     const online = users.filter((u) => u.online).length;
+    const d = dsg(s.disguise);
     const ctl = async (action) => {
       try { await API.vpnControl("ultrasonic", action); toast(`UltraSonic: ${action}`, "good"); reload(); } catch (e) { toast(e.message, "bad"); }
     };
@@ -8832,22 +8867,22 @@
       foot.push(btn("Run self-test", async () => {
         try { const r = await API.vpnSelftest("ultrasonic"); watchJob(opts.jp, r.job, "UltraSonic self-test", reload); } catch (e) { toast(e.message, "bad"); }
       }));
-      foot.push(btn(`Check UDP ${s.port}`, () => gotoPortCheck(s.port, "udp"), "btn-ghost"));
+      foot.push(btn(`Check ${(s.proto || "udp").toUpperCase()} ${s.port}`, () => gotoPortCheck(s.port, s.proto || "udp"), "btn-ghost"));
     } else {
       foot.push(btn("Manage", () => navigate("ultrasonic"), "btn-primary"));
-      foot.push(btn("Check port", () => gotoPortCheck(s.port, "udp"), "btn-ghost"));
+      foot.push(btn("Check port", () => gotoPortCheck(s.port, s.proto || "udp"), "btn-ghost"));
       foot.push(s.active ? btn("Stop", stop, "btn-ghost") : btn("Start", () => ctl("start"), "btn-ghost"));
     }
     foot.push(btn("Options", () => usOptionsDialog(s, reload), "btn-ghost"));
     return el("div", { class: `card vp-card vp-wide us-card ${s.active ? "on" : ""}` }, [
-      vpHead("t_sonic", "UltraSonic VPN", "Looks like a video call, for networks that block VPNs", [vpnStatusPill(s), gear]),
-      el("p", { class: "muted us-desc", text: "Carries your traffic in packets shaped like a WebRTC call, so a network that blocks WireGuard, OpenVPN or IPsec sees a video call. It is a proxy for browsers and apps (SOCKS5) and not a full VPN, and slower than WireGuard. The client is one Python file, with no app to install." }),
+      vpHead("t_sonic", "UltraSonic VPN", "Disguised tunnel for networks that block VPNs", [vpnStatusPill(s), gear]),
+      el("p", { class: "muted us-desc", text: "Carries your traffic in a disguise you choose, so a network that blocks WireGuard, OpenVPN or IPsec lets it through. It is a proxy for browsers and apps (SOCKS5) and not a full VPN, and slower than WireGuard. The client is one Python file, with no app to install." }),
       el("div", { class: "us-opts" }, [
-        usOpt("disguise", "Disguise", s.disguise || "WebRTC call (STUN + RTP)"),
-        usOpt("port", "UDP port", s.port),
-        usOpt("logins", "Logins", s.configured ? `${users.length} user${users.length === 1 ? "" : "s"}, ${online} online` : "One per device"),
-        usOpt("access", "Users can reach", US_ACCESS[s.access] || s.access),
-        usOpt("keepalive", "Idle keepalive", `Every ${s.keepalive || 10} s`),
+        usOpt(d, "Disguise", d.short || d.label),
+        usOpt(US_DPI.port, `${(s.proto || "udp").toUpperCase()} port`, s.port),
+        usOpt(US_DPI.logins, "Logins", s.configured ? `${users.length} user${users.length === 1 ? "" : "s"}, ${online} online` : "One per device"),
+        usOpt(US_DPI.access, "Users can reach", US_ACCESS[s.access] || s.access),
+        usOpt(US_DPI.keepalive, "Idle keepalive", `Every ${s.keepalive || 10} s`),
       ]),
       el("div", { class: "vp-foot" }, foot),
     ]);
@@ -8911,6 +8946,7 @@
       const c = await API.vpnClientConfig("ultrasonic", name);
       const cmd = (label, text) => el("div", { class: "us-cmd" }, [el("span", { class: "vp-fact-l", text: label }),
         el("div", { class: "vp-key" }, [el("code", { class: "net-mono", text }), vpCopy(text)])]);
+      const d = dsg(c.disguise);
       openModal(`UltraSonic, ${name}`, el("div", { class: "us-cfg" }, [
         el("ol", { class: "us-steps" }, [
           el("li", { text: "Download ultrasonic.py to the device. It needs Python 3.9 or newer and nothing else." }),
@@ -8919,8 +8955,9 @@
         ]),
         cmd("Linux, macOS, Android (Termux)", c.config),
         cmd("Windows", c.windows),
-        el("div", { class: "vp-facts" }, [vpFact("Server", c.server), vpFact("User", c.name), vpFact("Proxy on the device", `SOCKS5 ${c.socks}`)]),
-        el("p", { class: "dm-hint", style: "margin:0", text: "The command holds this user's password, treat it like one. If the connection stalls after the server was restarted or the device slept, start the client again." }),
+        el("div", { class: "vp-facts" }, [vpFact("Server", c.server), vpFact("User", c.name), vpFact("Disguise", d.short || d.label), vpFact("Proxy on the device", `SOCKS5 ${c.socks}`)]),
+        c.disguise === "tls" ? el("p", { class: "dm-hint", style: "margin:0", text: "The command carries a fingerprint (--pin) that ties the client to this server's certificate, so nobody can stand in the middle. Keep the whole command, password and all, like a password." })
+          : el("p", { class: "dm-hint", style: "margin:0", text: "The command holds this user's password, treat it like one. If the connection stalls after the server was restarted or the device slept, start the client again." }),
       ]), [btn("Download ultrasonic.py", () => downloadText(c.filename, c.script, "text/x-python"), "btn-primary")]);
     } catch (e) { toast(e.message, "bad"); }
   }

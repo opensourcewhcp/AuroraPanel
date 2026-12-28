@@ -3972,6 +3972,7 @@ class VPNSetupBody(BaseModel):
     subnet: str | None = None
     redirect: bool = True
     access: str | None = None
+    disguise: str | None = None
 
 
 class VPNActionBody(BaseModel):
@@ -4041,7 +4042,7 @@ def api_vpn_setup(kind: str, body: VPNSetupBody, user: str = auth.CurrentUser):
             return {"job": openvpn.setup(body.port or 1194, body.proto or "udp", body.subnet or "10.9.0.0/24",
                                          body.redirect).id}
         if kind == "ultrasonic":
-            return ultrasonic.setup(body.port or 3478, body.access or "internet")
+            return ultrasonic.setup(body.port, body.access or "internet", body.disguise or "webrtc")
         return {"job": ipsec.setup(body.subnet or "10.10.0.0/24").id}
     _vpn(kind)
     return _vpn_call(go)

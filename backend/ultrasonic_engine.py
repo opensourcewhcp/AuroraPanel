@@ -43,6 +43,7 @@ import os
 import secrets
 import signal
 import socket
+import ssl
 import struct
 import sys
 import threading
@@ -83,6 +84,13 @@ STATS_INTERVAL = 5.0     # how often the server rewrites its --stats file
 RECV_BUF = 2048
 
 MASK32 = 0xFFFFFFFF
+
+_VERBOSE = False   # the CLI turns this on; imported into a test it stays quiet
+
+
+def _log(msg):
+    if _VERBOSE:
+        print(msg, flush=True)
 
 
 def seq_lt(a, b):
@@ -267,11 +275,12 @@ class Stream:
 # ----------------------------------------------------------------------------
 
 class Endpoint:
-    def __init__(self, sock, peer, keys, is_server, on_syn):
+    def __init__(self, sock, peer, keys, is_server, on_syn, mode="webrtc"):
         self.sock = sock
         self.peer = peer
         self.keys = keys
         self.is_server = is_server
+        self.mode = mode   # "webrtc" (RTP framing) or "obfs" (bare sealed bytes)
         self.on_syn = on_syn  # callback(stream, target_addr) for server-side
 
         if is_server:
@@ -315,6 +324,17 @@ class Endpoint:
     # -- obfuscation send -----------------------------------------------------
 
     def _send_sealed(self, inner):
+        if self.mode != "webrtc":
+            # obfs: just nonce || ciphertext || tag, no header. The first byte is
+            # the random nonce, so the datagram looks like uniform random bytes.
+            body = seal(self.send_enc, self.send_mac, b"", inner)
+            try:
+                self.sock.sendto(body, self.peer)
+                self._last_tx = time.time()
+                self.tx_bytes += len(body)
+            except OSError:
+                pass
+            return
         big = len(inner) > VIDEO_THRESHOLD
         with self._rtp_lock:
             seq = self._rtp_seq
@@ -584,13 +604,20 @@ def relay_tcp_stream(tcp, stream, endpoint):
 # ----------------------------------------------------------------------------
 
 class Client:
-    def __init__(self, server_addr, listen_addr, keys):
+    def __init__(self, server_addr, listen_addr, keys, mode="webrtc"):
         self.server = _parse_addr(server_addr)
         self.listen = _parse_addr(listen_addr)
         self.keys = keys
+        self.mode = mode
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 20)
+        # Bind now so the reader can recvfrom right away. Without a prior send the
+        # socket has no local port yet, and on Windows recvfrom on it fails; webrtc
+        # happened to bind it in the STUN warmup, obfs has no warmup.
+        self.sock.bind(("0.0.0.0", 0))
         self._sid = 1
+        self._run = True
+        self._srv = None
 
     def _stun_warmup(self):
         try:
@@ -603,9 +630,10 @@ class Client:
             self.sock.settimeout(None)
 
     def run(self):
-        self._stun_warmup()
+        if self.mode == "webrtc":
+            self._stun_warmup()
         self.ep = Endpoint(self.sock, self.server, self.keys,
-                           is_server=False, on_syn=None)
+                           is_server=False, on_syn=None, mode=self.mode)
         threading.Thread(target=self._reader, daemon=True).start()
         threading.Thread(target=self._ticker, daemon=True).start()
 
@@ -613,12 +641,23 @@ class Client:
         srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         srv.bind(self.listen)
         srv.listen(128)
-        print("UltraSonic client: SOCKS5 on %s:%d -> server %s:%d"
-              % (self.listen[0], self.listen[1], self.server[0], self.server[1]),
-              flush=True)
-        while True:
-            conn, _ = srv.accept()
+        self._srv = srv
+        _log("UltraSonic client: SOCKS5 on %s:%d -> server %s:%d"
+             % (self.listen[0], self.listen[1], self.server[0], self.server[1]))
+        while self._run:
+            try:
+                conn, _ = srv.accept()
+            except OSError:
+                break
             threading.Thread(target=self._handle, args=(conn,), daemon=True).start()
+
+    def stop(self):
+        self._run = False
+        for so in (self.sock, self._srv):
+            try:
+                so and so.close()
+            except OSError:
+                pass
 
     def _handle(self, conn):
         try:
@@ -641,21 +680,23 @@ class Client:
         return sid
 
     def _reader(self):
-        while True:
+        while self._run:
             try:
                 pkt, addr = self.sock.recvfrom(RECV_BUF)
             except OSError:
                 break
-            if not is_rtp(pkt) or len(pkt) < RTP_HEADER_LEN:
-                continue
-            hdr = pkt[:RTP_HEADER_LEN]
-            inner = open_media(self.ep.recv_enc, self.ep.recv_mac, hdr,
-                               pkt[RTP_HEADER_LEN:])
+            if self.mode == "webrtc":
+                if not is_rtp(pkt) or len(pkt) < RTP_HEADER_LEN:
+                    continue
+                hdr, body = pkt[:RTP_HEADER_LEN], pkt[RTP_HEADER_LEN:]
+            else:
+                hdr, body = b"", pkt
+            inner = open_media(self.ep.recv_enc, self.ep.recv_mac, hdr, body)
             if inner is not None:
                 self.ep.on_inner(inner)
 
     def _ticker(self):
-        while True:
+        while self._run:
             time.sleep(0.02)
             self.ep.tick(time.time())
 
@@ -688,7 +729,8 @@ def _is_loopback_like(addr):
 
 
 class Server:
-    def __init__(self, listen_addr, users, access="all", stats_path=None):
+    def __init__(self, listen_addr, users, access="all", stats_path=None, mode="webrtc"):
+        self.mode = mode
         # users: list of (name, Keys). A single --psk server is just one entry.
         # access: what a signed-in client may connect to through the server:
         #   "all"      anything the server can reach (the original behaviour)
@@ -707,28 +749,31 @@ class Server:
         self.endpoints = {}       # addr -> Endpoint
         self.addr_keys = {}       # addr -> Keys (fast path after first auth)
         self._lock = threading.Lock()
+        self._run = True
 
     def run(self):
         threading.Thread(target=self._ticker, daemon=True).start()
-        print("UltraSonic server: listening on %s:%d (%d user(s))"
-              % (self.listen[0], self.listen[1], len(self.users)), flush=True)
-        while True:
+        _log("UltraSonic server: listening on %s:%d (%d user(s))"
+             % (self.listen[0], self.listen[1], len(self.users)))
+        while self._run:
             try:
                 pkt, addr = self.sock.recvfrom(RECV_BUF)
             except OSError:
                 break
-            if not is_rtp(pkt):
-                resp = stun_response(pkt)
-                if resp:
-                    try:
-                        self.sock.sendto(resp, addr)
-                    except OSError:
-                        pass
-                continue
-            if len(pkt) < RTP_HEADER_LEN:
-                continue
-            hdr = pkt[:RTP_HEADER_LEN]
-            body = pkt[RTP_HEADER_LEN:]
+            if self.mode == "webrtc":
+                if not is_rtp(pkt):
+                    resp = stun_response(pkt)
+                    if resp:
+                        try:
+                            self.sock.sendto(resp, addr)
+                        except OSError:
+                            pass
+                    continue
+                if len(pkt) < RTP_HEADER_LEN:
+                    continue
+                hdr, body = pkt[:RTP_HEADER_LEN], pkt[RTP_HEADER_LEN:]
+            else:
+                hdr, body = b"", pkt   # obfs: no header, and no answer to a probe
             keys, inner = self._authenticate(addr, hdr, body)
             if inner is None:
                 continue  # wrong credentials / not our traffic
@@ -736,6 +781,13 @@ class Server:
             ep.last_rx = time.time()
             ep.rx_bytes += len(pkt)
             ep.on_inner(inner)
+
+    def stop(self):
+        self._run = False
+        try:
+            self.sock.close()
+        except OSError:
+            pass
 
     def _authenticate(self, addr, hdr, body):
         """Return (keys, plaintext). Fast path: known address. Otherwise trial
@@ -768,7 +820,7 @@ class Server:
             ep = self.endpoints.get(addr)
             if ep is None:
                 ep = Endpoint(self.sock, addr, keys,
-                              is_server=True, on_syn=self._on_syn)
+                              is_server=True, on_syn=self._on_syn, mode=self.mode)
                 ep.user = self._user_of(keys)
                 self.endpoints[addr] = ep
             return ep
@@ -816,27 +868,10 @@ class Server:
     def _on_syn(self, stream, target):
         host, _, port = target.rpartition(":")
         host = host.strip("[]")
-        upstream = None
         try:
-            infos = socket.getaddrinfo(host, int(port), type=socket.SOCK_STREAM)
-        except (OSError, ValueError, UnicodeError):
-            infos = []
-        # The name is resolved here and the checked address is the one that gets
-        # connected, so a name cannot point at a forbidden address afterwards.
-        for family, kind, proto, _canon, sockaddr in infos:
-            if not self._allowed(sockaddr[0]):
-                continue
-            s = None
-            try:
-                s = socket.socket(family, kind, proto)
-                s.settimeout(15)
-                s.connect(sockaddr)
-                s.settimeout(None)
-                upstream = s
-                break
-            except OSError:
-                if s is not None:
-                    s.close()
+            upstream = _dial(host, int(port), self._allowed)
+        except ValueError:
+            upstream = None
         if upstream is None:
             stream.close_remote()
             stream.ep.drop_stream(stream.sid)
@@ -883,7 +918,7 @@ class Server:
     def _ticker(self):
         last_slow = 0.0
         last_stats = 0.0
-        while True:
+        while self._run:
             time.sleep(0.02)
             now = time.time()
             with self._lock:
@@ -896,6 +931,347 @@ class Server:
             if self.stats_path and now - last_stats >= STATS_INTERVAL:
                 last_stats = now
                 self._write_stats(now)
+
+
+# ----------------------------------------------------------------------------
+# Shared outbound dial (used by the obfs/webrtc mux and by the TLS transport)
+# ----------------------------------------------------------------------------
+
+def _dial(host, port, allowed):
+    """Connect to host:port, but only to an address the access policy allows. The
+    name is resolved here and the address that passed the check is the one dialled,
+    so a name cannot point at a forbidden address between the check and the connect."""
+    try:
+        infos = socket.getaddrinfo(host, int(port), type=socket.SOCK_STREAM)
+    except (OSError, ValueError, UnicodeError):
+        return None
+    for family, kind, proto, _canon, sockaddr in infos:
+        if not allowed(sockaddr[0]):
+            continue
+        s = None
+        try:
+            s = socket.socket(family, kind, proto)
+            s.settimeout(15)
+            s.connect(sockaddr)
+            s.settimeout(None)
+            return s
+        except OSError:
+            if s is not None:
+                s.close()
+    return None
+
+
+def _pump(src, dst, count=None):
+    """Copy src -> dst until src ends, then close both halves so the other pump stops."""
+    try:
+        while True:
+            data = src.recv(65536)
+            if not data:
+                break
+            dst.sendall(data)
+            if count is not None:
+                count(len(data))
+    except OSError:
+        pass
+    finally:
+        for s in (src, dst):
+            try:
+                s.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+
+# ----------------------------------------------------------------------------
+# TLS transport: a separate disguise. The tunnel is a real TLS connection, so on
+# the wire it is an ordinary HTTPS flow. A connection that does not open with a
+# valid token is served a plain web page, the way a web server answers a stranger.
+# ----------------------------------------------------------------------------
+
+TLS_TOKEN_LEN = 56   # hex of 28 bytes
+
+DECOY_BODY = (b"<!doctype html><html><head><meta charset=\"utf-8\">"
+              b"<title>Welcome</title></head><body><h1>It works</h1>"
+              b"<p>This site is up and running.</p></body></html>")
+
+
+def tls_token(keys):
+    """A fixed-length per-user token the client sends first. Derived from the user's
+    key, so it needs no extra secret, and it is indistinguishable from random."""
+    return hmac.new(keys.c2s_mac, b"ultrasonic/tls/token/v1", hashlib.sha256).digest()[:28].hex().encode()
+
+
+def _blank_stats():
+    return {"rx": 0, "tx": 0, "last": 0.0, "addr": "", "online": 0}
+
+
+class TLSServer:
+    def __init__(self, listen_addr, users, certfile, keyfile, access="all",
+                 stats_path=None, decoy=None):
+        self.listen = _parse_addr(listen_addr)
+        self.access = access
+        self.stats_path = stats_path
+        self.decoy = decoy or DECOY_BODY
+        self._started = time.time()
+        self._lock = threading.Lock()
+        self._stats = {}          # name -> counters (see _blank_stats)
+        self._conns = []          # (token, sock) of live authed connections
+        self.ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        self.ctx.load_cert_chain(certfile, keyfile)
+        self.set_users(users)
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.sock.bind(self.listen)
+        self.sock.listen(128)
+        self._run = True
+
+    def set_users(self, users):
+        """Swap the user table. Connections whose token is gone are closed; the rest stay."""
+        toks = {tls_token(k): name for name, k in users}
+        with self._lock:
+            self.users = list(users)
+            self.tokens = toks
+            dead = [(t, so) for (t, so) in self._conns if t not in toks]
+            self._conns = [(t, so) for (t, so) in self._conns if t in toks]
+        for _t, so in dead:
+            try:
+                so.close()
+            except OSError:
+                pass
+
+    def _allowed(self, addr):
+        if self.access == "internet":
+            return _is_public(addr)
+        if self.access == "lan":
+            return not _is_loopback_like(addr)
+        return True
+
+    def run(self):
+        if self.stats_path:
+            threading.Thread(target=self._stats_loop, daemon=True).start()
+        _log("UltraSonic server: listening on %s:%d (TLS, %d user(s))"
+             % (self.listen[0], self.listen[1], len(self.users)))
+        while self._run:
+            try:
+                raw, addr = self.sock.accept()
+            except OSError:
+                break
+            threading.Thread(target=self._handle, args=(raw, addr), daemon=True).start()
+
+    def stop(self):
+        self._run = False
+        try:
+            self.sock.close()
+        except OSError:
+            pass
+
+    def _handle(self, raw, addr):
+        raw.settimeout(30)
+        try:
+            tls = self.ctx.wrap_socket(raw, server_side=True)
+        except (ssl.SSLError, OSError):
+            try:
+                raw.close()
+            except OSError:
+                pass
+            return
+        try:
+            token = self._read_token(tls)
+            name = self.tokens.get(token) if len(token) == TLS_TOKEN_LEN else None
+            if name is None:
+                self._serve_decoy(tls, token)   # a stranger or a short probe: serve the page
+                return
+            tls.settimeout(30)
+            hb = _recvn(tls, 1)
+            host = _recvn(tls, hb[0]) if hb else None
+            portb = _recvn(tls, 2)
+            if host is None or portb is None:
+                return
+            tls.settimeout(None)   # the tunnel is long-lived: no read timeout from here on
+            self._relay(tls, token, name, addr,
+                        host.decode("utf-8", "replace"), struct.unpack(">H", portb)[0])
+        except (OSError, ssl.SSLError, ValueError, struct.error):
+            pass
+        finally:
+            try:
+                tls.close()
+            except OSError:
+                pass
+
+    def _read_token(self, tls):
+        """Read the fixed-length token a real client sends first. A browser or a prober
+        sends something shorter, so give up quickly and let the decoy answer them."""
+        tls.settimeout(2)
+        buf = b""
+        try:
+            while len(buf) < TLS_TOKEN_LEN:
+                chunk = tls.recv(TLS_TOKEN_LEN - len(buf))
+                if not chunk:
+                    break
+                buf += chunk
+        except OSError:
+            pass
+        return buf
+
+    def _serve_decoy(self, tls, first):
+        """Answer a stranger (or a prober) like an ordinary web server would."""
+        try:
+            tls.settimeout(2)
+            while len(first) < 8192 and b"\r\n\r\n" not in first:
+                more = tls.recv(4096)
+                if not more:
+                    break
+                first += more
+            body = self.decoy
+            tls.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
+                        b"Connection: close\r\nContent-Length: " + str(len(body)).encode()
+                        + b"\r\n\r\n" + body)
+        except (OSError, ssl.SSLError):
+            pass
+        finally:
+            try:
+                tls.close()
+            except OSError:
+                pass
+
+    def _relay(self, tls, token, name, addr, host, port):
+        up = _dial(host, port, self._allowed)
+        if up is None:
+            return
+        self._open(name, token, tls, addr)
+        try:
+            t = threading.Thread(target=_pump, args=(tls, up, lambda n: self._count(name, n, 0)), daemon=True)
+            t.start()
+            _pump(up, tls, lambda n: self._count(name, 0, n))
+            t.join(timeout=5)
+        finally:
+            try:
+                up.close()
+            except OSError:
+                pass
+            self._close(name, token, tls)
+
+    def _open(self, name, token, sock, addr):
+        with self._lock:
+            self._conns.append((token, sock))
+            st = self._stats.setdefault(name, _blank_stats())
+            st["online"] += 1
+            st["last"] = time.time()
+            st["addr"] = "%s:%d" % (addr[0], addr[1])
+
+    def _count(self, name, rx, tx):
+        with self._lock:
+            st = self._stats.setdefault(name, _blank_stats())
+            st["rx"] += rx
+            st["tx"] += tx
+            st["last"] = time.time()
+
+    def _close(self, name, token, sock):
+        with self._lock:
+            try:
+                self._conns.remove((token, sock))
+            except ValueError:
+                pass
+            st = self._stats.get(name)
+            if st and st["online"] > 0:
+                st["online"] -= 1
+
+    def stats(self, now=None):
+        now = now or time.time()
+        out = {}
+        with self._lock:
+            for name, _k in self.users:
+                st = self._stats.get(name, _blank_stats())
+                out[name] = {"online": st["online"], "last_seen": st["last"] or None,
+                             "addr": st["addr"] or None, "rx": st["rx"], "tx": st["tx"]}
+        return {"started": self._started, "updated": now, "users": out}
+
+    def _stats_loop(self):
+        while self._run:
+            time.sleep(STATS_INTERVAL)
+            tmp = self.stats_path + ".tmp"
+            try:
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(self.stats(), f)
+                os.replace(tmp, self.stats_path)
+            except OSError:
+                pass
+
+
+class TLSClient:
+    def __init__(self, server_addr, listen_addr, keys, pin=None, sni=None):
+        self.server = _parse_addr(server_addr)
+        self.listen = _parse_addr(listen_addr)
+        self.token = tls_token(keys)
+        self.pin = (pin or "").lower() or None   # sha256 hex of the server cert, pinned
+        self.sni = sni or None
+        self.ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        self.ctx.check_hostname = False          # a self-signed server: the pin is the check
+        self.ctx.verify_mode = ssl.CERT_NONE
+        self._run = True
+        self._srv = None
+
+    def run(self):
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        srv.bind(self.listen)
+        srv.listen(128)
+        self._srv = srv
+        _log("UltraSonic client: SOCKS5 on %s:%d -> server %s:%d (TLS)"
+             % (self.listen[0], self.listen[1], self.server[0], self.server[1]))
+        while self._run:
+            try:
+                conn, _ = srv.accept()
+            except OSError:
+                break
+            threading.Thread(target=self._handle, args=(conn,), daemon=True).start()
+
+    def stop(self):
+        self._run = False
+        try:
+            self._srv and self._srv.close()
+        except OSError:
+            pass
+
+    def _handle(self, conn):
+        try:
+            target = socks5_accept(conn)
+        except (OSError, TypeError, ValueError, struct.error):
+            conn.close()
+            return
+        if not target:
+            conn.close()
+            return
+        host, _, port = target.rpartition(":")
+        host = host.strip("[]")
+        tls = None
+        try:
+            raw = socket.create_connection(self.server, timeout=15)
+            tls = self.ctx.wrap_socket(raw, server_hostname=self.sni)
+            if self.pin:
+                der = tls.getpeercert(binary_form=True)
+                if not der or hashlib.sha256(der).hexdigest() != self.pin:
+                    return  # the server is not the one we were told to trust
+            hb = host.encode("utf-8")
+            tls.sendall(self.token + bytes([len(hb)]) + hb + struct.pack(">H", int(port)))
+            tls.settimeout(None)   # long-lived tunnel: do not time out a quiet connection
+            conn.settimeout(None)
+        except (OSError, ssl.SSLError, ValueError, struct.error):
+            if tls is not None:
+                try:
+                    tls.close()
+                except OSError:
+                    pass
+            conn.close()
+            return
+        t = threading.Thread(target=_pump, args=(conn, tls), daemon=True)
+        t.start()
+        _pump(tls, conn)
+        t.join(timeout=5)
+        for so in (conn, tls):
+            try:
+                so.close()
+            except OSError:
+                pass
 
 
 # ----------------------------------------------------------------------------
@@ -927,6 +1303,11 @@ def main(argv=None):
                          "private networks but not this machine's loopback, "
                          "internet = public addresses only")
     ps.add_argument("--stats", help="write who is connected to this JSON file every few seconds")
+    ps.add_argument("--mode", choices=("webrtc", "obfs", "tls"), default="webrtc",
+                    help="disguise: webrtc (RTP, the default), obfs (random bytes), tls (HTTPS)")
+    ps.add_argument("--cert", help="TLS server certificate (tls mode)")
+    ps.add_argument("--key", help="TLS server private key (tls mode)")
+    ps.add_argument("--decoy-file", help="HTML served to anyone without a valid token (tls mode)")
 
     pc = sub.add_parser("client", help="run the client (local SOCKS5 proxy)")
     pc.add_argument("--server", required=True)
@@ -935,6 +1316,10 @@ def main(argv=None):
     pc.add_argument("--user", help="username (with --pass)")
     pc.add_argument("--pass", dest="password",
                     help="password (or set the ULTRASONIC_PASS environment variable)")
+    pc.add_argument("--mode", choices=("webrtc", "obfs", "tls"), default="webrtc",
+                    help="must match the server's disguise")
+    pc.add_argument("--pin", help="sha256 of the server's TLS certificate (tls mode)")
+    pc.add_argument("--sni", help="server name to send in the TLS handshake (tls mode)")
 
     args = p.parse_args(argv)
 
@@ -951,10 +1336,9 @@ def main(argv=None):
         def _reload():
             try:
                 hup["server"].set_users(_load_server_users(args))
-                print("UltraSonic server: users reloaded (%d)" % len(hup["server"].users),
-                      flush=True)
+                _log("UltraSonic server: users reloaded (%d)" % len(hup["server"].users))
             except (OSError, ValueError) as exc:
-                print("UltraSonic server: reload failed: %s" % exc, flush=True)
+                _log("UltraSonic server: reload failed: %s" % exc)
 
         def _on_hup(_sig, _frame):
             if hup["server"] is None:
@@ -969,7 +1353,18 @@ def main(argv=None):
         users = _load_server_users(args)
         if not users and not args.users:
             p.error("server needs --psk, or --user/--pass, or --users FILE")
-        server = Server(args.listen, users, access=args.access, stats_path=args.stats)
+        if args.mode == "tls":
+            if not args.cert or not args.key:
+                p.error("tls server needs --cert and --key")
+            decoy = None
+            if args.decoy_file:
+                with open(args.decoy_file, "rb") as f:
+                    decoy = f.read()
+            server = TLSServer(args.listen, users, args.cert, args.key,
+                               access=args.access, stats_path=args.stats, decoy=decoy)
+        else:
+            server = Server(args.listen, users, access=args.access,
+                            stats_path=args.stats, mode=args.mode)
         hup["server"] = server
         if hup["pending"]:
             threading.Thread(target=_reload, daemon=True).start()
@@ -980,7 +1375,10 @@ def main(argv=None):
         keys = _client_keys(args)
         if keys is None:
             p.error("client needs --psk, or --user and --pass")
-        Client(args.server, args.listen, keys).run()
+        if args.mode == "tls":
+            TLSClient(args.server, args.listen, keys, pin=args.pin, sni=args.sni).run()
+        else:
+            Client(args.server, args.listen, keys, mode=args.mode).run()
         return 0
     return 1
 
@@ -1011,6 +1409,7 @@ def _load_server_users(args):
 
 
 if __name__ == "__main__":
+    _VERBOSE = True
     try:
         sys.exit(main())
     except KeyboardInterrupt:

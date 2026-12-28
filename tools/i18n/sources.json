@@ -1247,7 +1247,7 @@
 "A name whose DNS points to this server. Mark the container's web port as “Web page” above.": [
 "frontend/js/ops.js"
 ],
-"A network that blocks or slows down all UDP stops this tunnel on any port.": [
+"A network that only lets known protocols through can block exactly this: traffic it cannot classify. Some networks also flag a steady flow of high-entropy packets.": [
 "frontend/js/app.js"
 ],
 "A one-time code from your phone on top of your password, for the owner login.": [
@@ -1262,7 +1262,7 @@
 "A planner hint, not an allocation — about 1/2 of RAM.": [
 "backend/appconfig.py"
 ],
-"A port that belongs to another protocol, such as 53, 123 or 443, makes call packets look out of place. That is the kind of mismatch inspection looks for.": [
+"A port that belongs to another protocol, such as 53, 123 or (for UDP) 443, makes the traffic look out of place. That is the kind of mismatch inspection looks for.": [
 "frontend/js/app.js"
 ],
 "A preview of the page's own HTML and styles. Scripts are switched off, and pictures or styles it loads from other files may be missing.": [
@@ -1273,6 +1273,9 @@
 ],
 "A private address: a device on your own network, a VPN client, or this server itself.": [
 "frontend/js/extras.js"
+],
+"A real HTTPS connection with a decoy web page. Over TCP, needs openssl on the server.": [
+"frontend/js/app.js"
 ],
 "A real address (not @…local). Empty is fine: certificates still renew automatically, you just won't get Let's Encrypt's reminder emails.": [
 "frontend/js/app.js"
@@ -2241,6 +2244,9 @@
 ],
 "Anyone on the internet can try to log in, and bots will. Use long passwords, and only keep this on if you need it. Connections from anywhere must use SSL. On a home network, your router must forward the port too.": [
 "backend/appconfig.py"
+],
+"Anyone who connects without the right token, a prober included, is served a plain web page, the way a web server answers a stranger. Nothing gives the tunnel away.": [
+"frontend/js/app.js"
 ],
 "Anything recorded more than 30 days ago.": [
 "frontend/js/ops.js"
@@ -3341,9 +3347,6 @@
 "Calendars belong to an email account — create it first": [
 "backend/mail.py"
 ],
-"Calls use many different UDP ports, and 3478 is the one call servers (STUN) normally listen on, so it draws the least attention.": [
-"frontend/js/app.js"
-],
 "Came from": [
 "frontend/js/extras.js",
 "frontend/js/mail.js"
@@ -3449,7 +3452,7 @@
 "Carrier-grade NAT: router WAN {0} is not a public address": [
 "frontend/js/app.js"
 ],
-"Carries your traffic in packets shaped like a WebRTC call, so a network that blocks WireGuard, OpenVPN or IPsec sees a video call. It is a proxy for browsers and apps (SOCKS5) and not a full VPN, and slower than WireGuard. The client is one Python file, with no app to install.": [
+"Carries your traffic in a disguise you choose, so a network that blocks WireGuard, OpenVPN or IPsec lets it through. It is a proxy for browsers and apps (SOCKS5) and not a full VPN, and slower than WireGuard. The client is one Python file, with no app to install.": [
 "frontend/js/app.js"
 ],
 "Catch mail for names that don't exist": [
@@ -3615,9 +3618,6 @@
 "frontend/js/app.js"
 ],
 "Check PHP & extensions": [
-"frontend/js/app.js"
-],
-"Check UDP {0}": [
 "frontend/js/app.js"
 ],
 "Check again": [
@@ -5636,7 +5636,10 @@
 "Disguise": [
 "frontend/js/app.js"
 ],
-"Disguise: WebRTC call": [
+"Disguise must be webrtc, obfs or tls": [
+"backend/ultrasonic.py"
+],
+"Disguised tunnel for networks that block VPNs": [
 "frontend/js/app.js"
 ],
 "Disk": [
@@ -6002,7 +6005,7 @@
 "Each user gets their own .ovpn profile to import in OpenVPN Connect (any OS). Only you, the panel admin, can create users or change their passwords.": [
 "frontend/js/app.js"
 ],
-"Each user has their own keys. A packet without a valid key gets no answer at all, so nobody can tell from the tunnel traffic that a server is waiting here.": [
+"Each user has their own keys. A packet or connection without a valid login is turned away, so the tunnel traffic alone does not show a server is waiting here.": [
 "frontend/js/app.js"
 ],
 "Edit": [
@@ -6594,6 +6597,9 @@
 ],
 "Every new ban sends one report": [
 "frontend/js/extras.js"
+],
+"Every packet is uniform random-looking bytes with no header, so there is no protocol to recognise and nothing to fingerprint. The server never answers a packet without a valid key, so a probe gets silence.": [
+"frontend/js/app.js"
 ],
 "Every packet looks like part of a video call: a STUN check first, then RTP audio and video packets with encrypted contents. A filter that sorts traffic by protocol sees a call, not a VPN.": [
 "frontend/js/app.js"
@@ -7361,6 +7367,9 @@
 "For sites handling sensitive data. Expect to allow a few rules for your apps.": [
 "frontend/js/extras.js"
 ],
+"For the call disguise, 3478 is the port call servers (STUN) use, so it draws the least attention. For the TLS disguise, 443 is the normal HTTPS port and fits best.": [
+"frontend/js/app.js"
+],
 "For the user admin. Leave empty to keep the one it has. 12 characters or more.": [
 "backend/appconfig.py"
 ],
@@ -7434,9 +7443,6 @@
 ],
 "Forward sales@ to your own inbox, or send everything for one address elsewhere.": [
 "frontend/js/mail.js"
-],
-"Forward this UDP port on your router. 3478 is the port call servers use.": [
-"frontend/js/app.js"
 ],
 "Forward to": [
 "frontend/js/app.js",
@@ -7894,6 +7900,9 @@
 ],
 "HTML first": [
 "frontend/js/app.js"
+],
+"HTML served to anyone without a valid token (tls mode)": [
+"backend/ultrasonic_engine.py"
 ],
 "HTTP ": [
 "frontend/js/extras.js"
@@ -9854,7 +9863,7 @@
 "Looking…": [
 "frontend/js/storage.js"
 ],
-"Looks like a video call, for networks that block VPNs": [
+"Looks like a WebRTC video call. Good first choice.": [
 "frontend/js/app.js"
 ],
 "Lookup": [
@@ -11106,9 +11115,6 @@
 "No devices yet": [
 "frontend/js/app.js"
 ],
-"No disguise is a guarantee. This one is made for networks that block known VPN protocols.": [
-"frontend/js/app.js"
-],
 "No domain needed, it answers on this Pi's address.": [
 "frontend/js/app.js"
 ],
@@ -12033,6 +12039,12 @@
 ],
 "OWASP Core Rule Set, {0} rule files": [
 "frontend/js/nginx.js"
+],
+"Obfuscated": [
+"frontend/js/app.js"
+],
+"Obfuscated (random bytes)": [
+"frontend/js/app.js"
 ],
 "October": [
 "frontend/js/app.js"
@@ -15356,6 +15368,9 @@
 "Runs one command inside the container through docker exec and shows what it printed. For an interactive session use Shell (the terminal icon).": [
 "frontend/js/ops.js"
 ],
+"Runs over UDP, so a network that blocks or throttles UDP stops it.": [
+"frontend/js/app.js"
+],
 "Runs scheduled jobs (backups, scripts, app tasks) at the times you choose.": [
 "backend/requires.py"
 ],
@@ -15658,7 +15673,7 @@
 "Saving publishes it in this server's DNS zone for {0}.": [
 "frontend/js/app.js"
 ],
-"Saving restarts the server: every user has to start their client again, and with the new command if the port changed.": [
+"Saving restarts the server: every user has to start their client again, and with the new command if the disguise or port changed.": [
 "frontend/js/app.js"
 ],
 "Saving writes this server's zone, but the domain's public nameservers are elsewhere: add the record there too.": [
@@ -17123,11 +17138,26 @@
 "TCP keep-alive (s)": [
 "backend/appconfig.py"
 ],
+"TCP port. 443 is the normal HTTPS port and fits best. Forward it on your router.": [
+"frontend/js/app.js"
+],
+"TLS (HTTPS)": [
+"frontend/js/app.js"
+],
+"TLS (HTTPS) with decoy": [
+"frontend/js/app.js"
+],
 "TLS 1.2 and 1.3 with strong cipher suites only (Mozilla's intermediate list): no CBC / SHA-1 suites that scanners call weak. Works with every browser and phone from the last ten years.": [
 "backend/appconfig.py"
 ],
 "TLS keeps passwords and messages private between mail apps and this server, and between mail servers.": [
 "frontend/js/mail.js"
+],
+"TLS server certificate (tls mode)": [
+"backend/ultrasonic_engine.py"
+],
+"TLS server private key (tls mode)": [
+"backend/ultrasonic_engine.py"
 ],
 "TTL": [
 "frontend/js/app.js"
@@ -17642,6 +17672,9 @@
 "The build you updated from is kept, and only that one, so copies never pile up on this server. Going back swaps the panel's own files; your admin account, settings, VPNs and sites stay as they are, and the build you leave takes its place.": [
 "frontend/js/app.js"
 ],
+"The certificate is self-signed unless you point it at a real one, which a close look can notice. Runs over TCP, so it also works where UDP is blocked.": [
+"frontend/js/app.js"
+],
 "The certificate was written but does not cover {0}": [
 "backend/webaccess.py"
 ],
@@ -17662,6 +17695,9 @@
 ],
 "The client ID ends in .apps.googleusercontent.com": [
 "backend/connectors.py"
+],
+"The command carries a fingerprint (--pin) that ties the client to this server's certificate, so nobody can stand in the middle. Keep the whole command, password and all, like a password.": [
+"frontend/js/app.js"
 ],
 "The command holds this user's password, treat it like one. If the connection stalls after the server was restarted or the device slept, start the client again.": [
 "frontend/js/app.js"
@@ -17868,9 +17904,6 @@
 "The old ddclient service is also running": [
 "frontend/js/app.js"
 ],
-"The only disguise for now.": [
-"frontend/js/app.js"
-],
 "The other person adds it with the collection's URL (Collections → Copy URL), signing in with their own address and password.": [
 "frontend/js/mail.js"
 ],
@@ -18033,7 +18066,7 @@
 "The same job on each cloud": [
 "frontend/js/cloud.js"
 ],
-"The same user on the same address all day, every day, is itself a pattern. Calls are usually shorter.": [
+"The same user on the same address all day is itself a pattern. Calls are usually shorter.": [
 "frontend/js/app.js"
 ],
 "The sender gets this error right away (at SMTP time).": [
@@ -18050,9 +18083,6 @@
 ],
 "The server didn't start on the new port, so it was put back:\n{0}": [
 "backend/webports.py"
-],
-"The server does answer the plain STUN check from anyone, as a call server would. Its answer is shorter than a real STUN server's, so somebody who probes the port on purpose can tell the two apart.": [
-"frontend/js/app.js"
 ],
 "The server rejected the new port, nothing was changed:\n{0}": [
 "backend/webports.py"
@@ -18110,6 +18140,9 @@
 ],
 "The test client did not start": [
 "backend/ultrasonic.py"
+],
+"The tunnel is a real TLS connection, so on the wire it is an ordinary HTTPS flow, the same shape as visiting a website.": [
+"frontend/js/app.js"
 ],
 "The two new passwords are different.": [
 "frontend/js/app.js"
@@ -19070,8 +19103,8 @@
 "UDP port": [
 "frontend/js/app.js"
 ],
-"UDP port {0} is already used by another program on this server": [
-"backend/ultrasonic.py"
+"UDP port. 3478 is the port call servers use. Forward it on your router.": [
+"frontend/js/app.js"
 ],
 "UDP {0} belongs to {1}. Pick another port, for example 3478.": [
 "backend/ultrasonic.py"
@@ -19152,6 +19185,9 @@
 ],
 "Unexpected staging database name — not deleting it": [
 "backend/wptoolkit.py"
+],
+"Uniform random bytes, nothing to fingerprint. Over UDP.": [
+"frontend/js/app.js"
 ],
 "Uninstall": [
 "frontend/js/app.js",
@@ -20182,6 +20218,9 @@
 "WebDAV needs the server URL (https://…)": [
 "backend/schedules.py"
 ],
+"WebRTC call": [
+"frontend/js/app.js"
+],
 "WebRTC call (STUN + RTP)": [
 "frontend/js/app.js"
 ],
@@ -20363,6 +20402,9 @@
 "What's new": [
 "frontend/js/app.js"
 ],
+"Whatever the port, forward it on your router so devices can reach the server from outside.": [
+"frontend/js/app.js"
+],
 "When": [
 "frontend/js/app.js",
 "frontend/js/extras.js",
@@ -20479,9 +20521,6 @@
 ],
 "Which servers may send mail as the domain.": [
 "frontend/js/mail.js"
-],
-"While nothing is being sent, the client sends one small audio-sized packet every 10 seconds, always the same size. A real call sends audio about 50 times a second.": [
-"frontend/js/app.js"
 ],
 "Who": [
 "frontend/js/ops.js"
@@ -20605,6 +20644,12 @@
 "frontend/js/ops.js"
 ],
 "With a self-signed certificate your browser warns once (\"Not private\"): choose Advanced → Proceed. The connection is still encrypted.": [
+"frontend/js/app.js"
+],
+"With the call disguise the server still answers the plain STUN check from anyone, and its answer is shorter than a real STUN server's, so a deliberate probe can tell them apart. The obfuscated and TLS disguises answer a probe with silence or a web page.": [
+"frontend/js/app.js"
+],
+"With the call disguise, while nothing is being sent the client sends one small audio-sized packet every 10 seconds. A real call sends audio about 50 times a second.": [
 "frontend/js/app.js"
 ],
 "Within (min)": [
@@ -20930,7 +20975,6 @@
 "frontend/js/ops.js"
 ],
 "access": [
-"frontend/js/app.js",
 "frontend/js/nginx.js"
 ],
 "access off": [
@@ -21505,8 +21549,8 @@
 "discord": [
 "frontend/js/ops.js"
 ],
-"disguise": [
-"frontend/js/app.js"
+"disguise: webrtc (RTP, the default), obfs (random bytes), tls (HTTPS)": [
+"backend/ultrasonic_engine.py"
 ],
 "disk": [
 "frontend/js/mail.js",
@@ -22101,9 +22145,6 @@
 "just now": [
 "frontend/js/extras.js"
 ],
-"keepalive": [
-"frontend/js/app.js"
-],
 "kernel thread": [
 "frontend/js/app.js"
 ],
@@ -22207,9 +22248,6 @@
 "login off": [
 "frontend/js/mail.js"
 ],
-"logins": [
-"frontend/js/app.js"
-],
 "logs": [
 "frontend/js/ops.js"
 ],
@@ -22280,6 +22318,9 @@
 ],
 "multiple": [
 "frontend/js/app.js"
+],
+"must match the server's disguise": [
+"backend/ultrasonic_engine.py"
 ],
 "myapp": [
 "frontend/js/app.js"
@@ -22684,6 +22725,9 @@
 "opens in a new tab": [
 "frontend/js/app.js"
 ],
+"openssl is needed for the TLS disguise, install it and try again": [
+"backend/ultrasonic.py"
+],
 "openssl is not installed": [
 "backend/sslcerts.py",
 "backend/webaccess.py"
@@ -22841,7 +22885,6 @@
 "frontend/js/app.js"
 ],
 "port": [
-"frontend/js/app.js",
 "frontend/js/ops.js"
 ],
 "port (e.g. 22)": [
@@ -23093,6 +23136,9 @@
 "frontend/js/extras.js",
 "frontend/js/mail.js"
 ],
+"server name to send in the TLS handshake (tls mode)": [
+"backend/ultrasonic_engine.py"
+],
 "server time · {0}{1}": [
 "frontend/js/app.js"
 ],
@@ -23110,6 +23156,9 @@
 ],
 "sets Reply-To": [
 "frontend/js/mail.js"
+],
+"sha256 of the server's TLS certificate (tls mode)": [
+"backend/ultrasonic_engine.py"
 ],
 "shadow": [
 "frontend/js/ops.js"
@@ -24352,6 +24401,12 @@
 ],
 "{0} points to this server.{1}": [
 "backend/mail.py"
+],
+"{0} port": [
+"frontend/js/app.js"
+],
+"{0} port {1} is already used by {2} on this server": [
+"backend/ultrasonic.py"
 ],
 "{0} problem{1} right now": [
 "frontend/js/ops.js"
