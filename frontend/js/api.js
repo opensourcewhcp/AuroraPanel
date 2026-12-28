@@ -432,6 +432,7 @@ const API = (() => {
     vpnClientRemove: (kind, name) => request("POST", `/api/vpn/${kind}/clients/remove`, { name }),
     vpnClientConfig: (kind, name) => request("GET", `/api/vpn/${kind}/clients/${encodeURIComponent(name)}/config`),
     wgToggle: (name, disabled) => request("POST", "/api/vpn/wireguard/clients/toggle", { name, disabled }),
+    usToggle: (name, disabled) => request("POST", "/api/vpn/ultrasonic/clients/toggle", { name, disabled }),
     ovpnUserAdd: (name, mode, password) => request("POST", "/api/vpn/openvpn/clients", { name, mode, password }),
     ovpnUserPassword: (name, password) => request("POST", "/api/vpn/openvpn/users/password", { name, password }),
     ovpnUserMode: (name, mode, password) => request("POST", "/api/vpn/openvpn/users/mode", { name, mode, password }),

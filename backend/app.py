@@ -32,7 +32,7 @@ from . import (
     apps, databases, diskusage, dmarc, dnssetup, dnszones, domains, fail2ban, netmgr, sites, files, firewall, ipblocker, jobs,
     metrics, modsecurity, netdiag, waf, packages, permissions, perms, phpmgr, services, sslcerts, sshaccess,
     catchall, phpserve, proxysites, secreport, shadow, storage, sysapps, system_info, terminal, twofa, users,
-    appconfig, ddns, ddnshosts, ftp, gitvc, guard, images, ipsec, webaccess, netmon, openvpn, mail, panelhttps, phpsettings, portcheck, problems, requires, version, vpncommon, wireguard,
+    appconfig, ddns, ddnshosts, ftp, gitvc, guard, images, ipsec, webaccess, netmon, openvpn, mail, panelhttps, phpsettings, portcheck, problems, requires, version, vpncommon, wireguard, ultrasonic,
 )
 
 # The API schema is a full map of every endpoint, so it's off unless asked for.
@@ -3971,6 +3971,7 @@ class VPNSetupBody(BaseModel):
     proto: str | None = None
     subnet: str | None = None
     redirect: bool = True
+    access: str | None = None
 
 
 class VPNActionBody(BaseModel):
@@ -3996,7 +3997,7 @@ class PortBody(BaseModel):
     proto: str = "tcp"
 
 
-_VPNS = {"wireguard": wireguard, "openvpn": openvpn, "ipsec": ipsec}
+_VPNS = {"wireguard": wireguard, "openvpn": openvpn, "ipsec": ipsec, "ultrasonic": ultrasonic}
 
 
 def _vpn(kind: str):
@@ -4039,6 +4040,8 @@ def api_vpn_setup(kind: str, body: VPNSetupBody, user: str = auth.CurrentUser):
         if kind == "openvpn":
             return {"job": openvpn.setup(body.port or 1194, body.proto or "udp", body.subnet or "10.9.0.0/24",
                                          body.redirect).id}
+        if kind == "ultrasonic":
+            return ultrasonic.setup(body.port or 3478, body.access or "internet")
         return {"job": ipsec.setup(body.subnet or "10.10.0.0/24").id}
     _vpn(kind)
     return _vpn_call(go)
@@ -4051,8 +4054,8 @@ def api_vpn_control(kind: str, body: VPNActionBody, user: str = auth.CurrentUser
 
 @app.post("/api/vpn/{kind}/selftest")
 def api_vpn_selftest(kind: str, user: str = auth.CurrentUser):
-    if kind not in ("wireguard", "openvpn"):
-        raise HTTPException(status_code=400, detail="Self-test is available for WireGuard and OpenVPN")
+    if kind not in ("wireguard", "openvpn", "ultrasonic"):
+        raise HTTPException(status_code=400, detail="Self-test is available for WireGuard, OpenVPN and UltraSonic")
     return _vpn_call(lambda: {"job": _vpn(kind).selftest().id})
 
 
@@ -4063,6 +4066,8 @@ def api_vpn_client_add(kind: str, body: VPNClientBody, user: str = auth.CurrentU
             return wireguard.add_peer(body.name, body.tunnel or "full")
         if kind == "openvpn":
             return openvpn.add_user(body.name, body.mode or "cert+password", body.password)
+        if kind == "ultrasonic":
+            return ultrasonic.add_user(body.name, body.password)
         return ipsec.add_user(body.name, body.password)
     _vpn(kind)
     return _vpn_call(go)
@@ -4070,7 +4075,8 @@ def api_vpn_client_add(kind: str, body: VPNClientBody, user: str = auth.CurrentU
 
 @app.post("/api/vpn/{kind}/clients/remove")
 def api_vpn_client_remove(kind: str, body: VPNClientBody, user: str = auth.CurrentUser):
-    fn = {"wireguard": wireguard.remove_peer, "openvpn": openvpn.revoke_client, "ipsec": ipsec.remove_user}
+    fn = {"wireguard": wireguard.remove_peer, "openvpn": openvpn.revoke_client, "ipsec": ipsec.remove_user,
+          "ultrasonic": ultrasonic.remove_user}
     _vpn(kind)
     return _vpn_call(lambda: fn[kind](body.name))
 
@@ -4095,9 +4101,15 @@ def api_wg_client_toggle(body: VPNClientBody, user: str = auth.CurrentUser):
     return _vpn_call(lambda: wireguard.set_peer_disabled(body.name, bool(body.disabled)))
 
 
+@app.post("/api/vpn/ultrasonic/clients/toggle")
+def api_us_client_toggle(body: VPNClientBody, user: str = auth.CurrentUser):
+    return _vpn_call(lambda: ultrasonic.set_disabled(body.name, bool(body.disabled)))
+
+
 @app.get("/api/vpn/{kind}/clients/{name}/config")
 def api_vpn_client_config(kind: str, name: str, user: str = auth.CurrentUser):
-    fn = {"wireguard": wireguard.client_config, "openvpn": openvpn.client_config, "ipsec": ipsec.client_profiles}
+    fn = {"wireguard": wireguard.client_config, "openvpn": openvpn.client_config, "ipsec": ipsec.client_profiles,
+          "ultrasonic": ultrasonic.client_config}
     _vpn(kind)
     return _vpn_call(lambda: fn[kind](name))
 
@@ -4835,6 +4847,7 @@ def _metrics_start():
     problems.background("HTTPS site order", lambda: sites.IS_LINUX and sites.AVAIL.exists() and sites.ensure_https_first())
     # WAF rules that changed in this release reach Apache once, without waiting for someone to open the page.
     problems.background("WAF rules", lambda: users.IS_LINUX and waf.refresh_rules())
+    problems.background("UltraSonic engine", lambda: users.IS_LINUX and ultrasonic.refresh())
     # PHP files are run or refused, never shown as text: connect Apache to PHP-FPM when that was left undone.
     # The bare IP address answers 404, not whichever website Apache happens to load first.
     problems.background("Default site for the bare address", catchall.ensure)

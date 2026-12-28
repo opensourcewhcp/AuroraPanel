@@ -3716,6 +3716,33 @@ details[open] > summary .sr-chev { transform: rotate(-90deg); }
 .vp-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
 .vp-cards > .card, .vp-split > .card { margin: 0; }
 @media (max-width: 1050px) { .vp-cards { grid-template-columns: minmax(0, 1fr); } }
+/* One grid for the whole VPN overview, so every row sits on the same three columns. */
+.vp-cards > .vp-wide { grid-column: 1 / -1; }
+.vp-cards > .vp-span2 { grid-column: span 2; }
+@media (max-width: 1050px) { .vp-cards > .vp-span2 { grid-column: auto; } }
+/* UltraSonic: option tiles, each with an "i" that opens a note about Deep Packet Inspection. */
+.us-desc { font-size: 13px; line-height: 1.5; max-width: 1040px; }
+.us-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.us-opt { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 11px 14px; border-radius: 14px; border: 1px solid var(--stroke); background: var(--w50); min-width: 0; }
+.us-opt-l { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.us-opt-v { min-width: 0; font-size: 14px; }
+.us-opt-v b, .us-fixed b { font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.us-info { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 4px; border-radius: 50%; display: grid; place-items: center; flex: none; transition: color .15s, background .15s; }
+.us-info:hover, .us-info[aria-expanded="true"] { color: var(--accent); background: var(--w120); }
+.us-info:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 1px; }
+.us-pop { position: fixed; z-index: 130; width: min(380px, calc(100vw - 24px)); padding: 14px 16px; border-radius: 16px; background: var(--glass-solid); border: 1px solid var(--stroke-strong); box-shadow: var(--shadow); color: var(--text); display: flex; flex-direction: column; gap: 8px; animation: fadeIn .15s ease; }
+.us-pop-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.us-pop-h b { font-size: 14px; }
+.us-pop-s { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin-top: -4px; }
+.us-pop p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-dim); }
+.us-form { display: flex; flex-direction: column; gap: 14px; }
+.us-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; align-items: start; }
+@media (max-width: 640px) { .us-form-grid { grid-template-columns: minmax(0, 1fr); } }
+.us-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.us-fixed { display: flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 12px; border: 1px dashed var(--stroke-strong); font-size: 14px; }
+.us-cfg { display: flex; flex-direction: column; gap: 12px; }
+.us-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; }
+.us-cmd { display: flex; flex-direction: column; gap: 6px; padding: 11px 14px; border-radius: 14px; border: 1px solid var(--stroke); background: var(--w50); min-width: 0; }
 .vp-desc { font-size: 13px; line-height: 1.5; min-height: 4.5em; }
 .vp-rows { display: flex; flex-direction: column; border-top: 1px solid var(--stroke); }
 .vp-row { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 9px 0; border-bottom: 1px solid var(--stroke); font-size: 13.5px; }

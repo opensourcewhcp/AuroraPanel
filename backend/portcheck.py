@@ -250,8 +250,8 @@ def scan() -> dict:
 
 
 def _evidence(port: int, proto: str) -> str | None:
-    from . import ipsec, openvpn, wireguard
-    for mod in (wireguard, openvpn, ipsec):
+    from . import ipsec, openvpn, ultrasonic, wireguard
+    for mod in (wireguard, openvpn, ipsec, ultrasonic):
         try:
             e = mod.external_evidence(port, proto)
         except Exception:

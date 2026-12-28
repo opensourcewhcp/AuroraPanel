@@ -46,6 +46,9 @@ def _service_names() -> dict[int, str]:
         from . import openvpn, wireguard
         names[wireguard._state()["port"]] = "WireGuard"
         names[openvpn._state()["port"]] = "OpenVPN"
+        from . import ultrasonic
+        if ultrasonic._state()["configured"]:
+            names[ultrasonic._state()["port"]] = "UltraSonic"
     except Exception as quiet_exc:
         problems.quiet(quiet_exc)
     return names
